@@ -24,7 +24,7 @@ interface AuthenticatedRequest extends Request {
 
 /**
  * @guard SupabaseAuthGuard
- * @description Valida que el usuario tenga una cookie de sesión válida y el email verificado.
+ * @description Valida la sesión mediante Header Bearer o Cookie.
  */
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
@@ -32,14 +32,21 @@ export class SupabaseAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token = request.cookies['marta_session'];
+    
+    // Extracción híbrida de token (Bearer Header > Cookie)
+    let token = this.extractTokenFromHeader(request);
+    if (!token) {
+      token = request.cookies['marta_session'];
+    }
 
-    if (!token) throw new UnauthorizedException('Inicia sesión para continuar');
+    if (!token) {
+      throw new UnauthorizedException('Inicia sesión para continuar');
+    }
 
     try {
       const user = await this.authService.validateSession(token);
 
-      // BLOQUEO: Si el email no está confirmado, no pasa a zonas seguras
+      // BLOQUEO: Si el email no está confirmado
       if (!user.email_confirmed) {
         throw new ForbiddenException(
           'Debes confirmar tu correo electrónico antes de operar.',
@@ -49,16 +56,18 @@ export class SupabaseAuthGuard implements CanActivate {
       request.user = user;
       return true;
     } catch (e) {
-      if (
-        e instanceof UnauthorizedException ||
-        e instanceof ForbiddenException
-      ) {
+      if (e instanceof UnauthorizedException || e instanceof ForbiddenException) {
         throw e;
       }
-      throw new UnauthorizedException(
-        e instanceof Error ? e.message : 'Error de autenticación',
-      );
+      throw new UnauthorizedException('Sesión expirada o inválida');
     }
+  }
+
+  private extractTokenFromHeader(request: Request): string | undefined {
+    const authHeader = request.headers.authorization;
+    if (!authHeader) return undefined;
+    const [type, token] = authHeader.split(' ');
+    return type === 'Bearer' ? token : undefined;
   }
 }
 

@@ -7,13 +7,18 @@ import { Resend } from 'resend';
 @Injectable()
 export class EmailQueueService {
   private readonly logger = new Logger(EmailQueueService.name);
-  private resend: Resend;
+  private resend: Resend | null = null;
 
   constructor(
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
   ) {
-    this.resend = new Resend(this.configService.get<string>('RESEND_API_KEY'));
+    const apiKey = this.configService.get<string>('RESEND_API_KEY');
+    if (apiKey && !apiKey.includes('PLACEHOLDER')) {
+      this.resend = new Resend(apiKey);
+    } else {
+      this.logger.warn('RESEND_API_KEY not configured — email sending disabled');
+    }
   }
 
   /**
@@ -50,6 +55,7 @@ export class EmailQueueService {
       .limit(10);
 
     if (error || !emails || emails.length === 0) return;
+    if (!this.resend) return;
 
     for (const email of emails) {
       try {

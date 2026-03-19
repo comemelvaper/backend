@@ -5,6 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { Response } from 'express';
 import type { RegisterDto } from './dto/register.dto';
 import type { DbProfile } from '../../common/interfaces/database.interfaces';
@@ -30,7 +31,10 @@ interface SignInResult {
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   /**
    * Registro de 10: Crea usuario en Supabase Auth y perfil en DB.
@@ -68,6 +72,10 @@ export class AuthService {
         'Error al crear el perfil de usuario',
       );
     }
+
+    // Send welcome email (fire-and-forget)
+    this.notificationsService.sendWelcomeRegistration(dto.email, dto.fullName)
+      .catch(e => this.logger.error(`Welcome email error: ${e}`));
 
     return {
       user: authData.user,

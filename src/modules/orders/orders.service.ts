@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { DbOrder } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
@@ -29,6 +30,7 @@ export class OrdersService {
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
     private readonly auditService: AuditService,
+    private readonly notificationsService: NotificationsService,
   ) {
     this.stripe = new Stripe(
       this.configService.get<string>('STRIPE_SECRET_KEY', ''),
@@ -190,6 +192,30 @@ export class OrdersService {
 
     if (updateError) {
       this.logger.error(`Failed to update order ${order.id}: ${updateError.message}`);
+      return;
+    }
+
+    // Send order confirmation email
+    const { data: fullOrder } = await client.from('orders').select('*').eq('id', order.id).single();
+    if (fullOrder) {
+      const { data: items } = await client
+        .from('order_items')
+        .select('quantity, unit_price, products(name)')
+        .eq('order_id', order.id);
+
+      const emailItems = (items ?? []).map((i: any) => ({
+        name: i.products?.name ?? 'Product',
+        quantity: i.quantity,
+        price: i.unit_price * i.quantity,
+      }));
+
+      this.notificationsService.sendOrderConfirmation(
+        fullOrder.email,
+        fullOrder.full_name,
+        order.id,
+        fullOrder.total_amount,
+        emailItems,
+      ).catch(e => this.logger.error(`Email error: ${e}`));
     }
   }
 
@@ -299,6 +325,20 @@ export class OrdersService {
       { status: order.status },
       { status: newStatus, tracking_number: trackingNumber },
     );
+
+    // Send email notifications based on status change
+    if (newStatus === 'processing') {
+      this.notificationsService.sendOrderReady(order.email, order.full_name, orderId)
+        .catch(e => this.logger.error(`Email error: ${e}`));
+    }
+    if (newStatus === 'shipped') {
+      this.notificationsService.sendOrderShipped(order.email, order.full_name, orderId, trackingNumber)
+        .catch(e => this.logger.error(`Email error: ${e}`));
+    }
+    if (newStatus === 'delivered') {
+      this.notificationsService.sendOrderDelivered(order.email, order.full_name, orderId)
+        .catch(e => this.logger.error(`Email error: ${e}`));
+    }
 
     return updated as DbOrder;
   }

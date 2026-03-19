@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -10,6 +11,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BudgetsModule } from './modules/budgets/budgets.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -18,12 +20,14 @@ import { AdminModule } from './modules/admin/admin.module';
       { name: 'short', ttl: 60000, limit: 20 },
       { name: 'long', ttl: 900000, limit: 100 },
     ]),
+    ScheduleModule.forRoot(),
     SupabaseModule,
     ProductsModule,
     OrdersModule,
     AuthModule,
     BudgetsModule,
     AdminModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

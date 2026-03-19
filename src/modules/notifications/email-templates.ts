@@ -1,0 +1,158 @@
+const BRAND_COLOR = '#0f172a';
+const ACCENT_COLOR = '#8b5cf6';
+const BG_COLOR = '#f8fafc';
+
+function baseTemplate(content: string): string {
+  return `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin: 0; padding: 0; background: ${BG_COLOR}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: ${BG_COLOR};">
+    <tr><td align="center" style="padding: 40px 20px;">
+      <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+        <!-- Header -->
+        <tr><td style="background: ${BRAND_COLOR}; padding: 32px 40px; text-align: center;">
+          <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 900; letter-spacing: -0.5px;">martaDesigns</h1>
+        </td></tr>
+        <!-- Content -->
+        <tr><td style="padding: 40px;">
+          ${content}
+        </td></tr>
+        <!-- Footer -->
+        <tr><td style="background: ${BG_COLOR}; padding: 24px 40px; text-align: center;">
+          <p style="margin: 0; font-size: 12px; color: #94a3b8;">martaDesigns - Hecho con amor</p>
+          <p style="margin: 4px 0 0; font-size: 11px; color: #cbd5e1;">Este email fue enviado a {{ email }}. Si no esperabas este mensaje, puedes ignorarlo.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+function ctaButton(text: string, url: string): string {
+  return `<a href="${url}" style="display: inline-block; padding: 14px 32px; background: ${BRAND_COLOR}; color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: 700; font-size: 15px; margin: 8px 0;">${text}</a>`;
+}
+
+export const EmailTemplates = {
+  welcomeRegistration(name: string): { subject: string; html: string } {
+    return {
+      subject: 'Bienvenido/a a martaDesigns',
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Bienvenido/a a martaDesigns. Estamos encantados de tenerte.</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Explora nuestro catálogo y descubre piezas únicas diseñadas con amor.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Explorar Catálogo', 'https://marta-web-seven.vercel.app')}
+        </div>
+      `),
+    };
+  },
+
+  budgetRequested(name: string, title: string): { subject: string; html: string } {
+    return {
+      subject: `Recibimos tu solicitud: ${title}`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Hemos recibido tu solicitud de presupuesto para <strong>"${title}"</strong>.</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Estamos revisando los detalles y pronto recibirás una propuesta personalizada.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+        </div>
+      `),
+    };
+  },
+
+  budgetReady(name: string, title: string, pdfUrl: string): { subject: string; html: string } {
+    return {
+      subject: `Tu presupuesto para "${title}" está listo`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Buenas noticias: tu presupuesto para <strong>"${title}"</strong> está listo.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Descargar Presupuesto PDF', pdfUrl)}
+        </div>
+        <p style="font-size: 14px; color: #64748b;">Puedes aceptar o rechazar esta propuesta desde tu perfil.</p>
+      `),
+    };
+  },
+
+  orderConfirmation(name: string, orderId: string, total: number, items: { name: string; quantity: number; price: number }[]): { subject: string; html: string } {
+    const itemRows = items.map(i => `
+      <tr>
+        <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155;">${i.name}</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155; text-align: center;">${i.quantity}</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155; text-align: right;">${i.price.toFixed(2)}€</td>
+      </tr>
+    `).join('');
+
+    return {
+      subject: `Confirmación de pedido #${orderId.slice(0, 8)}`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Gracias ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido ha sido confirmado.</p>
+        <table width="100%" cellspacing="0" cellpadding="0" style="margin: 24px 0;">
+          <tr style="background: ${BG_COLOR};">
+            <th style="padding: 12px 0; text-align: left; font-size: 13px; color: #64748b;">Producto</th>
+            <th style="padding: 12px 0; text-align: center; font-size: 13px; color: #64748b;">Cant.</th>
+            <th style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b;">Precio</th>
+          </tr>
+          ${itemRows}
+          <tr>
+            <td colspan="2" style="padding: 16px 0; font-weight: 700; font-size: 16px; color: ${BRAND_COLOR};">Total</td>
+            <td style="padding: 16px 0; font-weight: 700; font-size: 16px; color: ${BRAND_COLOR}; text-align: right;">${total.toFixed(2)}€</td>
+          </tr>
+        </table>
+        <div style="text-align: center; margin: 24px 0;">
+          ${ctaButton('Ver Mi Pedido', 'https://marta-web-seven.vercel.app/profile')}
+        </div>
+      `),
+    };
+  },
+
+  orderShipped(name: string, orderId: string, trackingNumber?: string): { subject: string; html: string } {
+    const trackingHtml = trackingNumber
+      ? `<p style="font-size: 16px; line-height: 1.6; color: #334155;">Número de seguimiento: <strong>${trackingNumber}</strong></p>`
+      : '';
+
+    return {
+      subject: `Tu pedido #${orderId.slice(0, 8)} ha sido enviado`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya está en camino.</p>
+        ${trackingHtml}
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Mi Pedido', 'https://marta-web-seven.vercel.app/profile')}
+        </div>
+      `),
+    };
+  },
+
+  orderDelivered(name: string, orderId: string): { subject: string; html: string } {
+    return {
+      subject: `Tu pedido #${orderId.slice(0, 8)} ha sido entregado`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ha sido entregado.</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Esperamos que disfrutes tu compra. Si tienes algún problema, no dudes en contactarnos.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+        </div>
+      `),
+    };
+  },
+
+  orderReady(name: string, orderId: string): { subject: string; html: string } {
+    return {
+      subject: `Tu pedido #${orderId.slice(0, 8)} está listo`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> está terminado y listo para ser enviado.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Mi Pedido', 'https://marta-web-seven.vercel.app/profile')}
+        </div>
+      `),
+    };
+  },
+};

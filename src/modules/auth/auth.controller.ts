@@ -50,22 +50,29 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   /**
-   * Proxy de Login: Valida con Supabase y setea la Cookie HttpOnly.
+   * Proxy de Login: Valida con Supabase, setea la Cookie y devuelve el token.
    */
   @Post('login')
   @Throttle({ short: { ttl: 900000, limit: 5 } })
   @ApiOperation({ summary: 'Iniciar sesión' })
   @ApiResponse({ status: 200, description: 'Login exitoso' })
-  @ApiResponse({ status: 401, description: 'Credenciales inválidas' })
   async login(
     @Body() body: LoginDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<LoginResponse> {
+  ): Promise<any> {
     const { email, password } = body;
     const data = await this.authService.signIn(email, password);
 
+    // Opcional: seguimos seteando la cookie como respaldo (Defense in Depth)
     this.authService.setSessionCookie(res, data.session.access_token);
-    return { user: data.user, message: 'Login exitoso' };
+
+    return {
+      user: data.user,
+      profile: data.profile,
+      access_token: data.session.access_token,
+      expires_at: data.session.expires_at,
+      message: 'Login exitoso',
+    };
   }
 
   @Post('register')

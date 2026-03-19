@@ -84,17 +84,29 @@ export class AuthService {
   }
 
   /**
-   * Login Profesional: Valida credenciales y prepara la Cookie.
+   * Login Profesional: Valida credenciales y devuelve sesión + perfil.
    */
-  async signIn(email: string, password: string): Promise<SignInResult> {
+  async signIn(email: string, password: string): Promise<any> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error) throw new UnauthorizedException('Credenciales inválidas');
-    return data as unknown as SignInResult;
+    if (error || !data.user || !data.session) {
+      throw new UnauthorizedException('Credenciales inválidas');
+    }
+
+    const profile = await this.getUserProfile(data.user.id);
+
+    return {
+      user: data.user,
+      session: {
+        access_token: data.session.access_token,
+        expires_at: data.session.expires_at,
+      },
+      profile,
+    };
   }
 
   /**

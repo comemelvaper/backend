@@ -42,8 +42,7 @@ export class ProductsController {
   ) {}
 
   @Get()
-  @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
-  @CacheTTL(300_000) // 5 minutes in ms
+  // @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
   @ApiOperation({ summary: 'Listar productos con paginación' })
   @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
   async findAll(@Query() pagination: PaginationDto) {

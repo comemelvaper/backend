@@ -8,13 +8,23 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
+  Inject,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { CacheInterceptor, CacheTTL, CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { ProductsFacade } from './products.facade';
 import { ProductsService } from './products.service';
 import type { Product } from './entities/product.entity';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import {
+  PublicCacheControlInterceptor,
+  NoCacheCacheControlInterceptor,
+} from '../../common/interceptors/cache-control.interceptor';
+
+const PRODUCTS_CACHE_PREFIX = 'products:';
 
 /**
  * @controller ProductsController
@@ -26,9 +36,12 @@ export class ProductsController {
   constructor(
     private readonly productsFacade: ProductsFacade,
     private readonly productsService: ProductsService,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
   @Get()
+  @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
+  @CacheTTL(300_000) // 5 minutes in ms
   @ApiOperation({ summary: 'Listar productos con paginación' })
   @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
   async findAll(@Query() pagination: PaginationDto) {
@@ -36,6 +49,8 @@ export class ProductsController {
   }
 
   @Get(':id')
+  @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
+  @CacheTTL(300_000) // 5 minutes in ms
   @ApiOperation({ summary: 'Obtener un producto por ID' })
   @ApiResponse({ status: 200, description: 'Producto encontrado' })
   async findOne(@Param('id') id: string): Promise<Product> {
@@ -44,15 +59,19 @@ export class ProductsController {
 
   @Post()
   @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @UseInterceptors(NoCacheCacheControlInterceptor)
   @ApiOperation({ summary: 'Crear un producto (Admin)' })
   @ApiResponse({ status: 201, description: 'Producto creado' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async create(@Body() product: Partial<Product>): Promise<Product> {
-    return this.productsService.create(product);
+    const created = await this.productsService.create(product);
+    await this.invalidateProductsCache();
+    return created;
   }
 
   @Patch(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @UseInterceptors(NoCacheCacheControlInterceptor)
   @ApiOperation({ summary: 'Actualizar un producto (Admin)' })
   @ApiResponse({ status: 200, description: 'Producto actualizado' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
@@ -60,15 +79,27 @@ export class ProductsController {
     @Param('id') id: string,
     @Body() product: Partial<Product>,
   ): Promise<Product> {
-    return this.productsService.update(id, product);
+    const updated = await this.productsService.update(id, product);
+    await this.invalidateProductsCache();
+    return updated;
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @UseInterceptors(NoCacheCacheControlInterceptor)
   @ApiOperation({ summary: 'Eliminar un producto (Admin)' })
   @ApiResponse({ status: 200, description: 'Producto eliminado' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async remove(@Param('id') id: string): Promise<void> {
-    return this.productsService.remove(id);
+    await this.productsService.remove(id);
+    await this.invalidateProductsCache();
+  }
+
+  /**
+   * Invalidates all product-related cache entries.
+   * cache-manager v5 in-memory store supports reset() to clear all keys.
+   */
+  private async invalidateProductsCache(): Promise<void> {
+    await this.cacheManager.reset();
   }
 }

@@ -6,6 +6,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import compression from 'compression';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -13,16 +14,19 @@ async function bootstrap() {
     rawBody: true,
   });
 
-  // 1. Seguridad
+  // 1. Compresión (antes de cualquier otro middleware)
+  app.use(compression());
+
+  // 2. Seguridad
   app.use(helmet());
   app.use(cookieParser());
 
-  // 2. Estandarización Global (Clean Architecture)
+  // 3. Estandarización Global (Clean Architecture)
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new TransformInterceptor());
 
-  // 3. Documentación Interactiva (Swagger)
+  // 4. Documentación Interactiva (Swagger)
   const config = new DocumentBuilder()
     .setTitle('martaDesigns API')
     .setDescription(
@@ -34,7 +38,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
-  // 4. CORS
+  // 5. CORS
   const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || ['http://localhost:4200'];
   app.enableCors({ origin: allowedOrigins, credentials: true });
 

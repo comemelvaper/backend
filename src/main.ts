@@ -6,7 +6,6 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -15,7 +14,6 @@ async function bootstrap() {
   // 1. Seguridad
   app.use(helmet());
   app.use(cookieParser());
-  app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }));
 
   // 2. Estandarización Global (Clean Architecture)
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
@@ -40,7 +38,7 @@ async function bootstrap() {
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
-  logger.log(`🚀 API: http://localhost:${port}`);
-  logger.log(`📚 DOCS: http://localhost:${port}/api/docs`);
+  logger.log(`API: http://localhost:${port}`);
+  logger.log(`DOCS: http://localhost:${port}/api/docs`);
 }
 bootstrap();

@@ -9,7 +9,7 @@ import type { Response } from 'express';
 import type { RegisterDto } from './dto/register.dto';
 import type { DbProfile } from '../../common/interfaces/database.interfaces';
 
-interface SignUpResult {
+export interface SignUpResult {
   user: { id: string; email?: string };
   message: string;
 }
@@ -113,7 +113,7 @@ export class AuthService {
       httpOnly: true,
       secure: true, // Siempre secure en producción/Vercel
       sameSite: 'none', // Necesario para cross-site cookies si Front/Back están en dominios distintos
-      maxAge: 7 * 24 * 3600 * 1000, // 7 días de sesión
+      maxAge: 24 * 3600 * 1000, // 1 día de sesión
       path: '/',
     });
   }
@@ -139,5 +139,77 @@ export class AuthService {
       email_confirmed: !!data.user.email_confirmed_at, // Booleano para el Front
       profile,
     };
+  }
+
+  async register(dto: RegisterDto): Promise<SignUpResult> {
+    return this.signUp(dto);
+  }
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const client = this.supabaseService.getClient();
+    const { error } = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: 'https://marta-web-seven.vercel.app/reset-password',
+    });
+    // Always return success to prevent email enumeration
+    if (error) this.logger.warn(`Forgot password error: ${error.message}`);
+    return {
+      message:
+        'Si el email existe, recibirás un enlace para restablecer tu contraseña.',
+    };
+  }
+
+  async resetPassword(
+    token: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    const client = this.supabaseService.getClient();
+    // Verify the recovery token and set new password
+    const { error: verifyError } = await client.auth.verifyOtp({
+      token_hash: token,
+      type: 'recovery',
+    });
+    if (verifyError)
+      throw new UnauthorizedException('Token inválido o expirado');
+
+    const { error } = await client.auth.updateUser({ password: newPassword });
+    if (error)
+      throw new InternalServerErrorException(
+        'Error al actualizar la contraseña',
+      );
+    return { message: 'Contraseña actualizada exitosamente.' };
+  }
+
+  async resendVerification(email: string): Promise<{ message: string }> {
+    const client = this.supabaseService.getClient();
+    const { error } = await client.auth.resend({
+      type: 'signup',
+      email,
+      options: {
+        emailRedirectTo: 'https://marta-web-seven.vercel.app/profile',
+      },
+    });
+    if (error)
+      this.logger.warn(`Resend verification error: ${error.message}`);
+    return {
+      message:
+        'Si el email existe, se reenviará el correo de verificación.',
+    };
+  }
+
+  async refreshSession(
+    currentToken: string,
+  ): Promise<{ access_token: string }> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client.auth.refreshSession();
+    if (error || !data.session) {
+      // Try with the token directly
+      const { data: userData } = await client.auth.getUser(currentToken);
+      if (!userData.user)
+        throw new UnauthorizedException(
+          'Sesión expirada, inicia sesión de nuevo',
+        );
+      throw new UnauthorizedException('No se pudo refrescar la sesión');
+    }
+    return { access_token: data.session.access_token };
   }
 }

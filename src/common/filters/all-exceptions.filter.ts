@@ -46,10 +46,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
         : (message as HttpExceptionResponse).message || 'Internal Server Error';
 
     response.status(status).json({
-      statusCode: status,
+      success: false,
+      error: {
+        message: errorMessage,
+        code: this.getErrorCode(status),
+      },
       timestamp: new Date().toISOString(),
-      path: request.url,
-      message: errorMessage,
     });
+  }
+
+  private getErrorCode(status: number): string {
+    const codes: Record<number, string> = {
+      400: 'BAD_REQUEST',
+      401: 'UNAUTHORIZED',
+      403: 'FORBIDDEN',
+      404: 'NOT_FOUND',
+      409: 'CONFLICT',
+      429: 'TOO_MANY_REQUESTS',
+      500: 'INTERNAL_ERROR',
+    };
+    return codes[status] || 'UNKNOWN_ERROR';
   }
 }

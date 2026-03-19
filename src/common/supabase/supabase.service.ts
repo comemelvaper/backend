@@ -7,14 +7,14 @@ export class SupabaseService {
   private readonly logger = new Logger(SupabaseService.name);
   private clientInstance: SupabaseClient;
 
-  constructor(private configService: ConfigService) {}
+  constructor(private readonly configService: ConfigService) {}
 
-  getClient() {
+  getClient(): SupabaseClient {
     if (this.clientInstance) return this.clientInstance;
 
     this.clientInstance = createClient(
-      this.configService.get('SUPABASE_URL'),
-      this.configService.get('SUPABASE_KEY')
+      this.configService.get<string>('SUPABASE_URL', ''),
+      this.configService.get<string>('SUPABASE_KEY', ''),
     );
 
     this.logger.log('Supabase Client Initialized');

@@ -1,0 +1,55 @@
+/**
+ * @interface DatabaseSchema
+ * @description Representación fiel de las tablas en Supabase (snake_case).
+ */
+
+export interface DbProfile {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  address: string | null;
+  role: 'user' | 'admin';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbOrder {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  address: string;
+  total_amount: number;
+  discount_amount: number;
+  status: 'pending' | 'paid' | 'shipped' | 'delivered';
+  created_at: string;
+}
+
+export interface DbDesignProposal {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string;
+  status:
+    | 'requested'
+    | 'prepared'
+    | 'accepted'
+    | 'rejected'
+    | 'in_progress'
+    | 'completed';
+  design_file_url: string | null;
+  budget_url: string | null;
+  created_at: string;
+}
+
+export interface DbProduct {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  images: string[];
+  stock: number;
+  created_at: string;
+}

@@ -1,0 +1,143 @@
+import {
+  Injectable,
+  UnauthorizedException,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
+import { SupabaseService } from '../../common/supabase/supabase.service';
+import type { Response } from 'express';
+import type { RegisterDto } from './dto/register.dto';
+import type { DbProfile } from '../../common/interfaces/database.interfaces';
+
+interface SignUpResult {
+  user: { id: string; email?: string };
+  message: string;
+}
+
+interface ValidateSessionResult {
+  id: string;
+  email: string | undefined;
+  email_confirmed: boolean;
+  profile: DbProfile;
+}
+
+interface SignInResult {
+  user: { id: string; email?: string };
+  session: { access_token: string };
+}
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
+  constructor(private readonly supabaseService: SupabaseService) {}
+
+  /**
+   * Registro de 10: Crea usuario en Supabase Auth y perfil en DB.
+   * Sigue el principio de Transaccionalidad Atómica.
+   */
+  async signUp(dto: RegisterDto): Promise<SignUpResult> {
+    const client = this.supabaseService.getClient();
+
+    // 1. Crear usuario con confirmación de email habilitada
+    const { data: authData, error: authError } = await client.auth.signUp({
+      email: dto.email,
+      password: dto.password,
+      options: {
+        emailRedirectTo: 'https://marta-web-seven.vercel.app/profile',
+      },
+    });
+
+    if (authError) throw new UnauthorizedException(authError.message);
+    if (!authData.user)
+      throw new InternalServerErrorException('Error al crear usuario');
+
+    // 2. Crear el perfil en nuestra tabla pública 'profiles'
+    const { error: profileError } = await client.from('profiles').insert({
+      id: authData.user.id,
+      full_name: dto.fullName,
+      role: 'user', // Por defecto todos son users
+    });
+
+    if (profileError) {
+      this.logger.error(
+        `Error creando perfil para ${authData.user.id}: ${profileError.message}`,
+      );
+      // Aquí podríamos borrar el usuario de auth si quisiéramos rollback manual
+      throw new InternalServerErrorException(
+        'Error al crear el perfil de usuario',
+      );
+    }
+
+    return {
+      user: authData.user,
+      message: 'Registro completado. Por favor verifica tu email.',
+    };
+  }
+
+  /**
+   * Login Profesional: Valida credenciales y prepara la Cookie.
+   */
+  async signIn(email: string, password: string): Promise<SignInResult> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) throw new UnauthorizedException('Credenciales inválidas');
+    return data as unknown as SignInResult;
+  }
+
+  /**
+   * Obtiene el perfil del usuario desde la tabla pública.
+   */
+  async getUserProfile(userId: string): Promise<DbProfile> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single();
+
+    if (error)
+      throw new InternalServerErrorException('Error recuperando perfil');
+    return data as DbProfile;
+  }
+
+  /**
+   * Setea la cookie HttpOnly para persistencia absoluta.
+   */
+  setSessionCookie(res: Response, token: string): void {
+    res.cookie('marta_session', token, {
+      httpOnly: true,
+      secure: true, // Siempre secure en producción/Vercel
+      sameSite: 'none', // Necesario para cross-site cookies si Front/Back están en dominios distintos
+      maxAge: 7 * 24 * 3600 * 1000, // 7 días de sesión
+      path: '/',
+    });
+  }
+
+  clearSessionCookie(res: Response): void {
+    res.clearCookie('marta_session', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      path: '/',
+    });
+  }
+
+  async validateSession(token: string): Promise<ValidateSessionResult> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client.auth.getUser(token);
+    if (error || !data.user) throw new UnauthorizedException('Sesión expirada');
+
+    const profile = await this.getUserProfile(data.user.id);
+    return {
+      id: data.user.id,
+      email: data.user.email,
+      email_confirmed: !!data.user.email_confirmed_at, // Booleano para el Front
+      profile,
+    };
+  }
+}

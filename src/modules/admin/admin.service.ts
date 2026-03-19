@@ -1,0 +1,83 @@
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { SupabaseService } from '../../common/supabase/supabase.service';
+import type { DbProfile } from '../../common/interfaces/database.interfaces';
+
+interface CustomerHistoryResponse {
+  customer: Record<string, unknown>;
+  orders: Record<string, unknown>[];
+  budgets: Record<string, unknown>[];
+  stats: {
+    totalSpent: number;
+    pendingBudgets: number;
+  };
+}
+
+@Injectable()
+export class AdminService {
+  constructor(private readonly supabaseService: SupabaseService) {}
+
+  /**
+   * Vista 360 del Cliente: Consolida toda la actividad del usuario.
+   * Diseñado para alta carga mediante queries optimizadas.
+   */
+  async getCustomerHistory(search: string): Promise<CustomerHistoryResponse> {
+    const client = this.supabaseService.getClient();
+
+    // 1. Buscar el perfil por email o nombre
+    const { data: profiles, error: pError } = await client
+      .from('profiles')
+      .select('id, full_name, email, phone, address')
+      .or(`email.ilike.%${search}%,full_name.ilike.%${search}%`);
+
+    if (pError) throw new InternalServerErrorException(pError.message);
+    if (!profiles || profiles.length === 0)
+      throw new NotFoundException('Cliente no encontrado');
+
+    const customer = profiles[0]; // Tomamos el primer match
+
+    // 2. Cargar Pedidos y Presupuestos en paralelo para máxima velocidad (Promise.all)
+    const [ordersRes, budgetsRes] = await Promise.all([
+      client
+        .from('orders')
+        .select('*')
+        .eq('user_id', customer.id)
+        .order('created_at', { ascending: false }),
+      client
+        .from('design_proposals')
+        .select('*')
+        .eq('user_id', customer.id)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    const orders = (ordersRes.data ?? []) as Record<string, unknown>[];
+    const budgets = (budgetsRes.data ?? []) as Record<string, unknown>[];
+
+    return {
+      customer,
+      orders,
+      budgets,
+      stats: {
+        totalSpent: orders.reduce(
+          (acc, o) => acc + ((o['total_amount'] as number) || 0),
+          0,
+        ),
+        pendingBudgets: budgets.filter((b) => b['status'] === 'requested')
+          .length,
+      },
+    };
+  }
+
+  async getAllCustomers(): Promise<DbProfile[]> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client
+      .from('profiles')
+      .select('*')
+      .order('full_name');
+    if (error) throw new InternalServerErrorException(error.message);
+    return data as DbProfile[];
+  }
+}

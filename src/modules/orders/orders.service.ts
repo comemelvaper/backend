@@ -7,8 +7,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { AuditService } from '../../common/services/audit.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { DbOrder } from '../../common/interfaces/database.interfaces';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import Stripe from 'stripe';
 
 @Injectable()
@@ -16,9 +18,17 @@ export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
   private stripe: Stripe;
 
+  private readonly VALID_TRANSITIONS: Record<string, string[]> = {
+    pending: ['paid', 'cancelled'],
+    paid: ['processing'],
+    processing: ['shipped'],
+    shipped: ['delivered'],
+  };
+
   constructor(
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
+    private readonly auditService: AuditService,
   ) {
     this.stripe = new Stripe(
       this.configService.get<string>('STRIPE_SECRET_KEY', ''),
@@ -203,5 +213,122 @@ export class OrdersService {
       .from('orders')
       .update({ status: 'cancelled' })
       .eq('id', order.id);
+  }
+
+  async findByUserIdPaginated(userId: string, pagination: PaginationDto): Promise<PaginatedResponse<DbOrder>> {
+    const client = this.supabaseService.getClient();
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 20;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const { count } = await client
+      .from('orders')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId);
+
+    const { data, error } = await client
+      .from('orders')
+      .select('*')
+      .eq('user_id', userId)
+      .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
+      .range(from, to);
+
+    if (error) throw new InternalServerErrorException(error.message);
+
+    const total = count ?? 0;
+    return {
+      data: data as DbOrder[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async findOrderById(orderId: string, userId: string): Promise<DbOrder & { items: any[] }> {
+    const client = this.supabaseService.getClient();
+
+    const { data: order, error } = await client
+      .from('orders')
+      .select('*')
+      .eq('id', orderId)
+      .eq('user_id', userId)
+      .single();
+
+    if (error || !order) throw new NotFoundException('Orden no encontrada');
+
+    const { data: items } = await client
+      .from('order_items')
+      .select('*, products(name, images)')
+      .eq('order_id', orderId);
+
+    return { ...(order as DbOrder), items: items ?? [] };
+  }
+
+  async updateOrderStatus(orderId: string, newStatus: string, trackingNumber?: string): Promise<DbOrder> {
+    const client = this.supabaseService.getClient();
+
+    const { data: order, error } = await client
+      .from('orders')
+      .select('*')
+      .eq('id', orderId)
+      .single();
+
+    if (error || !order) throw new NotFoundException('Orden no encontrada');
+
+    const allowed = this.VALID_TRANSITIONS[order.status] ?? [];
+    if (!allowed.includes(newStatus)) {
+      throw new BadRequestException(`Transición inválida: ${order.status} → ${newStatus}`);
+    }
+
+    const updateData: Record<string, any> = { status: newStatus };
+    if (trackingNumber) updateData.tracking_number = trackingNumber;
+
+    const { data: updated, error: updateError } = await client
+      .from('orders')
+      .update(updateData)
+      .eq('id', orderId)
+      .select()
+      .single();
+
+    if (updateError) throw new InternalServerErrorException(updateError.message);
+
+    await this.auditService.log(
+      'admin',
+      `order_status_${newStatus}`,
+      'orders',
+      orderId,
+      { status: order.status },
+      { status: newStatus, tracking_number: trackingNumber },
+    );
+
+    return updated as DbOrder;
+  }
+
+  async findAllOrdersPaginated(pagination: PaginationDto, status?: string): Promise<PaginatedResponse<DbOrder>> {
+    const client = this.supabaseService.getClient();
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 20;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    let countQuery = client.from('orders').select('*', { count: 'exact', head: true });
+    let dataQuery = client.from('orders').select('*');
+
+    if (status) {
+      countQuery = countQuery.eq('status', status);
+      dataQuery = dataQuery.eq('status', status);
+    }
+
+    const { count } = await countQuery;
+    const { data, error } = await dataQuery
+      .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
+      .range(from, to);
+
+    if (error) throw new InternalServerErrorException(error.message);
+
+    const total = count ?? 0;
+    return {
+      data: data as DbOrder[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 }

@@ -1,8 +1,8 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type { DbProfile } from '../../common/interfaces/database.interfaces';
+import { PaginationDto } from '../../common/dto/pagination.dto';
 
 interface CustomerHistoryResponse {
   customer: Record<string, unknown>;
@@ -28,11 +28,11 @@ export class AdminController {
    * Lista todos los perfiles de clientes.
    */
   @Get('customers')
-  @ApiOperation({ summary: 'Obtener todos los clientes' })
-  @ApiResponse({ status: 200, description: 'Lista de clientes' })
+  @ApiOperation({ summary: 'Listar clientes (paginado)' })
+  @ApiResponse({ status: 200, description: 'Lista de clientes paginada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async getAllCustomers(): Promise<DbProfile[]> {
-    return this.adminService.getAllCustomers();
+  async getAllCustomers(@Query() pagination: PaginationDto) {
+    return this.adminService.getAllCustomersPaginated(pagination);
   }
 
   /**

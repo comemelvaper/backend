@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -13,6 +14,7 @@ import { ProductsFacade } from './products.facade';
 import { ProductsService } from './products.service';
 import type { Product } from './entities/product.entity';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
+import { PaginationDto } from '../../common/dto/pagination.dto';
 
 /**
  * @controller ProductsController
@@ -27,10 +29,10 @@ export class ProductsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Listar todos los productos' })
-  @ApiResponse({ status: 200, description: 'Lista de productos' })
-  async findAll(): Promise<Product[]> {
-    return this.productsFacade.getAllProducts();
+  @ApiOperation({ summary: 'Listar productos con paginación' })
+  @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
+  async findAll(@Query() pagination: PaginationDto) {
+    return this.productsService.findAllPaginated(pagination);
   }
 
   @Get(':id')

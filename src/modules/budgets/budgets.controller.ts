@@ -3,6 +3,9 @@ import {
   Get,
   Post,
   Param,
+  Body,
+  Query,
+  Req,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -18,6 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
+import { PaginationDto } from '../../common/dto/pagination.dto';
 
 interface BudgetFinalizeResponse {
   message: string;
@@ -30,26 +34,41 @@ interface BudgetFinalizeResponse {
  */
 @ApiTags('Budgets')
 @Controller('budgets')
-@UseGuards(SupabaseAuthGuard, AdminGuard)
 export class BudgetsController {
   constructor(private readonly budgetsService: BudgetsService) {}
 
   /**
-   * Lista todos los presupuestos con información del usuario.
+   * Solicitar un presupuesto (usuario autenticado, NO admin).
+   */
+  @Post('request')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Solicitar un presupuesto' })
+  @ApiResponse({ status: 201, description: 'Presupuesto solicitado' })
+  async requestBudget(
+    @Body() body: { title: string; description: string; productId?: string },
+    @Req() req: any,
+  ) {
+    return this.budgetsService.createProposal(req.user.id, body.title, body.description, body.productId);
+  }
+
+  /**
+   * Lista todos los presupuestos con información del usuario (admin).
    */
   @Get()
-  @ApiOperation({ summary: 'Listar todos los presupuestos' })
-  @ApiResponse({ status: 200, description: 'Lista de presupuestos' })
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Listar todos los presupuestos (admin, paginado)' })
+  @ApiResponse({ status: 200, description: 'Lista de presupuestos paginada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async findAll(): Promise<Record<string, unknown>[]> {
-    return this.budgetsService.findAll();
+  async findAll(@Query() pagination: PaginationDto) {
+    return this.budgetsService.findAllPaginated(pagination);
   }
 
   /**
    * Finaliza un presupuesto: sube PDF, actualiza estado y notifica al cliente.
    */
   @Post(':id/finalize')
-  @ApiOperation({ summary: 'Finalizar presupuesto con PDF' })
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Finalizar presupuesto con PDF (admin)' })
   @ApiConsumes('multipart/form-data')
   @ApiResponse({ status: 200, description: 'Presupuesto finalizado' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })

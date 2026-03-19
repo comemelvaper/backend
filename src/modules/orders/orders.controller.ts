@@ -1,8 +1,9 @@
-import { Controller, Post, Get, Body, Req, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Req, Query, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
-import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
+import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
+import { PaginationDto } from '../../common/dto/pagination.dto';
 import type { DbOrder } from '../../common/interfaces/database.interfaces';
 
 interface AuthenticatedRequest {
@@ -28,13 +29,34 @@ export class OrdersController {
    * Obtiene los pedidos del usuario logueado.
    * Seguridad: Identidad extraída de la Cookie segura.
    */
+  @Get('admin/all')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Listar todas las órdenes (admin, paginado)' })
+  @ApiResponse({ status: 200, description: 'Lista de todas las órdenes' })
+  async getAllOrders(@Query() pagination: PaginationDto, @Query('status') status?: string) {
+    return this.ordersService.findAllOrdersPaginated(pagination, status);
+  }
+
   @Get('my-orders')
   @UseGuards(SupabaseAuthGuard)
-  @ApiOperation({ summary: 'Obtener pedidos del usuario autenticado' })
+  @ApiOperation({ summary: 'Obtener pedidos del usuario (paginado)' })
   @ApiResponse({ status: 200, description: 'Lista de pedidos del usuario' })
-  async getMyOrders(@Req() req: AuthenticatedRequest): Promise<DbOrder[]> {
-    const userId = req.user.id;
-    return this.ordersService.findByUserId(userId);
+  async getMyOrders(
+    @Query() pagination: PaginationDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.ordersService.findByUserIdPaginated(req.user.id, pagination);
+  }
+
+  @Get(':id')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Detalle de una orden' })
+  @ApiResponse({ status: 200, description: 'Detalle de la orden con items' })
+  async getOrder(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.ordersService.findOrderById(id, req.user.id);
   }
 
   @Post()
@@ -58,5 +80,16 @@ export class OrdersController {
   ): Promise<PaymentIntentResponse> {
     const clientSecret = await this.ordersService.createPaymentIntentForOrder(orderId, req.user.id);
     return { clientSecret };
+  }
+
+  @Patch(':id/status')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Actualizar estado de orden (admin)' })
+  @ApiResponse({ status: 200, description: 'Estado actualizado' })
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() body: { status: string; tracking_number?: string },
+  ) {
+    return this.ordersService.updateOrderStatus(id, body.status, body.tracking_number);
   }
 }

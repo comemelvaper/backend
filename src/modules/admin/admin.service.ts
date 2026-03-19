@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbProfile } from '../../common/interfaces/database.interfaces';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 
 interface CustomerHistoryResponse {
   customer: Record<string, unknown>;
@@ -71,13 +72,29 @@ export class AdminService {
     };
   }
 
-  async getAllCustomers(): Promise<DbProfile[]> {
+  async getAllCustomersPaginated(pagination: PaginationDto): Promise<PaginatedResponse<DbProfile>> {
     const client = this.supabaseService.getClient();
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 20;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const { count } = await client
+      .from('profiles')
+      .select('*', { count: 'exact', head: true });
+
     const { data, error } = await client
       .from('profiles')
       .select('*')
-      .order('full_name');
+      .order('full_name', { ascending: true })
+      .range(from, to);
+
     if (error) throw new InternalServerErrorException(error.message);
-    return data as DbProfile[];
+
+    const total = count ?? 0;
+    return {
+      data: (data ?? []) as DbProfile[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 }

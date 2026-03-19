@@ -4,7 +4,9 @@ import {
   Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 
 interface BudgetFinalizeResponse {
   message: string;
@@ -26,6 +28,7 @@ export class BudgetsService {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
+    private readonly auditService: AuditService,
   ) {}
 
   /**
@@ -86,19 +89,63 @@ export class BudgetsService {
         this.logger.error(`Fallo al notificar cliente: ${err.message}`),
       );
 
+    await this.auditService.log('admin', 'budget_finalized', 'design_proposals', proposalId, undefined, { budget_url: publicUrl });
+
     return {
       message: 'Presupuesto finalizado y cliente notificado',
       url: publicUrl,
     };
   }
 
-  async findAll(): Promise<Record<string, unknown>[]> {
+  async findAllPaginated(pagination: PaginationDto): Promise<PaginatedResponse<Record<string, unknown>>> {
     const client = this.supabaseService.getClient();
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 20;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const { count } = await client
+      .from('design_proposals')
+      .select('*', { count: 'exact', head: true });
+
     const { data, error } = await client
       .from('design_proposals')
       .select('*, profiles(full_name, email)')
-      .order('created_at', { ascending: false });
+      .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
+      .range(from, to);
+
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Record<string, unknown>[];
+
+    const total = count ?? 0;
+    return {
+      data: (data ?? []) as Record<string, unknown>[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async createProposal(
+    userId: string,
+    title: string,
+    description: string,
+    productId?: string,
+  ): Promise<Record<string, unknown>> {
+    const client = this.supabaseService.getClient();
+
+    const insertData: Record<string, any> = {
+      user_id: userId,
+      title,
+      description,
+      status: 'requested',
+    };
+    if (productId) insertData.product_id = productId;
+
+    const { data, error } = await client
+      .from('design_proposals')
+      .insert(insertData)
+      .select()
+      .single();
+
+    if (error) throw new InternalServerErrorException(error.message);
+    return data as Record<string, unknown>;
   }
 }

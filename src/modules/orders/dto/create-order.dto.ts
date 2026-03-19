@@ -15,9 +15,6 @@ class CreateOrderItemDto {
 
   @IsNumber()
   quantity: number;
-
-  @IsNumber()
-  unitPrice: number;
 }
 
 export class CreateOrderDto {

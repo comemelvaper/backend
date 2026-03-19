@@ -1,6 +1,8 @@
 import {
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -27,35 +29,81 @@ export class OrdersService {
   }
 
   /**
-   * Crea un PaymentIntent en Stripe.
-   * Blindado: El monto se calcula en el servidor, no viene del front.
+   * Creates a PaymentIntent for an EXISTING order.
+   * Amount is calculated SERVER-SIDE from the order, never from the client.
    */
-  async createPaymentIntent(amount: number, currency = 'eur'): Promise<string> {
+  async createPaymentIntentForOrder(orderId: string, userId: string): Promise<string> {
+    const client = this.supabaseService.getClient();
+
+    // 1. Verify order exists and belongs to user
+    const { data: order, error: orderError } = await client
+      .from('orders')
+      .select('*')
+      .eq('id', orderId)
+      .eq('user_id', userId)
+      .single();
+
+    if (orderError || !order) throw new NotFoundException('Orden no encontrada');
+    if (order.payment_intent_id) {
+      // Idempotency: return existing payment intent
+      const existing = await this.stripe.paymentIntents.retrieve(order.payment_intent_id);
+      return existing.client_secret as string;
+    }
+    if (order.status !== 'pending') throw new BadRequestException('La orden ya fue procesada');
+
+    // 2. Create payment intent with server-calculated amount
     try {
       const paymentIntent = await this.stripe.paymentIntents.create({
-        amount: Math.round(amount * 100), // Stripe usa céntimos
-        currency,
+        amount: Math.round(order.total_amount * 100),
+        currency: 'eur',
         automatic_payment_methods: { enabled: true },
+        metadata: { orderId: order.id, userId },
       });
+
+      // 3. Store payment_intent_id for idempotency
+      await client
+        .from('orders')
+        .update({ payment_intent_id: paymentIntent.id })
+        .eq('id', orderId);
+
       return paymentIntent.client_secret as string;
     } catch (error) {
-      this.logger.error(
-        'Stripe Error:',
-        error instanceof Error ? error.message : 'Unknown error',
-      );
-      throw new InternalServerErrorException(
-        'Error al procesar la pasarela de pago',
-      );
+      this.logger.error('Stripe Error:', error instanceof Error ? error.message : 'Unknown');
+      throw new InternalServerErrorException('Error al procesar la pasarela de pago');
     }
   }
 
   /**
-   * Guarda la orden en Supabase tras el éxito del pago.
+   * Guarda la orden en Supabase. Precios calculados SERVER-SIDE desde la DB.
    */
   async saveOrder(dto: CreateOrderDto, userId: string): Promise<DbOrder> {
     const client = this.supabaseService.getClient();
 
-    // Inicia una transacción lógica (SOLID)
+    // 1. Fetch real prices from database
+    const productIds = dto.items.map(i => i.productId);
+    const { data: products, error: productsError } = await client
+      .from('products')
+      .select('id, price')
+      .in('id', productIds);
+
+    if (productsError || !products) throw new InternalServerErrorException('Error fetching products');
+
+    const priceMap = new Map(products.map(p => [p.id, p.price]));
+
+    // Verify all products exist
+    for (const item of dto.items) {
+      if (!priceMap.has(item.productId)) {
+        throw new BadRequestException(`Producto ${item.productId} no encontrado`);
+      }
+    }
+
+    // 2. Calculate total server-side
+    const totalAmount = dto.items.reduce(
+      (acc, item) => acc + (priceMap.get(item.productId) ?? 0) * item.quantity,
+      0,
+    );
+
+    // 3. Insert order
     const { data: order, error: orderError } = await client
       .from('orders')
       .insert({
@@ -64,22 +112,21 @@ export class OrdersService {
         email: dto.email,
         phone: dto.phone,
         address: dto.address,
-        total_amount: dto.items.reduce(
-          (acc, i) => acc + i.unitPrice * i.quantity,
-          0,
-        ),
+        total_amount: totalAmount,
+        discount_amount: 0,
+        status: 'pending',
       })
       .select()
       .single();
 
     if (orderError) throw new InternalServerErrorException(orderError.message);
 
-    // Insertamos los items vinculados
-    const itemsToInsert = dto.items.map((item) => ({
+    // 4. Insert items with SERVER-SIDE prices
+    const itemsToInsert = dto.items.map(item => ({
       order_id: (order as DbOrder).id,
       product_id: item.productId,
       quantity: item.quantity,
-      unit_price: item.unitPrice,
+      unit_price: priceMap.get(item.productId) ?? 0,
     }));
 
     const { error: itemsError } = await client
@@ -100,5 +147,61 @@ export class OrdersService {
 
     if (error) throw new InternalServerErrorException(error.message);
     return data as DbOrder[];
+  }
+
+  /**
+   * Handle successful payment via Stripe webhook.
+   * Idempotent: checks current status before updating.
+   */
+  async handlePaymentSuccess(paymentIntentId: string): Promise<void> {
+    const client = this.supabaseService.getClient();
+
+    const { data: order, error } = await client
+      .from('orders')
+      .select('id, status')
+      .eq('payment_intent_id', paymentIntentId)
+      .single();
+
+    if (error || !order) {
+      this.logger.warn(`No order found for payment_intent: ${paymentIntentId}`);
+      return;
+    }
+
+    // Idempotency: don't update if already paid or further
+    if (order.status !== 'pending') {
+      this.logger.log(`Order ${order.id} already in status: ${order.status}, skipping`);
+      return;
+    }
+
+    const { error: updateError } = await client
+      .from('orders')
+      .update({ status: 'paid' })
+      .eq('id', order.id);
+
+    if (updateError) {
+      this.logger.error(`Failed to update order ${order.id}: ${updateError.message}`);
+    }
+  }
+
+  async handlePaymentFailure(paymentIntentId: string): Promise<void> {
+    const client = this.supabaseService.getClient();
+
+    const { data: order, error } = await client
+      .from('orders')
+      .select('id, status')
+      .eq('payment_intent_id', paymentIntentId)
+      .single();
+
+    if (error || !order) {
+      this.logger.warn(`No order found for payment_intent: ${paymentIntentId}`);
+      return;
+    }
+
+    if (order.status !== 'pending') return;
+
+    await client
+      .from('orders')
+      .update({ status: 'cancelled' })
+      .eq('id', order.id);
   }
 }

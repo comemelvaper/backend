@@ -49,12 +49,14 @@ export class OrdersController {
   }
 
   @Post('payment-intent')
-  @ApiOperation({ summary: 'Crear un PaymentIntent de Stripe' })
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Crear PaymentIntent para una orden existente' })
   @ApiResponse({ status: 200, description: 'Client secret generado' })
   async createIntent(
-    @Body('amount') amount: number,
+    @Body('orderId') orderId: string,
+    @Req() req: AuthenticatedRequest,
   ): Promise<PaymentIntentResponse> {
-    const clientSecret = await this.ordersService.createPaymentIntent(amount);
+    const clientSecret = await this.ordersService.createPaymentIntentForOrder(orderId, req.user.id);
     return { clientSecret };
   }
 }

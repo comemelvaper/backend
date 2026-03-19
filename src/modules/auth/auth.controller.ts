@@ -10,15 +10,11 @@ import {
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import type { Response, Request } from 'express';
-
-interface LoginBody {
-  email: string;
-  password: string;
-}
 
 interface LoginResponse {
   user: { id: string; email?: string };
@@ -62,7 +58,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Login exitoso' })
   @ApiResponse({ status: 401, description: 'Credenciales inválidas' })
   async login(
-    @Body() body: LoginBody,
+    @Body() body: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<LoginResponse> {
     const { email, password } = body;

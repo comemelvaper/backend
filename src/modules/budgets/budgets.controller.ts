@@ -20,6 +20,7 @@ import {
   ApiConsumes,
 } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
+import { RequestBudgetDto } from './dto/request-budget.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
@@ -45,10 +46,10 @@ export class BudgetsController {
   @ApiOperation({ summary: 'Solicitar un presupuesto' })
   @ApiResponse({ status: 201, description: 'Presupuesto solicitado' })
   async requestBudget(
-    @Body() body: { title: string; description: string; productId?: string },
+    @Body() dto: RequestBudgetDto,
     @Req() req: any,
   ) {
-    return this.budgetsService.createProposal(req.user.id, body.title, body.description, body.productId);
+    return this.budgetsService.createProposal(req.user.id, dto.title, dto.description, dto.productId);
   }
 
   /**

@@ -17,6 +17,8 @@ import type { Cache } from 'cache-manager';
 import { ProductsFacade } from './products.facade';
 import { ProductsService } from './products.service';
 import type { Product } from './entities/product.entity';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import {
@@ -63,7 +65,7 @@ export class ProductsController {
   @ApiOperation({ summary: 'Crear un producto (Admin)' })
   @ApiResponse({ status: 201, description: 'Producto creado' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async create(@Body() product: Partial<Product>): Promise<Product> {
+  async create(@Body() product: CreateProductDto): Promise<Product> {
     const created = await this.productsService.create(product);
     await this.invalidateProductsCache();
     return created;
@@ -77,7 +79,7 @@ export class ProductsController {
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async update(
     @Param('id') id: string,
-    @Body() product: Partial<Product>,
+    @Body() product: UpdateProductDto,
   ): Promise<Product> {
     const updated = await this.productsService.update(id, product);
     await this.invalidateProductsCache();
@@ -97,9 +99,12 @@ export class ProductsController {
 
   /**
    * Invalidates all product-related cache entries.
-   * cache-manager v5 in-memory store supports reset() to clear all keys.
+   * cache-manager v5+ removed reset() — use store.clear() or del() individually.
    */
   private async invalidateProductsCache(): Promise<void> {
-    await this.cacheManager.reset();
+    const store = (this.cacheManager as any).store;
+    if (typeof store?.clear === 'function') {
+      await store.clear();
+    }
   }
 }

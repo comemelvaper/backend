@@ -1,7 +1,9 @@
 import { Controller, Post, Get, Patch, Body, Req, Query, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
-import type { CreateOrderDto } from './dto/create-order.dto';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { PaymentIntentDto } from './dto/payment-intent.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import type { DbOrder } from '../../common/interfaces/database.interfaces';
@@ -75,10 +77,10 @@ export class OrdersController {
   @ApiOperation({ summary: 'Crear PaymentIntent para una orden existente' })
   @ApiResponse({ status: 200, description: 'Client secret generado' })
   async createIntent(
-    @Body('orderId') orderId: string,
+    @Body() dto: PaymentIntentDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<PaymentIntentResponse> {
-    const clientSecret = await this.ordersService.createPaymentIntentForOrder(orderId, req.user.id);
+    const clientSecret = await this.ordersService.createPaymentIntentForOrder(dto.orderId, req.user.id);
     return { clientSecret };
   }
 
@@ -88,8 +90,8 @@ export class OrdersController {
   @ApiResponse({ status: 200, description: 'Estado actualizado' })
   async updateStatus(
     @Param('id') id: string,
-    @Body() body: { status: string; tracking_number?: string },
+    @Body() dto: UpdateOrderStatusDto,
   ) {
-    return this.ordersService.updateOrderStatus(id, body.status, body.tracking_number);
+    return this.ordersService.updateOrderStatus(id, dto.status, dto.tracking_number);
   }
 }

@@ -37,11 +37,11 @@ export class BudgetsService {
 
   async finalizeBudget(
     proposalId: string,
-    dto: FinalizeBudgetDto,
+    dto: FinalizeBudgetDto & { budgetUrl?: string },
   ): Promise<BudgetFinalizeResponse> {
     const client = this.supabaseService.getClient();
 
-    // 1. Fetch proposal details to include in the PDF
+    // 1. Fetch proposal details
     const { data: proposal, error: dbError } = await client
       .from('design_proposals')
       .select('*, profiles(email, full_name)')
@@ -51,65 +51,67 @@ export class BudgetsService {
     if (dbError) throw new InternalServerErrorException(dbError.message);
     const typedProposal = proposal as unknown as ProposalWithProfile;
 
-    // 2. Generate PDF using jsPDF
-    const doc = new jsPDF();
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.text('martaDesigns - Presupuesto', 20, 30);
-    
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Cliente: ${typedProposal.profiles.full_name}`, 20, 50);
-    doc.text(`Email: ${typedProposal.profiles.email}`, 20, 60);
-    doc.text(`Proyecto: ${typedProposal.title}`, 20, 70);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.text('Descripción del Admin:', 20, 90);
-    doc.setFont('helvetica', 'normal');
-    const splitDesc = doc.splitTextToSize(dto.description, 170);
-    doc.text(splitDesc, 20, 100);
+    let publicUrl = dto.budgetUrl;
 
-    let currentY = 110 + (splitDesc.length * 7);
-
-    if (dto.items && dto.items.length > 0) {
+    // 2. If no budgetUrl provided, generate PDF automatically
+    if (!publicUrl) {
+      const doc = new jsPDF();
       doc.setFont('helvetica', 'bold');
-      doc.text('Productos Incluidos:', 20, currentY);
+      doc.setFontSize(22);
+      doc.text('martaDesigns - Presupuesto', 20, 30);
+      
+      doc.setFontSize(12);
       doc.setFont('helvetica', 'normal');
-      currentY += 10;
-      dto.items.forEach(item => {
-        doc.text(`- ${item.quantity}x ${item.name} (${item.unitPrice} EUR/u)`, 25, currentY);
-        currentY += 8;
-      });
-      currentY += 10;
+      doc.text(`Cliente: ${typedProposal.profiles?.full_name || 'Cliente'}`, 20, 50);
+      doc.text(`Email: ${typedProposal.profiles?.email || 'N/A'}`, 20, 60);
+      doc.text(`Proyecto: ${typedProposal.title}`, 20, 70);
+      
+      doc.setFont('helvetica', 'bold');
+      doc.text('Descripción del Admin:', 20, 90);
+      doc.setFont('helvetica', 'normal');
+      const splitDesc = doc.splitTextToSize(dto.description, 170);
+      doc.text(splitDesc, 20, 100);
+
+      let currentY = 110 + (splitDesc.length * 7);
+
+      if (dto.items && dto.items.length > 0) {
+        doc.setFont('helvetica', 'bold');
+        doc.text('Productos Incluidos:', 20, currentY);
+        doc.setFont('helvetica', 'normal');
+        currentY += 10;
+        dto.items.forEach(item => {
+          doc.text(`- ${item.quantity}x ${item.name} (${item.unitPrice} EUR/u)`, 25, currentY);
+          currentY += 8;
+        });
+        currentY += 10;
+      }
+
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Precio Final: ${dto.finalPrice.toFixed(2)} EUR`, 20, currentY + 10);
+
+      const pdfBuffer = doc.output('arraybuffer');
+
+      const fileName = `budget_${proposalId}_${Date.now()}.pdf`;
+      const filePath = `finalized/${fileName}`;
+
+      const { error: uploadError } = await client.storage
+        .from('budgets')
+        .upload(filePath, pdfBuffer, {
+          contentType: 'application/pdf',
+          upsert: true,
+        });
+
+      if (uploadError) {
+        this.logger.error(`Error de carga: ${uploadError.message}`);
+        throw new InternalServerErrorException('Error al subir el documento PDF');
+      }
+
+      const { data } = client.storage.from('budgets').getPublicUrl(filePath);
+      publicUrl = data.publicUrl;
     }
 
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Precio Final: ${dto.finalPrice.toFixed(2)} EUR`, 20, currentY + 10);
-
-    const pdfBuffer = doc.output('arraybuffer');
-
-    // 3. Upload to Supabase Storage
-    const fileName = `budget_${proposalId}_${Date.now()}.pdf`;
-    const filePath = `finalized/${fileName}`;
-
-    const { error: uploadError } = await client.storage
-      .from('budgets')
-      .upload(filePath, pdfBuffer, {
-        contentType: 'application/pdf',
-        upsert: true,
-      });
-
-    if (uploadError) {
-      this.logger.error(`Error de carga: ${uploadError.message}`);
-      throw new InternalServerErrorException('Error al subir el documento PDF');
-    }
-
-    const {
-      data: { publicUrl },
-    } = client.storage.from('budgets').getPublicUrl(filePath);
-
-    // 4. Update DB
+    // 3. Update DB
     const { error: updateError } = await client
       .from('design_proposals')
       .update({
@@ -122,11 +124,11 @@ export class BudgetsService {
 
     if (updateError) throw new InternalServerErrorException(updateError.message);
 
-    // 5. Notify Client
+    // 4. Notify Client
     this.notificationsService
       .sendBudgetFinalized(
-        typedProposal.profiles.email,
-        typedProposal.profiles.full_name,
+        typedProposal.profiles?.email || '',
+        typedProposal.profiles?.full_name || 'Cliente',
         typedProposal.title,
         publicUrl,
       )
@@ -140,6 +142,46 @@ export class BudgetsService {
       message: 'Presupuesto finalizado y cliente notificado',
       url: publicUrl,
     };
+  }
+
+  async createAdminProposal(
+    email: string,
+    title: string,
+    description: string,
+  ): Promise<Record<string, unknown>> {
+    const client = this.supabaseService.getClient();
+
+    // 1. Find user by email
+    const { data: users, error: userError } = await client.rpc('get_user_by_email', { email_input: email });
+    
+    // Fallback if RPC doesn't exist (profiles table lookup)
+    let userId = users?.[0]?.id;
+    if (!userId) {
+      const { data: profileData } = await client
+        .from('profiles')
+        .select('id')
+        .eq('email', email)
+        .single();
+      userId = profileData?.id;
+    }
+
+    if (!userId) throw new NotFoundException('Cliente no encontrado con ese email');
+
+    const insertData = {
+      user_id: userId,
+      title,
+      description,
+      status: 'pending',
+    };
+
+    const { data, error } = await client
+      .from('design_proposals')
+      .insert(insertData)
+      .select()
+      .single();
+
+    if (error) throw new InternalServerErrorException(error.message);
+    return data;
   }
 
   async updateBudgetStatus(proposalId: string, userId: string, status: 'accepted' | 'rejected') {
@@ -165,7 +207,7 @@ export class BudgetsService {
 
     // Send email to admin
     await this.notificationsService.sendAdminNotification(
-      `El cliente ${typedProposal.profiles.full_name} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`
+      `El cliente ${typedProposal.profiles?.full_name || 'Cliente'} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`
     ).catch(err => this.logger.error(`Fallo al notificar admin: ${err.message}`));
 
     await this.auditService.log(userId, `budget_${status}`, 'design_proposals', proposalId);

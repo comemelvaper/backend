@@ -12,6 +12,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BudgetsModule } from './modules/budgets/budgets.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { CategoriesModule } from './modules/categories/categories.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
@@ -31,6 +32,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     BudgetsModule,
     AdminModule,
     NotificationsModule,
+    CategoriesModule,
   ],
   controllers: [AppController],
   providers: [

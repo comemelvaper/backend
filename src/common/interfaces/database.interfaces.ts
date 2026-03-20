@@ -9,6 +9,9 @@ export interface DbProfile {
   phone: string | null;
   address: string | null;
   role: 'user' | 'admin';
+  two_factor_enabled: boolean;
+  totp_secret: string | null;
+  backup_codes: string[] | null;
   created_at: string;
   updated_at: string;
 }

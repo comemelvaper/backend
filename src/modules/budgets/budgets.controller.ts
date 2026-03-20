@@ -70,9 +70,19 @@ export class BudgetsController {
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async finalizeBudget(
     @Param('id') id: string,
-    @Body() dto: FinalizeBudgetDto,
+    @Body() dto: FinalizeBudgetDto & { budgetUrl?: string },
   ): Promise<BudgetFinalizeResponse> {
     return this.budgetsService.finalizeBudget(id, dto);
+  }
+
+  @Post('admin-create')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Iniciar presupuesto para un usuario por email (admin)' })
+  @ApiResponse({ status: 201, description: 'Presupuesto iniciado' })
+  async createAdminProposal(
+    @Body() dto: { email: string; title: string; description: string },
+  ) {
+    return this.budgetsService.createAdminProposal(dto.email, dto.title, dto.description);
   }
 
   @Patch(':id/status')

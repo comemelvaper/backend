@@ -5,15 +5,20 @@ import {
   Res,
   Get,
   Req,
+  UseGuards,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
+import { SupabaseAuthGuard } from './guards/auth.guard';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { Enable2FADto } from './dto/enable-2fa.dto';
+import { Verify2FADto } from './dto/verify-2fa.dto';
+import { Disable2FADto } from './dto/disable-2fa.dto';
 import type { Response, Request } from 'express';
 import type { DbProfile } from '../../common/interfaces/database.interfaces';
 
@@ -23,6 +28,13 @@ interface LoginResponse {
   access_token: string;
   expires_at?: number;
   message: string;
+  requires_2fa?: boolean;
+  temp_token?: string;
+}
+
+interface AuthenticatedRequest extends Request {
+  user: { id: string; email: string | undefined; email_confirmed: boolean; profile: DbProfile };
+  cookies: Record<string, string>;
 }
 
 interface SessionResponse {
@@ -66,6 +78,18 @@ export class AuthController {
   ): Promise<LoginResponse> {
     const { email, password } = body;
     const data = await this.authService.signIn(email, password);
+
+    // If 2FA is required, return partial response without setting cookie
+    if (data.requires_2fa) {
+      return {
+        user: data.user,
+        profile: data.profile,
+        access_token: '',
+        message: 'Se requiere verificación 2FA',
+        requires_2fa: true,
+        temp_token: data.temp_token,
+      };
+    }
 
     // Opcional: seguimos seteando la cookie como respaldo (Defense in Depth)
     this.authService.setSessionCookie(res, data.session.access_token);
@@ -159,5 +183,64 @@ export class AuthController {
   ): Promise<LogoutResponse> {
     this.authService.clearSessionCookie(res);
     return { message: 'Sesión cerrada' };
+  }
+
+  // ─── 2FA Endpoints ─────────────────────────────────────────────────
+
+  @Post('2fa/setup')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Generar secreto TOTP y QR code para configurar 2FA' })
+  @ApiResponse({ status: 200, description: 'QR code generado' })
+  async setup2FA(@Req() req: AuthenticatedRequest) {
+    return this.authService.generate2FASecret(req.user.id);
+  }
+
+  @Post('2fa/enable')
+  @UseGuards(SupabaseAuthGuard)
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
+  @ApiOperation({ summary: 'Verificar código TOTP y habilitar 2FA' })
+  @ApiResponse({ status: 200, description: '2FA habilitado' })
+  @ApiResponse({ status: 400, description: 'Código inválido' })
+  async enable2FA(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: Enable2FADto,
+  ) {
+    return this.authService.enable2FA(req.user.id, dto.token, dto.secret);
+  }
+
+  @Post('2fa/verify')
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
+  @ApiOperation({ summary: 'Verificar código 2FA durante login' })
+  @ApiResponse({ status: 200, description: 'Verificación exitosa' })
+  @ApiResponse({ status: 401, description: 'Código inválido' })
+  async verify2FA(
+    @Body() dto: Verify2FADto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginResponse> {
+    const data = await this.authService.verify2FA(dto.tempToken, dto.token);
+
+    // Set cookie after successful 2FA verification
+    this.authService.setSessionCookie(res, data.session.access_token);
+
+    return {
+      user: data.user,
+      profile: data.profile,
+      access_token: data.session.access_token,
+      expires_at: data.session.expires_at,
+      message: 'Login exitoso con 2FA',
+    };
+  }
+
+  @Post('2fa/disable')
+  @UseGuards(SupabaseAuthGuard)
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
+  @ApiOperation({ summary: 'Deshabilitar 2FA' })
+  @ApiResponse({ status: 200, description: '2FA deshabilitado' })
+  @ApiResponse({ status: 401, description: 'Código inválido' })
+  async disable2FA(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: Disable2FADto,
+  ) {
+    return this.authService.disable2FA(req.user.id, dto.token);
   }
 }

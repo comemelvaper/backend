@@ -2,8 +2,21 @@ import {
   Injectable,
   UnauthorizedException,
   InternalServerErrorException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
+import { generateSecret, generateURI, verifySync } from 'otplib';
+import * as QRCode from 'qrcode';
+import * as crypto from 'crypto';
+
+// Shim for otplib v13 to maintain compatibility with older 'authenticator' pattern
+const authenticator = {
+  generateSecret: () => generateSecret(),
+  keyuri: (user: string, service: string, secret: string) =>
+    generateURI({ label: user, issuer: service, secret }),
+  verify: (opts: { token: string; secret: string }) => verifySync(opts).valid,
+};
+
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { Response } from 'express';
@@ -31,7 +44,31 @@ interface AuthResult {
   user: { id: string; email?: string; email_confirmed_at?: string };
   session: { access_token: string; expires_at?: number };
   profile: DbProfile;
+  requires_2fa?: boolean;
+  temp_token?: string;
 }
+
+export interface Setup2FAResult {
+  secret: string;
+  qrCodeUrl: string;
+  otpauthUrl: string;
+}
+
+export interface Enable2FAResult {
+  backupCodes: string[];
+  message: string;
+}
+
+// In-memory store for temp tokens (short-lived, for 2FA verification during login)
+const tempTokenStore = new Map<string, { userId: string; accessToken: string; expiresAt: number }>();
+
+// Cleanup expired temp tokens every 5 minutes
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, value] of tempTokenStore) {
+    if (value.expiresAt < now) tempTokenStore.delete(key);
+  }
+}, 5 * 60 * 1000);
 
 @Injectable()
 export class AuthService {
@@ -91,6 +128,7 @@ export class AuthService {
 
   /**
    * Login Profesional: Valida credenciales y devuelve sesión + perfil.
+   * Si el usuario tiene 2FA habilitado, devuelve un token temporal en lugar de la sesión completa.
    */
   async signIn(email: string, password: string): Promise<AuthResult> {
     const client = this.supabaseService.getClient();
@@ -105,6 +143,25 @@ export class AuthService {
 
     const profile = await this.getUserProfile(data.user.id);
 
+    // Check if 2FA is enabled
+    if (profile.two_factor_enabled) {
+      // Generate a short-lived temp token for 2FA verification
+      const tempToken = crypto.randomBytes(32).toString('hex');
+      tempTokenStore.set(tempToken, {
+        userId: data.user.id,
+        accessToken: data.session.access_token,
+        expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
+      });
+
+      return {
+        user: { id: data.user.id, email: data.user.email },
+        session: { access_token: '' },
+        profile: { ...profile, totp_secret: null, backup_codes: null },
+        requires_2fa: true,
+        temp_token: tempToken,
+      };
+    }
+
     return {
       user: {
         id: data.user.id,
@@ -115,7 +172,7 @@ export class AuthService {
         access_token: data.session.access_token,
         expires_at: data.session.expires_at,
       },
-      profile,
+      profile: { ...profile, totp_secret: null, backup_codes: null },
     };
   }
 
@@ -167,7 +224,7 @@ export class AuthService {
       id: data.user.id,
       email: data.user.email,
       email_confirmed: !!data.user.email_confirmed_at, // Booleano para el Front
-      profile,
+      profile: { ...profile, totp_secret: null, backup_codes: null },
     };
   }
 
@@ -241,5 +298,184 @@ export class AuthService {
       throw new UnauthorizedException('No se pudo refrescar la sesión');
     }
     return { access_token: data.session.access_token };
+  }
+
+  // ─── 2FA Methods ─────────────────────────────────────────────────────
+
+  /**
+   * Genera un secreto TOTP y QR code para configurar 2FA.
+   * El secreto NO se persiste hasta que el usuario lo verifica.
+   */
+  async generate2FASecret(userId: string): Promise<Setup2FAResult> {
+    const client = this.supabaseService.getClient();
+    const { data: user } = await client.auth.admin.getUserById(userId);
+    const email = user?.user?.email || 'user';
+
+    const secret = authenticator.generateSecret();
+    const otpauthUrl = authenticator.keyuri(email, 'Marta', secret);
+    const qrCodeUrl = await QRCode.toDataURL(otpauthUrl);
+
+    return { secret, qrCodeUrl, otpauthUrl };
+  }
+
+  /**
+   * Verifica el código TOTP y habilita 2FA.
+   * Persiste el secreto y genera códigos de respaldo.
+   */
+  async enable2FA(
+    userId: string,
+    token: string,
+    secret: string,
+  ): Promise<Enable2FAResult> {
+    // Verify the token against the provided secret
+    const isValid = authenticator.verify({ token, secret });
+    if (!isValid) {
+      throw new BadRequestException('Código TOTP inválido. Intentá de nuevo.');
+    }
+
+    // Generate 8 backup codes
+    const backupCodes = Array.from({ length: 8 }, () =>
+      crypto.randomBytes(4).toString('hex'),
+    );
+
+    // Hash backup codes before storing
+    const hashedCodes = backupCodes.map((code) =>
+      crypto.createHash('sha256').update(code).digest('hex'),
+    );
+
+    // Persist to database
+    const client = this.supabaseService.getClient();
+    const { error } = await client
+      .from('profiles')
+      .update({
+        totp_secret: secret,
+        two_factor_enabled: true,
+        backup_codes: hashedCodes,
+      })
+      .eq('id', userId);
+
+    if (error) {
+      this.logger.error(`Error enabling 2FA for ${userId}: ${error.message}`);
+      throw new InternalServerErrorException('Error al habilitar 2FA');
+    }
+
+    return {
+      backupCodes,
+      message: '2FA habilitado exitosamente. Guardá los códigos de respaldo.',
+    };
+  }
+
+  /**
+   * Verifica el código TOTP durante el login (segundo paso).
+   * Acepta tanto códigos TOTP como códigos de respaldo.
+   */
+  async verify2FA(
+    tempToken: string,
+    token: string,
+  ): Promise<AuthResult> {
+    // Validate temp token
+    const stored = tempTokenStore.get(tempToken);
+    if (!stored || stored.expiresAt < Date.now()) {
+      tempTokenStore.delete(tempToken);
+      throw new UnauthorizedException(
+        'Token temporal expirado. Iniciá sesión de nuevo.',
+      );
+    }
+
+    const { userId, accessToken } = stored;
+    const profile = await this.getUserProfile(userId);
+
+    if (!profile.totp_secret) {
+      throw new BadRequestException('2FA no está configurado para este usuario');
+    }
+
+    // Try TOTP verification first
+    let isValid = authenticator.verify({
+      token,
+      secret: profile.totp_secret,
+    });
+
+    // If TOTP fails, try backup codes
+    if (!isValid && profile.backup_codes?.length) {
+      const hashedInput = crypto
+        .createHash('sha256')
+        .update(token)
+        .digest('hex');
+      const codeIndex = profile.backup_codes.indexOf(hashedInput);
+
+      if (codeIndex !== -1) {
+        isValid = true;
+        // Remove used backup code
+        const updatedCodes = [...profile.backup_codes];
+        updatedCodes.splice(codeIndex, 1);
+
+        const client = this.supabaseService.getClient();
+        await client
+          .from('profiles')
+          .update({ backup_codes: updatedCodes })
+          .eq('id', userId);
+      }
+    }
+
+    if (!isValid) {
+      throw new UnauthorizedException('Código 2FA inválido');
+    }
+
+    // Clean up temp token
+    tempTokenStore.delete(tempToken);
+
+    // Get user data from Supabase
+    const client = this.supabaseService.getClient();
+    const { data: userData } = await client.auth.getUser(accessToken);
+
+    return {
+      user: {
+        id: userId,
+        email: userData?.user?.email,
+        email_confirmed_at: userData?.user?.email_confirmed_at,
+      },
+      session: { access_token: accessToken },
+      profile: { ...profile, totp_secret: null, backup_codes: null },
+    };
+  }
+
+  /**
+   * Deshabilita 2FA (requiere código TOTP válido para confirmar).
+   */
+  async disable2FA(
+    userId: string,
+    token: string,
+  ): Promise<{ message: string }> {
+    const profile = await this.getUserProfile(userId);
+
+    if (!profile.two_factor_enabled || !profile.totp_secret) {
+      throw new BadRequestException('2FA no está habilitado');
+    }
+
+    const isValid = authenticator.verify({
+      token,
+      secret: profile.totp_secret,
+    });
+
+    if (!isValid) {
+      throw new UnauthorizedException('Código TOTP inválido');
+    }
+
+    const client = this.supabaseService.getClient();
+    const { error } = await client
+      .from('profiles')
+      .update({
+        totp_secret: null,
+        two_factor_enabled: false,
+        backup_codes: null,
+      })
+      .eq('id', userId);
+
+    if (error) {
+      this.logger.error(`Error disabling 2FA for ${userId}: ${error.message}`);
+      throw new InternalServerErrorException('Error al deshabilitar 2FA');
+    }
+
+    return { message: '2FA deshabilitado exitosamente.' };
   }
 }

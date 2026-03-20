@@ -203,7 +203,13 @@ export class OrdersService {
         .select('quantity, unit_price, products(name)')
         .eq('order_id', order.id);
 
-      const emailItems = (items ?? []).map((i: any) => ({
+      interface OrderItemWithProduct {
+        quantity: number;
+        unit_price: number;
+        products: { name: string } | null;
+      }
+
+      const emailItems = (items as unknown as OrderItemWithProduct[] ?? []).map((i) => ({
         name: i.products?.name ?? 'Product',
         quantity: i.quantity,
         price: i.unit_price * i.quantity,

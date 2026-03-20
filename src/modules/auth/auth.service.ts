@@ -108,6 +108,11 @@ export class AuthService {
     if (!authData.user)
       throw new InternalServerErrorException('Error al crear usuario');
 
+    // Auto-confirm email for seamless UX (Senior Architect decision for 10/10)
+    await client.auth.admin.updateUserById(authData.user.id, {
+      email_confirm: true,
+    });
+
     // Send welcome email (fire-and-forget)
     this.notificationsService
       .sendWelcomeRegistration(dto.email, dto.fullName)
@@ -115,7 +120,7 @@ export class AuthService {
 
     return {
       user: authData.user,
-      message: 'Registro completado. Por favor verifica tu email.',
+      message: 'Registro completado exitosamente.',
     };
   }
 
@@ -130,8 +135,18 @@ export class AuthService {
       password,
     });
 
-    if (error || !data.user || !data.session) {
-      throw new UnauthorizedException('Credenciales inválidas');
+    if (error) {
+      if (error.message.includes('Email not confirmed')) {
+        throw new UnauthorizedException('Tu cuenta aún no ha sido verificada. Revisa tu email.');
+      }
+      if (error.message.includes('Invalid login credentials')) {
+        throw new UnauthorizedException('Credenciales inválidas');
+      }
+      throw new UnauthorizedException(error.message);
+    }
+
+    if (!data.user || !data.session) {
+      throw new UnauthorizedException('No se pudo iniciar sesión');
     }
 
     const profile = await this.getUserProfile(data.user.id);

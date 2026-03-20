@@ -52,15 +52,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
   }
 
-  private getHumanMessage(exception: any, defaultMessage: any): string {
+  private getHumanMessage(exception: unknown, defaultMessage: unknown): string {
     const msg =
       typeof defaultMessage === 'string'
         ? defaultMessage
         : (defaultMessage as HttpExceptionResponse).message ||
           'Error interno del servidor';
 
+    const err = exception as any;
     // Postgres / Supabase specific errors
-    if (exception.message?.includes('violates foreign key constraint')) {
+    if (err.message?.includes('violates foreign key constraint')) {
       if (exception.message.includes('fk_products_category'))
         return 'La categoría especificada no existe.';
       if (exception.message.includes('product_id'))

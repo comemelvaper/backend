@@ -21,8 +21,8 @@ export class AuditService {
       action,
       entity_type: entity,
       entity_id: entityId,
-      old_data: oldData as any,
-      new_data: newData as any,
+      old_data: oldData as Record<string, unknown>,
+      new_data: newData as Record<string, unknown>,
     });
 
     if (error) {

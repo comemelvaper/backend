@@ -292,7 +292,7 @@ export class BudgetsService {
 
     const total = count ?? 0;
     // Admin: strip user_id (profiles.full_name/email already included) but keep design_file_url
-    const sanitizedData = (data ?? []).map(({ user_id, ...rest }: any) => rest);
+    const sanitizedData = (data ?? []).map(({ user_id, ...rest }) => rest);
     return {
       data: sanitizedData as Record<string, unknown>[],
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },

@@ -171,7 +171,7 @@ export class OrdersService {
       .insert(itemsToInsert);
     if (itemsError) throw new InternalServerErrorException(itemsError.message);
 
-    return sanitizeOrder(order as DbOrder) as any;
+    return sanitizeOrder(order as DbOrder) as DbOrder;
   }
 
   async findByUserId(userId: string): Promise<DbOrder[]> {
@@ -183,7 +183,7 @@ export class OrdersService {
       .order('created_at', { ascending: false });
 
     if (error) throw new InternalServerErrorException(error.message);
-    return sanitizeOrders(data as DbOrder[]) as any;
+    return sanitizeOrders(data as DbOrder[]) as DbOrder[];
   }
 
   /**
@@ -312,7 +312,7 @@ export class OrdersService {
 
     const total = count ?? 0;
     return {
-      data: sanitizeOrders(data as DbOrder[]) as any,
+      data: sanitizeOrders(data as DbOrder[]) as DbOrder[],
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -347,7 +347,7 @@ export class OrdersService {
         products: { name: string; images: string[] };
       })[]) ?? []
     ).map(({ order_id, product_id, ...item }) => item);
-    return { ...sanitizedOrder, items: sanitizedItems } as any;
+    return { ...sanitizedOrder, items: sanitizedItems } as DbOrder & { items: unknown[] };
   }
 
   async updateOrderStatus(
@@ -411,8 +411,8 @@ export class OrdersService {
         .catch((e) => this.logger.error(`Email error: ${e}`));
     }
 
-    return sanitizeOrder(updated as DbOrder) as any;
-  }
+    return sanitizeOrder(updated as DbOrder) as DbOrder;
+    }
 
   async findAllOrdersPaginated(
     pagination: PaginationDto,
@@ -445,7 +445,7 @@ export class OrdersService {
 
     const total = count ?? 0;
     return {
-      data: sanitizeOrders(data as DbOrder[]) as any,
+      data: sanitizeOrders(data as DbOrder[]) as DbOrder[],
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }

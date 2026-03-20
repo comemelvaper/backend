@@ -124,16 +124,29 @@ export class BudgetsService {
 
     if (updateError) throw new InternalServerErrorException(updateError.message);
 
-    // 4. Notify Client
+    // 4. Notify Client and Admin
+    const email = typedProposal.profiles?.email || '';
+    const name = typedProposal.profiles?.full_name || 'Cliente';
+
+    // To Client
     this.notificationsService
       .sendBudgetFinalized(
-        typedProposal.profiles?.email || '',
-        typedProposal.profiles?.full_name || 'Cliente',
+        email,
+        name,
         typedProposal.title,
         publicUrl,
       )
       .catch((err: Error) =>
         this.logger.error(`Fallo al notificar cliente: ${err.message}`),
+      );
+
+    // To Admin (Confirmation of sent budget)
+    this.notificationsService
+      .sendAdminNotification(
+        `Presupuesto enviado correctamente a ${name} (${email}) para el proyecto "${typedProposal.title}". Precio: ${dto.finalPrice} EUR.`
+      )
+      .catch((err: Error) =>
+        this.logger.error(`Fallo al notificar admin: ${err.message}`),
       );
 
     await this.auditService.log('admin', 'budget_finalized', 'design_proposals', proposalId, undefined, { budget_url: publicUrl, price: dto.finalPrice });

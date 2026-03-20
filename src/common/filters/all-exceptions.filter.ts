@@ -40,10 +40,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       `Status: ${status} Error: ${JSON.stringify(message)} Path: ${request.url}`,
     );
 
-    const errorMessage =
-      typeof message === 'string'
-        ? message
-        : (message as HttpExceptionResponse).message || 'Internal Server Error';
+    const errorMessage = this.getHumanMessage(exception, message);
 
     response.status(status).json({
       success: false,
@@ -53,6 +50,31 @@ export class AllExceptionsFilter implements ExceptionFilter {
       },
       timestamp: new Date().toISOString(),
     });
+  }
+
+  private getHumanMessage(exception: any, defaultMessage: any): string {
+    const msg = typeof defaultMessage === 'string' 
+      ? defaultMessage 
+      : (defaultMessage as HttpExceptionResponse).message || 'Error interno del servidor';
+
+    // Postgres / Supabase specific errors
+    if (exception.message?.includes('violates foreign key constraint')) {
+      if (exception.message.includes('fk_products_category')) return 'La categoría especificada no existe.';
+      if (exception.message.includes('product_id')) return 'El producto referenciado no existe.';
+      return 'Error de integridad: un recurso relacionado no fue encontrado.';
+    }
+
+    if (exception.message?.includes('duplicate key value violates unique constraint')) {
+      if (exception.message.includes('slug')) return 'Ya existe un elemento con ese identificador (slug).';
+      if (exception.message.includes('email')) return 'Este correo electrónico ya está registrado.';
+      return 'Ya existe un registro con estos datos.';
+    }
+
+    if (exception.message?.includes('violates not-null constraint')) {
+      return 'Faltan campos obligatorios para completar la operación.';
+    }
+
+    return msg;
   }
 
   private getErrorCode(status: number): string {

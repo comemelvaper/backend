@@ -12,7 +12,11 @@ import {
   Inject,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { CacheInterceptor, CacheTTL, CACHE_MANAGER } from '@nestjs/cache-manager';
+import {
+  CacheInterceptor,
+  CacheTTL,
+  CACHE_MANAGER,
+} from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { ProductsFacade } from './products.facade';
 import { ProductsService } from './products.service';
@@ -21,7 +25,10 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
-import { sanitizeProduct, sanitizeProducts } from '../../common/utils/sanitize-response';
+import {
+  sanitizeProduct,
+  sanitizeProducts,
+} from '../../common/utils/sanitize-response';
 import {
   PublicCacheControlInterceptor,
   NoCacheCacheControlInterceptor,
@@ -101,12 +108,28 @@ export class ProductsController {
 
   /**
    * Invalidates all product-related cache entries.
-   * cache-manager v5+ removed reset() — use store.clear() or del() individually.
+   * Tries multiple strategies for compatibility across cache-manager versions.
    */
   private async invalidateProductsCache(): Promise<void> {
-    const store = (this.cacheManager as unknown as { store?: { clear?: () => Promise<void> } }).store;
-    if (typeof store?.clear === 'function') {
-      await store.clear();
+    try {
+      const mgr = this.cacheManager as any;
+      // Strategy 1: cache-manager v5+ reset()
+      if (typeof mgr.reset === 'function') {
+        await mgr.reset();
+        return;
+      }
+      // Strategy 2: store.clear()
+      if (typeof mgr.store?.clear === 'function') {
+        await mgr.store.clear();
+        return;
+      }
+      // Strategy 3: del known keys
+      const keys = typeof mgr.store?.keys === 'function' ? await mgr.store.keys() : [];
+      for (const key of keys) {
+        await mgr.del(key);
+      }
+    } catch {
+      // Cache invalidation failure is non-critical — next TTL expiry clears it
     }
   }
 }

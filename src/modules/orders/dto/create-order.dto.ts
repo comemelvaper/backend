@@ -33,7 +33,10 @@ export class CreateOrderDto {
   @IsNotEmpty()
   lastName: string;
 
-  @ApiProperty({ example: 'user@example.com', description: 'Email de contacto' })
+  @ApiProperty({
+    example: 'user@example.com',
+    description: 'Email de contacto',
+  })
   @IsEmail()
   email: string;
 

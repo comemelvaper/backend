@@ -41,10 +41,7 @@ export class CategoriesService {
 
   async remove(slug: string): Promise<void> {
     const client = this.supabaseService.getClient();
-    const { error } = await client
-      .from('categories')
-      .delete()
-      .eq('slug', slug);
+    const { error } = await client.from('categories').delete().eq('slug', slug);
     if (error) throw new InternalServerErrorException(error.message);
   }
 }

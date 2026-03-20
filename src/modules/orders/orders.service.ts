@@ -10,9 +10,18 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
-import type { DbOrder, DbOrderItem } from '../../common/interfaces/database.interfaces';
-import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
-import { sanitizeOrder, sanitizeOrders } from '../../common/utils/sanitize-response';
+import type {
+  DbOrder,
+  DbOrderItem,
+} from '../../common/interfaces/database.interfaces';
+import type {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
+import {
+  sanitizeOrder,
+  sanitizeOrders,
+} from '../../common/utils/sanitize-response';
 import Stripe from 'stripe';
 
 @Injectable()
@@ -45,7 +54,10 @@ export class OrdersService {
    * Creates a PaymentIntent for an EXISTING order.
    * Amount is calculated SERVER-SIDE from the order, never from the client.
    */
-  async createPaymentIntentForOrder(orderId: string, userId: string): Promise<string> {
+  async createPaymentIntentForOrder(
+    orderId: string,
+    userId: string,
+  ): Promise<string> {
     const client = this.supabaseService.getClient();
 
     // 1. Verify order exists and belongs to user
@@ -56,13 +68,17 @@ export class OrdersService {
       .eq('user_id', userId)
       .single();
 
-    if (orderError || !order) throw new NotFoundException('Orden no encontrada');
+    if (orderError || !order)
+      throw new NotFoundException('Orden no encontrada');
     if (order.payment_intent_id) {
       // Idempotency: return existing payment intent
-      const existing = await this.stripe.paymentIntents.retrieve(order.payment_intent_id);
+      const existing = await this.stripe.paymentIntents.retrieve(
+        order.payment_intent_id,
+      );
       return existing.client_secret as string;
     }
-    if (order.status !== 'pending') throw new BadRequestException('La orden ya fue procesada');
+    if (order.status !== 'pending')
+      throw new BadRequestException('La orden ya fue procesada');
 
     // 2. Create payment intent with server-calculated amount
     try {
@@ -81,8 +97,13 @@ export class OrdersService {
 
       return paymentIntent.client_secret as string;
     } catch (error) {
-      this.logger.error('Stripe Error:', error instanceof Error ? error.message : 'Unknown');
-      throw new InternalServerErrorException('Error al procesar la pasarela de pago');
+      this.logger.error(
+        'Stripe Error:',
+        error instanceof Error ? error.message : 'Unknown',
+      );
+      throw new InternalServerErrorException(
+        'Error al procesar la pasarela de pago',
+      );
     }
   }
 
@@ -93,20 +114,23 @@ export class OrdersService {
     const client = this.supabaseService.getClient();
 
     // 1. Fetch real prices from database
-    const productIds = dto.items.map(i => i.productId);
+    const productIds = dto.items.map((i) => i.productId);
     const { data: products, error: productsError } = await client
       .from('products')
       .select('id, price')
       .in('id', productIds);
 
-    if (productsError || !products) throw new InternalServerErrorException('Error fetching products');
+    if (productsError || !products)
+      throw new InternalServerErrorException('Error fetching products');
 
-    const priceMap = new Map(products.map(p => [p.id, p.price]));
+    const priceMap = new Map(products.map((p) => [p.id, p.price]));
 
     // Verify all products exist
     for (const item of dto.items) {
       if (!priceMap.has(item.productId)) {
-        throw new BadRequestException(`Producto ${item.productId} no encontrado`);
+        throw new BadRequestException(
+          `Producto ${item.productId} no encontrado`,
+        );
       }
     }
 
@@ -135,7 +159,7 @@ export class OrdersService {
     if (orderError) throw new InternalServerErrorException(orderError.message);
 
     // 4. Insert items with SERVER-SIDE prices
-    const itemsToInsert = dto.items.map(item => ({
+    const itemsToInsert = dto.items.map((item) => ({
       order_id: (order as DbOrder).id,
       product_id: item.productId,
       quantity: item.quantity,
@@ -182,7 +206,9 @@ export class OrdersService {
 
     // Idempotency: don't update if already paid or further
     if (order.status !== 'pending') {
-      this.logger.log(`Order ${order.id} already in status: ${order.status}, skipping`);
+      this.logger.log(
+        `Order ${order.id} already in status: ${order.status}, skipping`,
+      );
       return;
     }
 
@@ -192,12 +218,18 @@ export class OrdersService {
       .eq('id', order.id);
 
     if (updateError) {
-      this.logger.error(`Failed to update order ${order.id}: ${updateError.message}`);
+      this.logger.error(
+        `Failed to update order ${order.id}: ${updateError.message}`,
+      );
       return;
     }
 
     // Send order confirmation email
-    const { data: fullOrder } = await client.from('orders').select('*').eq('id', order.id).single();
+    const { data: fullOrder } = await client
+      .from('orders')
+      .select('*')
+      .eq('id', order.id)
+      .single();
     if (fullOrder) {
       const { data: items } = await client
         .from('order_items')
@@ -210,19 +242,23 @@ export class OrdersService {
         products: { name: string } | null;
       }
 
-      const emailItems = (items as unknown as OrderItemWithProduct[] ?? []).map((i) => ({
+      const emailItems = (
+        (items as unknown as OrderItemWithProduct[]) ?? []
+      ).map((i) => ({
         name: i.products?.name ?? 'Product',
         quantity: i.quantity,
         price: i.unit_price * i.quantity,
       }));
 
-      this.notificationsService.sendOrderConfirmation(
-        fullOrder.email,
-        fullOrder.full_name,
-        order.id,
-        fullOrder.total_amount,
-        emailItems,
-      ).catch(e => this.logger.error(`Email error: ${e}`));
+      this.notificationsService
+        .sendOrderConfirmation(
+          fullOrder.email,
+          fullOrder.full_name,
+          order.id,
+          fullOrder.total_amount,
+          emailItems,
+        )
+        .catch((e) => this.logger.error(`Email error: ${e}`));
     }
   }
 
@@ -248,7 +284,10 @@ export class OrdersService {
       .eq('id', order.id);
   }
 
-  async findByUserIdPaginated(userId: string, pagination: PaginationDto): Promise<PaginatedResponse<DbOrder>> {
+  async findByUserIdPaginated(
+    userId: string,
+    pagination: PaginationDto,
+  ): Promise<PaginatedResponse<DbOrder>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -264,7 +303,9 @@ export class OrdersService {
       .from('orders')
       .select('*')
       .eq('user_id', userId)
-      .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
+      .order(pagination.sortBy ?? 'created_at', {
+        ascending: pagination.sortOrder === 'asc',
+      })
       .range(from, to);
 
     if (error) throw new InternalServerErrorException(error.message);
@@ -276,7 +317,14 @@ export class OrdersService {
     };
   }
 
-  async findOrderById(orderId: string, userId: string): Promise<DbOrder & { items: (DbOrderItem & { products: { name: string, images: string[] } })[] }> {
+  async findOrderById(
+    orderId: string,
+    userId: string,
+  ): Promise<
+    DbOrder & {
+      items: (DbOrderItem & { products: { name: string; images: string[] } })[];
+    }
+  > {
     const client = this.supabaseService.getClient();
 
     const { data: order, error } = await client
@@ -294,13 +342,19 @@ export class OrdersService {
       .eq('order_id', orderId);
 
     const sanitizedOrder = sanitizeOrder(order as DbOrder);
-    const sanitizedItems = ((items as unknown as (DbOrderItem & { products: { name: string, images: string[] } })[]) ?? []).map(
-      ({ order_id, product_id, ...item }) => item,
-    );
+    const sanitizedItems = (
+      (items as unknown as (DbOrderItem & {
+        products: { name: string; images: string[] };
+      })[]) ?? []
+    ).map(({ order_id, product_id, ...item }) => item);
     return { ...sanitizedOrder, items: sanitizedItems } as any;
   }
 
-  async updateOrderStatus(orderId: string, newStatus: string, trackingNumber?: string): Promise<DbOrder> {
+  async updateOrderStatus(
+    orderId: string,
+    newStatus: string,
+    trackingNumber?: string,
+  ): Promise<DbOrder> {
     const client = this.supabaseService.getClient();
 
     const { data: order, error } = await client
@@ -313,7 +367,9 @@ export class OrdersService {
 
     const allowed = this.VALID_TRANSITIONS[order.status] ?? [];
     if (!allowed.includes(newStatus)) {
-      throw new BadRequestException(`Transición inválida: ${order.status} → ${newStatus}`);
+      throw new BadRequestException(
+        `Transición inválida: ${order.status} → ${newStatus}`,
+      );
     }
 
     const updateData: Partial<DbOrder> = { status: newStatus as any };
@@ -326,7 +382,8 @@ export class OrdersService {
       .select()
       .single();
 
-    if (updateError) throw new InternalServerErrorException(updateError.message);
+    if (updateError)
+      throw new InternalServerErrorException(updateError.message);
 
     await this.auditService.log(
       'admin',
@@ -339,29 +396,37 @@ export class OrdersService {
 
     // Send email notifications based on status change
     if (newStatus === 'processing') {
-      this.notificationsService.sendOrderReady(order.email, order.full_name, orderId)
-        .catch(e => this.logger.error(`Email error: ${e}`));
+      this.notificationsService
+        .sendOrderReady(order.email, order.full_name, orderId)
+        .catch((e) => this.logger.error(`Email error: ${e}`));
     }
     if (newStatus === 'shipped') {
-      this.notificationsService.sendOrderShipped(order.email, order.full_name, orderId, trackingNumber)
-        .catch(e => this.logger.error(`Email error: ${e}`));
+      this.notificationsService
+        .sendOrderShipped(order.email, order.full_name, orderId, trackingNumber)
+        .catch((e) => this.logger.error(`Email error: ${e}`));
     }
     if (newStatus === 'delivered') {
-      this.notificationsService.sendOrderDelivered(order.email, order.full_name, orderId)
-        .catch(e => this.logger.error(`Email error: ${e}`));
+      this.notificationsService
+        .sendOrderDelivered(order.email, order.full_name, orderId)
+        .catch((e) => this.logger.error(`Email error: ${e}`));
     }
 
     return sanitizeOrder(updated as DbOrder) as any;
   }
 
-  async findAllOrdersPaginated(pagination: PaginationDto, status?: string): Promise<PaginatedResponse<DbOrder>> {
+  async findAllOrdersPaginated(
+    pagination: PaginationDto,
+    status?: string,
+  ): Promise<PaginatedResponse<DbOrder>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    let countQuery = client.from('orders').select('*', { count: 'exact', head: true });
+    let countQuery = client
+      .from('orders')
+      .select('*', { count: 'exact', head: true });
     let dataQuery = client.from('orders').select('*');
 
     if (status) {
@@ -371,7 +436,9 @@ export class OrdersService {
 
     const { count } = await countQuery;
     const { data, error } = await dataQuery
-      .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
+      .order(pagination.sortBy ?? 'created_at', {
+        ascending: pagination.sortOrder === 'asc',
+      })
       .range(from, to);
 
     if (error) throw new InternalServerErrorException(error.message);

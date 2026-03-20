@@ -9,11 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
 import { RequestBudgetDto } from './dto/request-budget.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
@@ -45,7 +41,12 @@ export class BudgetsController {
     @Body() dto: RequestBudgetDto,
     @Req() req: Request & { user: { id: string } },
   ) {
-    return this.budgetsService.createProposal(req.user.id, dto.title, dto.description, dto.productId);
+    return this.budgetsService.createProposal(
+      req.user.id,
+      dto.title,
+      dto.description,
+      dto.productId,
+    );
   }
 
   /**
@@ -77,12 +78,18 @@ export class BudgetsController {
 
   @Post('admin-create')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Iniciar presupuesto para un usuario por email (admin)' })
+  @ApiOperation({
+    summary: 'Iniciar presupuesto para un usuario por email (admin)',
+  })
   @ApiResponse({ status: 201, description: 'Presupuesto iniciado' })
   async createAdminProposal(
     @Body() dto: { email: string; title: string; description: string },
   ) {
-    return this.budgetsService.createAdminProposal(dto.email, dto.title, dto.description);
+    return this.budgetsService.createAdminProposal(
+      dto.email,
+      dto.title,
+      dto.description,
+    );
   }
 
   @Patch(':id/status')

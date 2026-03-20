@@ -53,20 +53,30 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private getHumanMessage(exception: any, defaultMessage: any): string {
-    const msg = typeof defaultMessage === 'string' 
-      ? defaultMessage 
-      : (defaultMessage as HttpExceptionResponse).message || 'Error interno del servidor';
+    const msg =
+      typeof defaultMessage === 'string'
+        ? defaultMessage
+        : (defaultMessage as HttpExceptionResponse).message ||
+          'Error interno del servidor';
 
     // Postgres / Supabase specific errors
     if (exception.message?.includes('violates foreign key constraint')) {
-      if (exception.message.includes('fk_products_category')) return 'La categoría especificada no existe.';
-      if (exception.message.includes('product_id')) return 'El producto referenciado no existe.';
+      if (exception.message.includes('fk_products_category'))
+        return 'La categoría especificada no existe.';
+      if (exception.message.includes('product_id'))
+        return 'El producto referenciado no existe.';
       return 'Error de integridad: un recurso relacionado no fue encontrado.';
     }
 
-    if (exception.message?.includes('duplicate key value violates unique constraint')) {
-      if (exception.message.includes('slug')) return 'Ya existe un elemento con ese identificador (slug).';
-      if (exception.message.includes('email')) return 'Este correo electrónico ya está registrado.';
+    if (
+      exception.message?.includes(
+        'duplicate key value violates unique constraint',
+      )
+    ) {
+      if (exception.message.includes('slug'))
+        return 'Ya existe un elemento con ese identificador (slug).';
+      if (exception.message.includes('email'))
+        return 'Este correo electrónico ya está registrado.';
       return 'Ya existe un registro con estos datos.';
     }
 

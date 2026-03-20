@@ -53,7 +53,10 @@ export const EmailTemplates = {
     };
   },
 
-  budgetRequested(name: string, title: string): { subject: string; html: string } {
+  budgetRequested(
+    name: string,
+    title: string,
+  ): { subject: string; html: string } {
     return {
       subject: `Recibimos tu solicitud: ${title}`,
       html: baseTemplate(`
@@ -67,7 +70,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetReady(name: string, title: string, pdfUrl: string): { subject: string; html: string } {
+  budgetReady(
+    name: string,
+    title: string,
+    pdfUrl: string,
+  ): { subject: string; html: string } {
     return {
       subject: `Tu presupuesto para "${title}" está listo`,
       html: baseTemplate(`
@@ -81,14 +88,23 @@ export const EmailTemplates = {
     };
   },
 
-  orderConfirmation(name: string, orderId: string, total: number, items: { name: string; quantity: number; price: number }[]): { subject: string; html: string } {
-    const itemRows = items.map(i => `
+  orderConfirmation(
+    name: string,
+    orderId: string,
+    total: number,
+    items: { name: string; quantity: number; price: number }[],
+  ): { subject: string; html: string } {
+    const itemRows = items
+      .map(
+        (i) => `
       <tr>
         <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155;">${i.name}</td>
         <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155; text-align: center;">${i.quantity}</td>
         <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155; text-align: right;">${i.price.toFixed(2)}€</td>
       </tr>
-    `).join('');
+    `,
+      )
+      .join('');
 
     return {
       subject: `Confirmación de pedido #${orderId.slice(0, 8)}`,
@@ -114,7 +130,11 @@ export const EmailTemplates = {
     };
   },
 
-  orderShipped(name: string, orderId: string, trackingNumber?: string): { subject: string; html: string } {
+  orderShipped(
+    name: string,
+    orderId: string,
+    trackingNumber?: string,
+  ): { subject: string; html: string } {
     const trackingHtml = trackingNumber
       ? `<p style="font-size: 16px; line-height: 1.6; color: #334155;">Número de seguimiento: <strong>${trackingNumber}</strong></p>`
       : '';
@@ -132,7 +152,10 @@ export const EmailTemplates = {
     };
   },
 
-  orderDelivered(name: string, orderId: string): { subject: string; html: string } {
+  orderDelivered(
+    name: string,
+    orderId: string,
+  ): { subject: string; html: string } {
     return {
       subject: `Tu pedido #${orderId.slice(0, 8)} ha sido entregado`,
       html: baseTemplate(`
@@ -159,7 +182,10 @@ export const EmailTemplates = {
     };
   },
 
-  adminNotification(subject: string, message: string): { subject: string; html: string } {
+  adminNotification(
+    subject: string,
+    message: string,
+  ): { subject: string; html: string } {
     return {
       subject,
       html: baseTemplate(`

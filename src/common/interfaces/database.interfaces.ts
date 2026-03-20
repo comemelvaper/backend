@@ -25,7 +25,13 @@ export interface DbOrder {
   address: string;
   total_amount: number;
   discount_amount: number;
-  status: 'pending' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  status:
+    | 'pending'
+    | 'paid'
+    | 'processing'
+    | 'shipped'
+    | 'delivered'
+    | 'cancelled';
   payment_intent_id?: string;
   tracking_number?: string;
   updated_at?: string;

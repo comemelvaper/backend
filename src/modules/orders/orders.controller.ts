@@ -1,4 +1,14 @@
-import { Controller, Post, Get, Patch, Body, Req, Query, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Patch,
+  Body,
+  Req,
+  Query,
+  Param,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -35,7 +45,10 @@ export class OrdersController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Listar todas las órdenes (admin, paginado)' })
   @ApiResponse({ status: 200, description: 'Lista de todas las órdenes' })
-  async getAllOrders(@Query() pagination: PaginationDto, @Query('status') status?: string) {
+  async getAllOrders(
+    @Query() pagination: PaginationDto,
+    @Query('status') status?: string,
+  ) {
     return this.ordersService.findAllOrdersPaginated(pagination, status);
   }
 
@@ -54,10 +67,7 @@ export class OrdersController {
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Detalle de una orden' })
   @ApiResponse({ status: 200, description: 'Detalle de la orden con items' })
-  async getOrder(
-    @Param('id') id: string,
-    @Req() req: AuthenticatedRequest,
-  ) {
+  async getOrder(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.ordersService.findOrderById(id, req.user.id);
   }
 
@@ -80,7 +90,10 @@ export class OrdersController {
     @Body() dto: PaymentIntentDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<PaymentIntentResponse> {
-    const clientSecret = await this.ordersService.createPaymentIntentForOrder(dto.orderId, req.user.id);
+    const clientSecret = await this.ordersService.createPaymentIntentForOrder(
+      dto.orderId,
+      req.user.id,
+    );
     return { clientSecret };
   }
 
@@ -92,6 +105,10 @@ export class OrdersController {
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
-    return this.ordersService.updateOrderStatus(id, dto.status, dto.tracking_number);
+    return this.ordersService.updateOrderStatus(
+      id,
+      dto.status,
+      dto.tracking_number,
+    );
   }
 }

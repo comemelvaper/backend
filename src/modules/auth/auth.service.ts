@@ -60,15 +60,21 @@ export interface Enable2FAResult {
 }
 
 // In-memory store for temp tokens (short-lived, for 2FA verification during login)
-const tempTokenStore = new Map<string, { userId: string; accessToken: string; expiresAt: number }>();
+const tempTokenStore = new Map<
+  string,
+  { userId: string; accessToken: string; expiresAt: number }
+>();
 
 // Cleanup expired temp tokens every 5 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, value] of tempTokenStore) {
-    if (value.expiresAt < now) tempTokenStore.delete(key);
-  }
-}, 5 * 60 * 1000);
+setInterval(
+  () => {
+    const now = Date.now();
+    for (const [key, value] of tempTokenStore) {
+      if (value.expiresAt < now) tempTokenStore.delete(key);
+    }
+  },
+  5 * 60 * 1000,
+);
 
 @Injectable()
 export class AuthService {
@@ -117,8 +123,9 @@ export class AuthService {
     }
 
     // Send welcome email (fire-and-forget)
-    this.notificationsService.sendWelcomeRegistration(dto.email, dto.fullName)
-      .catch(e => this.logger.error(`Welcome email error: ${e}`));
+    this.notificationsService
+      .sendWelcomeRegistration(dto.email, dto.fullName)
+      .catch((e) => this.logger.error(`Welcome email error: ${e}`));
 
     return {
       user: authData.user,
@@ -275,11 +282,9 @@ export class AuthService {
         emailRedirectTo: 'https://marta-web-seven.vercel.app/profile',
       },
     });
-    if (error)
-      this.logger.warn(`Resend verification error: ${error.message}`);
+    if (error) this.logger.warn(`Resend verification error: ${error.message}`);
     return {
-      message:
-        'Si el email existe, se reenviará el correo de verificación.',
+      message: 'Si el email existe, se reenviará el correo de verificación.',
     };
   }
 
@@ -369,10 +374,7 @@ export class AuthService {
    * Verifica el código TOTP durante el login (segundo paso).
    * Acepta tanto códigos TOTP como códigos de respaldo.
    */
-  async verify2FA(
-    tempToken: string,
-    token: string,
-  ): Promise<AuthResult> {
+  async verify2FA(tempToken: string, token: string): Promise<AuthResult> {
     // Validate temp token
     const stored = tempTokenStore.get(tempToken);
     if (!stored || stored.expiresAt < Date.now()) {
@@ -386,7 +388,9 @@ export class AuthService {
     const profile = await this.getUserProfile(userId);
 
     if (!profile.totp_secret) {
-      throw new BadRequestException('2FA no está configurado para este usuario');
+      throw new BadRequestException(
+        '2FA no está configurado para este usuario',
+      );
     }
 
     // Try TOTP verification first

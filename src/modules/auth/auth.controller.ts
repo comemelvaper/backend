@@ -33,7 +33,12 @@ interface LoginResponse {
 }
 
 interface AuthenticatedRequest extends Request {
-  user: { id: string; email: string | undefined; email_confirmed: boolean; profile: DbProfile };
+  user: {
+    id: string;
+    email: string | undefined;
+    email_confirmed: boolean;
+    profile: DbProfile;
+  };
   cookies: Record<string, string>;
 }
 
@@ -189,7 +194,9 @@ export class AuthController {
 
   @Post('2fa/setup')
   @UseGuards(SupabaseAuthGuard)
-  @ApiOperation({ summary: 'Generar secreto TOTP y QR code para configurar 2FA' })
+  @ApiOperation({
+    summary: 'Generar secreto TOTP y QR code para configurar 2FA',
+  })
   @ApiResponse({ status: 200, description: 'QR code generado' })
   async setup2FA(@Req() req: AuthenticatedRequest) {
     return this.authService.generate2FASecret(req.user.id);
@@ -201,10 +208,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Verificar código TOTP y habilitar 2FA' })
   @ApiResponse({ status: 200, description: '2FA habilitado' })
   @ApiResponse({ status: 400, description: 'Código inválido' })
-  async enable2FA(
-    @Req() req: AuthenticatedRequest,
-    @Body() dto: Enable2FADto,
-  ) {
+  async enable2FA(@Req() req: AuthenticatedRequest, @Body() dto: Enable2FADto) {
     return this.authService.enable2FA(req.user.id, dto.token, dto.secret);
   }
 

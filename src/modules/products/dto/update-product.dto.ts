@@ -1,10 +1,4 @@
-import {
-  IsString,
-  IsNumber,
-  IsArray,
-  IsOptional,
-  Min,
-} from 'class-validator';
+import { IsString, IsNumber, IsArray, IsOptional, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateProductDto {
@@ -29,7 +23,10 @@ export class UpdateProductDto {
   @IsString()
   category?: string;
 
-  @ApiPropertyOptional({ description: 'URLs de imágenes del producto', type: [String] })
+  @ApiPropertyOptional({
+    description: 'URLs de imágenes del producto',
+    type: [String],
+  })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

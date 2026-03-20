@@ -5,8 +5,14 @@ import {
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbProfile } from '../../common/interfaces/database.interfaces';
-import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
-import { sanitizeOrders, sanitizeBudgets } from '../../common/utils/sanitize-response';
+import type {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
+import {
+  sanitizeOrders,
+  sanitizeBudgets,
+} from '../../common/utils/sanitize-response';
 
 interface CustomerHistoryResponse {
   customer: Record<string, unknown>;
@@ -73,7 +79,9 @@ export class AdminService {
     };
   }
 
-  async getAllCustomersPaginated(pagination: PaginationDto): Promise<PaginatedResponse<DbProfile>> {
+  async getAllCustomersPaginated(
+    pagination: PaginationDto,
+  ): Promise<PaginatedResponse<DbProfile>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;

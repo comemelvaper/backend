@@ -1,7 +1,10 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { Product } from './entities/product.entity';
-import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
+import type {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
 
 @Injectable()
 export class ProductsService {
@@ -17,7 +20,9 @@ export class ProductsService {
     return data as Product[];
   }
 
-  async findAllPaginated(pagination: PaginationDto): Promise<PaginatedResponse<Product>> {
+  async findAllPaginated(
+    pagination: PaginationDto,
+  ): Promise<PaginatedResponse<Product>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -31,7 +36,9 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select('*')
-      .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
+      .order(pagination.sortBy ?? 'created_at', {
+        ascending: pagination.sortOrder === 'asc',
+      })
       .range(from, to);
 
     if (error) throw new InternalServerErrorException(error.message);

@@ -32,7 +32,7 @@ export class SupabaseAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    
+
     // Extracción híbrida de token (Bearer Header > Cookie)
     let token = this.extractTokenFromHeader(request);
     if (!token) {
@@ -56,7 +56,10 @@ export class SupabaseAuthGuard implements CanActivate {
       request.user = user;
       return true;
     } catch (e) {
-      if (e instanceof UnauthorizedException || e instanceof ForbiddenException) {
+      if (
+        e instanceof UnauthorizedException ||
+        e instanceof ForbiddenException
+      ) {
         throw e;
       }
       throw new UnauthorizedException('Sesión expirada o inválida');

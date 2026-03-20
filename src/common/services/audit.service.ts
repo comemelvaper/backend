@@ -6,24 +6,24 @@ export class AuditService {
   private readonly logger = new Logger(AuditService.name);
 
   constructor(private readonly supabaseService: SupabaseService) {}
-async log(
-  userId: string,
-  action: string,
-  entity: string,
-  entityId: string,
-  oldData?: Record<string, unknown>,
-  newData?: Record<string, unknown>,
-): Promise<void> {
-  const client = this.supabaseService.getClient();
+  async log(
+    userId: string,
+    action: string,
+    entity: string,
+    entityId: string,
+    oldData?: Record<string, unknown>,
+    newData?: Record<string, unknown>,
+  ): Promise<void> {
+    const client = this.supabaseService.getClient();
 
-  const { error } = await client.from('audit_logs').insert({
-    user_id: userId,
-    action,
-    entity_type: entity,
-    entity_id: entityId,
-    old_data: oldData as any,
-    new_data: newData as any,
-  });
+    const { error } = await client.from('audit_logs').insert({
+      user_id: userId,
+      action,
+      entity_type: entity,
+      entity_id: entityId,
+      old_data: oldData as any,
+      new_data: newData as any,
+    });
 
     if (error) {
       this.logger.error(`Audit log failed: ${error.message}`);

@@ -32,7 +32,9 @@ export class PerformanceInterceptor implements NestInterceptor {
         const durationMs = Number(durationNs) / 1_000_000;
 
         if (durationMs > SLOW_THRESHOLD_MS) {
-          const userId = (request as Request & { user?: { id: string } }).user?.id ?? 'anonymous';
+          const userId =
+            (request as Request & { user?: { id: string } }).user?.id ??
+            'anonymous';
 
           this.logger.warn(
             `Slow request: ${method} ${url} took ${durationMs.toFixed(0)}ms [userId: ${userId}]`,

@@ -7,7 +7,10 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
+import type {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { sanitizeBudget } from '../../common/utils/sanitize-response';
 import { jsPDF } from 'jspdf';
@@ -59,28 +62,36 @@ export class BudgetsService {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(22);
       doc.text('martaDesigns - Presupuesto', 20, 30);
-      
+
       doc.setFontSize(12);
       doc.setFont('helvetica', 'normal');
-      doc.text(`Cliente: ${typedProposal.profiles?.full_name || 'Cliente'}`, 20, 50);
+      doc.text(
+        `Cliente: ${typedProposal.profiles?.full_name || 'Cliente'}`,
+        20,
+        50,
+      );
       doc.text(`Email: ${typedProposal.profiles?.email || 'N/A'}`, 20, 60);
       doc.text(`Proyecto: ${typedProposal.title}`, 20, 70);
-      
+
       doc.setFont('helvetica', 'bold');
       doc.text('Descripción del Admin:', 20, 90);
       doc.setFont('helvetica', 'normal');
       const splitDesc = doc.splitTextToSize(dto.description, 170);
       doc.text(splitDesc, 20, 100);
 
-      let currentY = 110 + (splitDesc.length * 7);
+      let currentY = 110 + splitDesc.length * 7;
 
       if (dto.items && dto.items.length > 0) {
         doc.setFont('helvetica', 'bold');
         doc.text('Productos Incluidos:', 20, currentY);
         doc.setFont('helvetica', 'normal');
         currentY += 10;
-        dto.items.forEach(item => {
-          doc.text(`- ${item.quantity}x ${item.name} (${item.unitPrice} EUR/u)`, 25, currentY);
+        dto.items.forEach((item) => {
+          doc.text(
+            `- ${item.quantity}x ${item.name} (${item.unitPrice} EUR/u)`,
+            25,
+            currentY,
+          );
           currentY += 8;
         });
         currentY += 10;
@@ -88,7 +99,11 @@ export class BudgetsService {
 
       doc.setFontSize(16);
       doc.setFont('helvetica', 'bold');
-      doc.text(`Precio Final: ${dto.finalPrice.toFixed(2)} EUR`, 20, currentY + 10);
+      doc.text(
+        `Precio Final: ${dto.finalPrice.toFixed(2)} EUR`,
+        20,
+        currentY + 10,
+      );
 
       const pdfBuffer = doc.output('arraybuffer');
 
@@ -104,7 +119,9 @@ export class BudgetsService {
 
       if (uploadError) {
         this.logger.error(`Error de carga: ${uploadError.message}`);
-        throw new InternalServerErrorException('Error al subir el documento PDF');
+        throw new InternalServerErrorException(
+          'Error al subir el documento PDF',
+        );
       }
 
       const { data } = client.storage.from('budgets').getPublicUrl(filePath);
@@ -122,7 +139,8 @@ export class BudgetsService {
       })
       .eq('id', proposalId);
 
-    if (updateError) throw new InternalServerErrorException(updateError.message);
+    if (updateError)
+      throw new InternalServerErrorException(updateError.message);
 
     // 4. Notify Client and Admin
     const email = typedProposal.profiles?.email || '';
@@ -130,12 +148,7 @@ export class BudgetsService {
 
     // To Client
     this.notificationsService
-      .sendBudgetFinalized(
-        email,
-        name,
-        typedProposal.title,
-        publicUrl,
-      )
+      .sendBudgetFinalized(email, name, typedProposal.title, publicUrl)
       .catch((err: Error) =>
         this.logger.error(`Fallo al notificar cliente: ${err.message}`),
       );
@@ -143,13 +156,20 @@ export class BudgetsService {
     // To Admin (Confirmation of sent budget)
     this.notificationsService
       .sendAdminNotification(
-        `Presupuesto enviado correctamente a ${name} (${email}) para el proyecto "${typedProposal.title}". Precio: ${dto.finalPrice} EUR.`
+        `Presupuesto enviado correctamente a ${name} (${email}) para el proyecto "${typedProposal.title}". Precio: ${dto.finalPrice} EUR.`,
       )
       .catch((err: Error) =>
         this.logger.error(`Fallo al notificar admin: ${err.message}`),
       );
 
-    await this.auditService.log('admin', 'budget_finalized', 'design_proposals', proposalId, undefined, { budget_url: publicUrl, price: dto.finalPrice });
+    await this.auditService.log(
+      'admin',
+      'budget_finalized',
+      'design_proposals',
+      proposalId,
+      undefined,
+      { budget_url: publicUrl, price: dto.finalPrice },
+    );
 
     return {
       message: 'Presupuesto finalizado y cliente notificado',
@@ -165,8 +185,11 @@ export class BudgetsService {
     const client = this.supabaseService.getClient();
 
     // 1. Find user by email
-    const { data: users, error: userError } = await client.rpc('get_user_by_email', { email_input: email });
-    
+    const { data: users, error: userError } = await client.rpc(
+      'get_user_by_email',
+      { email_input: email },
+    );
+
     // Fallback if RPC doesn't exist (profiles table lookup)
     let userId = users?.[0]?.id;
     if (!userId) {
@@ -178,7 +201,8 @@ export class BudgetsService {
       userId = profileData?.id;
     }
 
-    if (!userId) throw new NotFoundException('Cliente no encontrado con ese email');
+    if (!userId)
+      throw new NotFoundException('Cliente no encontrado con ese email');
 
     const insertData = {
       user_id: userId,
@@ -197,7 +221,11 @@ export class BudgetsService {
     return data;
   }
 
-  async updateBudgetStatus(proposalId: string, userId: string, status: 'accepted' | 'rejected') {
+  async updateBudgetStatus(
+    proposalId: string,
+    userId: string,
+    status: 'accepted' | 'rejected',
+  ) {
     const client = this.supabaseService.getClient();
 
     const { data: proposal, error: fetchError } = await client
@@ -207,28 +235,41 @@ export class BudgetsService {
       .eq('user_id', userId)
       .single();
 
-    if (fetchError || !proposal) throw new NotFoundException('Presupuesto no encontrado');
+    if (fetchError || !proposal)
+      throw new NotFoundException('Presupuesto no encontrado');
 
     const { error: updateError } = await client
       .from('design_proposals')
       .update({ status })
       .eq('id', proposalId);
 
-    if (updateError) throw new InternalServerErrorException(updateError.message);
+    if (updateError)
+      throw new InternalServerErrorException(updateError.message);
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
 
     // Send email to admin
-    await this.notificationsService.sendAdminNotification(
-      `El cliente ${typedProposal.profiles?.full_name || 'Cliente'} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`
-    ).catch(err => this.logger.error(`Fallo al notificar admin: ${err.message}`));
+    await this.notificationsService
+      .sendAdminNotification(
+        `El cliente ${typedProposal.profiles?.full_name || 'Cliente'} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`,
+      )
+      .catch((err) =>
+        this.logger.error(`Fallo al notificar admin: ${err.message}`),
+      );
 
-    await this.auditService.log(userId, `budget_${status}`, 'design_proposals', proposalId);
+    await this.auditService.log(
+      userId,
+      `budget_${status}`,
+      'design_proposals',
+      proposalId,
+    );
 
     return { message: `Presupuesto ${status}` };
   }
 
-  async findAllPaginated(pagination: PaginationDto): Promise<PaginatedResponse<Record<string, unknown>>> {
+  async findAllPaginated(
+    pagination: PaginationDto,
+  ): Promise<PaginatedResponse<Record<string, unknown>>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -242,7 +283,9 @@ export class BudgetsService {
     const { data, error } = await client
       .from('design_proposals')
       .select('*, profiles(full_name, email)')
-      .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
+      .order(pagination.sortBy ?? 'created_at', {
+        ascending: pagination.sortOrder === 'asc',
+      })
       .range(from, to);
 
     if (error) throw new InternalServerErrorException(error.message);

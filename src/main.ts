@@ -24,18 +24,24 @@ async function bootstrap() {
   app.use(urlencoded({ limit: '10mb', extended: true }));
 
   // 3. Seguridad
-  app.use(helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "https:"],
-        connectSrc: ["'self'", "https://*.supabase.co", "https://api.stripe.com"],
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'https:'],
+          connectSrc: [
+            "'self'",
+            'https://*.supabase.co',
+            'https://api.stripe.com',
+          ],
+        },
       },
-    },
-    crossOriginEmbedderPolicy: false, // needed for external images
-  }));
+      crossOriginEmbedderPolicy: false, // needed for external images
+    }),
+  );
   app.use(cookieParser());
 
   // 4. Estandarización Global (Clean Architecture)
@@ -59,13 +65,15 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   // 6. CORS Dinámico y Seguro
-  const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || ['http://localhost:4200'];
+  const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || [
+    'http://localhost:4200',
+  ];
   app.enableCors({
     origin: (origin, callback) => {
       // Permitir si está en la lista o si es un subdominio de vercel.app
       if (
-        !origin || 
-        allowedOrigins.includes(origin) || 
+        !origin ||
+        allowedOrigins.includes(origin) ||
         origin.endsWith('.vercel.app')
       ) {
         callback(null, true);

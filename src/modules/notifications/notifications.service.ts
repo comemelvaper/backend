@@ -13,13 +13,29 @@ export class NotificationsService {
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendBudgetRequested(email: string, clientName: string, budgetTitle: string): Promise<void> {
-    const { subject, html } = EmailTemplates.budgetRequested(clientName, budgetTitle);
+  async sendBudgetRequested(
+    email: string,
+    clientName: string,
+    budgetTitle: string,
+  ): Promise<void> {
+    const { subject, html } = EmailTemplates.budgetRequested(
+      clientName,
+      budgetTitle,
+    );
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendBudgetFinalized(email: string, clientName: string, title: string, pdfUrl: string): Promise<void> {
-    const { subject, html } = EmailTemplates.budgetReady(clientName, title, pdfUrl);
+  async sendBudgetFinalized(
+    email: string,
+    clientName: string,
+    title: string,
+    pdfUrl: string,
+  ): Promise<void> {
+    const { subject, html } = EmailTemplates.budgetReady(
+      clientName,
+      title,
+      pdfUrl,
+    );
     await this.emailQueue.enqueue(email, subject, html);
   }
 
@@ -30,27 +46,52 @@ export class NotificationsService {
     total: number,
     items: { name: string; quantity: number; price: number }[],
   ): Promise<void> {
-    const { subject, html } = EmailTemplates.orderConfirmation(name, orderId, total, items);
+    const { subject, html } = EmailTemplates.orderConfirmation(
+      name,
+      orderId,
+      total,
+      items,
+    );
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendOrderReady(email: string, name: string, orderId: string): Promise<void> {
+  async sendOrderReady(
+    email: string,
+    name: string,
+    orderId: string,
+  ): Promise<void> {
     const { subject, html } = EmailTemplates.orderReady(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendOrderShipped(email: string, name: string, orderId: string, trackingNumber?: string): Promise<void> {
-    const { subject, html } = EmailTemplates.orderShipped(name, orderId, trackingNumber);
+  async sendOrderShipped(
+    email: string,
+    name: string,
+    orderId: string,
+    trackingNumber?: string,
+  ): Promise<void> {
+    const { subject, html } = EmailTemplates.orderShipped(
+      name,
+      orderId,
+      trackingNumber,
+    );
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendOrderDelivered(email: string, name: string, orderId: string): Promise<void> {
+  async sendOrderDelivered(
+    email: string,
+    name: string,
+    orderId: string,
+  ): Promise<void> {
     const { subject, html } = EmailTemplates.orderDelivered(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
   async sendAdminNotification(message: string): Promise<void> {
-    const { subject, html } = EmailTemplates.adminNotification('Aviso del Sistema', message);
+    const { subject, html } = EmailTemplates.adminNotification(
+      'Aviso del Sistema',
+      message,
+    );
     await this.emailQueue.enqueue('admin@marta.com', subject, html);
   }
 }

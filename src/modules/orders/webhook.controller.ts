@@ -25,7 +25,10 @@ export class WebhookController {
       this.configService.get<string>('STRIPE_SECRET_KEY', ''),
       { apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion },
     );
-    this.webhookSecret = this.configService.get<string>('STRIPE_WEBHOOK_SECRET', '');
+    this.webhookSecret = this.configService.get<string>(
+      'STRIPE_WEBHOOK_SECRET',
+      '',
+    );
   }
 
   @Post('stripe')
@@ -43,9 +46,15 @@ export class WebhookController {
 
     let event: Stripe.Event;
     try {
-      event = this.stripe.webhooks.constructEvent(rawBody, sig, this.webhookSecret);
+      event = this.stripe.webhooks.constructEvent(
+        rawBody,
+        sig,
+        this.webhookSecret,
+      );
     } catch (err) {
-      this.logger.error(`Webhook signature verification failed: ${(err as Error).message}`);
+      this.logger.error(
+        `Webhook signature verification failed: ${(err as Error).message}`,
+      );
       return { received: false };
     }
 

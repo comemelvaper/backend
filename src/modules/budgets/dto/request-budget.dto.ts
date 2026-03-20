@@ -12,7 +12,9 @@ export class RequestBudgetDto {
   @IsNotEmpty({ message: 'La descripción es obligatoria' })
   description: string;
 
-  @ApiPropertyOptional({ description: 'ID del producto relacionado (opcional)' })
+  @ApiPropertyOptional({
+    description: 'ID del producto relacionado (opcional)',
+  })
   @IsOptional()
   @IsString()
   productId?: string;

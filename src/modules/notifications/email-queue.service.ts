@@ -17,7 +17,9 @@ export class EmailQueueService {
     if (apiKey && !apiKey.includes('PLACEHOLDER')) {
       this.resend = new Resend(apiKey);
     } else {
-      this.logger.warn('RESEND_API_KEY not configured — email sending disabled');
+      this.logger.warn(
+        'RESEND_API_KEY not configured — email sending disabled',
+      );
     }
   }
 
@@ -33,7 +35,9 @@ export class EmailQueueService {
       status: 'pending',
     });
     if (error) {
-      this.logger.error(`Failed to enqueue email to ${toEmail}: ${error.message}`);
+      this.logger.error(
+        `Failed to enqueue email to ${toEmail}: ${error.message}`,
+      );
     }
   }
 
@@ -76,7 +80,9 @@ export class EmailQueueService {
         this.logger.log(`Email sent to ${email.to_email}: ${email.subject}`);
       } catch (err) {
         const retryCount = (email.retry_count ?? 0) + 1;
-        const nextRetry = new Date(Date.now() + retryCount * 60000).toISOString();
+        const nextRetry = new Date(
+          Date.now() + retryCount * 60000,
+        ).toISOString();
 
         await client
           .from('email_queue')
@@ -88,7 +94,9 @@ export class EmailQueueService {
           })
           .eq('id', email.id);
 
-        this.logger.warn(`Email to ${email.to_email} failed (attempt ${retryCount}): ${err instanceof Error ? err.message : 'Unknown'}`);
+        this.logger.warn(
+          `Email to ${email.to_email} failed (attempt ${retryCount}): ${err instanceof Error ? err.message : 'Unknown'}`,
+        );
       }
     }
   }

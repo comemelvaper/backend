@@ -112,7 +112,11 @@ export class ProductsController {
    */
   private async invalidateProductsCache(): Promise<void> {
     try {
-      const mgr = this.cacheManager as any;
+      const mgr = this.cacheManager as unknown as {
+        reset?: () => Promise<void>;
+        store?: { clear?: () => Promise<void>; keys?: () => Promise<string[]> };
+        del: (key: string) => Promise<void>;
+      };
       // Strategy 1: cache-manager v5+ reset()
       if (typeof mgr.reset === 'function') {
         await mgr.reset();
@@ -124,7 +128,8 @@ export class ProductsController {
         return;
       }
       // Strategy 3: del known keys
-      const keys = typeof mgr.store?.keys === 'function' ? await mgr.store.keys() : [];
+      const keys =
+        typeof mgr.store?.keys === 'function' ? await mgr.store.keys() : [];
       for (const key of keys) {
         await mgr.del(key);
       }

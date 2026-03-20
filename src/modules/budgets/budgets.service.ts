@@ -325,7 +325,7 @@ export class BudgetsService {
 
     const { data, error } = await client
       .from('design_proposals')
-      .insert(insertData as any)
+      .insert(insertData as unknown as Record<string, unknown>)
       .select()
       .single();
 

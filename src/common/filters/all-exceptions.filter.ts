@@ -59,30 +59,30 @@ export class AllExceptionsFilter implements ExceptionFilter {
         : (defaultMessage as HttpExceptionResponse).message ||
           'Error interno del servidor';
 
-    const err = exception as any;
-    // Postgres / Supabase specific errors
-    if (err.message?.includes('violates foreign key constraint')) {
-      if (exception.message.includes('fk_products_category'))
-        return 'La categoría especificada no existe.';
-      if (exception.message.includes('product_id'))
-        return 'El producto referenciado no existe.';
-      return 'Error de integridad: un recurso relacionado no fue encontrado.';
-    }
+    if (exception && typeof exception === 'object' && 'message' in exception) {
+      const err = exception as { message: string };
+      // Postgres / Supabase specific errors
+      if (err.message.includes('violates foreign key constraint')) {
+        if (err.message.includes('fk_products_category'))
+          return 'La categoría especificada no existe.';
+        if (err.message.includes('product_id'))
+          return 'El producto referenciado no existe.';
+        return 'Error de integridad: un recurso relacionado no fue encontrado.';
+      }
 
-    if (
-      exception.message?.includes(
-        'duplicate key value violates unique constraint',
-      )
-    ) {
-      if (exception.message.includes('slug'))
-        return 'Ya existe un elemento con ese identificador (slug).';
-      if (exception.message.includes('email'))
-        return 'Este correo electrónico ya está registrado.';
-      return 'Ya existe un registro con estos datos.';
-    }
+      if (
+        err.message.includes('duplicate key value violates unique constraint')
+      ) {
+        if (err.message.includes('slug'))
+          return 'Ya existe un elemento con ese identificador (slug).';
+        if (err.message.includes('email'))
+          return 'Este correo electrónico ya está registrado.';
+        return 'Ya existe un registro con estos datos.';
+      }
 
-    if (exception.message?.includes('violates not-null constraint')) {
-      return 'Faltan campos obligatorios para completar la operación.';
+      if (err.message.includes('violates not-null constraint')) {
+        return 'Faltan campos obligatorios para completar la operación.';
+      }
     }
 
     return msg;

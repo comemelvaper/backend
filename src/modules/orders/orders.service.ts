@@ -372,7 +372,7 @@ export class OrdersService {
       );
     }
 
-    const updateData: Partial<DbOrder> = { status: newStatus as any };
+    const updateData: Partial<DbOrder> = { status: newStatus as DbOrder['status'] };
     if (trackingNumber) updateData.tracking_number = trackingNumber;
 
     const { data: updated, error: updateError } = await client

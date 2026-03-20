@@ -56,3 +56,12 @@ export interface DbProduct {
   stock: number;
   created_at: string;
 }
+
+export interface DbOrderItem {
+  id: string;
+  order_id: string;
+  product_id: string;
+  quantity: number;
+  unit_price: number;
+  created_at: string;
+}

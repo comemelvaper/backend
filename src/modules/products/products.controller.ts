@@ -101,7 +101,7 @@ export class ProductsController {
    * cache-manager v5+ removed reset() — use store.clear() or del() individually.
    */
   private async invalidateProductsCache(): Promise<void> {
-    const store = (this.cacheManager as any).store;
+    const store = (this.cacheManager as unknown as { store?: { clear?: () => Promise<void> } }).store;
     if (typeof store?.clear === 'function') {
       await store.clear();
     }

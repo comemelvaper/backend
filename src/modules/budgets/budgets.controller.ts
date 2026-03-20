@@ -47,7 +47,7 @@ export class BudgetsController {
   @ApiResponse({ status: 201, description: 'Presupuesto solicitado' })
   async requestBudget(
     @Body() dto: RequestBudgetDto,
-    @Req() req: any,
+    @Req() req: Request & { user: { id: string } },
   ) {
     return this.budgetsService.createProposal(req.user.id, dto.title, dto.description, dto.productId);
   }

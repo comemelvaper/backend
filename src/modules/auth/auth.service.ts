@@ -27,6 +27,12 @@ interface SignInResult {
   session: { access_token: string };
 }
 
+interface AuthResult {
+  user: { id: string; email?: string; email_confirmed_at?: string };
+  session: { access_token: string; expires_at?: number };
+  profile: DbProfile;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -86,7 +92,7 @@ export class AuthService {
   /**
    * Login Profesional: Valida credenciales y devuelve sesión + perfil.
    */
-  async signIn(email: string, password: string): Promise<any> {
+  async signIn(email: string, password: string): Promise<AuthResult> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client.auth.signInWithPassword({
       email,
@@ -100,7 +106,11 @@ export class AuthService {
     const profile = await this.getUserProfile(data.user.id);
 
     return {
-      user: data.user,
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        email_confirmed_at: data.user.email_confirmed_at,
+      },
       session: {
         access_token: data.session.access_token,
         expires_at: data.session.expires_at,

@@ -45,6 +45,14 @@ interface CookieRequest extends Request {
  * @description Gestión de autenticación y sesiones seguras mediante Cookies.
  */
 @ApiTags('Auth')
+interface LoginResponse {
+  user: { id: string; email?: string; email_confirmed_at?: string };
+  profile: DbProfile;
+  access_token: string;
+  expires_at?: number;
+  message: string;
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -59,7 +67,7 @@ export class AuthController {
   async login(
     @Body() body: LoginDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<any> {
+  ): Promise<LoginResponse> {
     const { email, password } = body;
     const data = await this.authService.signIn(email, password);
 

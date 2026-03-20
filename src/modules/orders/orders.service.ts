@@ -275,7 +275,7 @@ export class OrdersService {
     };
   }
 
-  async findOrderById(orderId: string, userId: string): Promise<DbOrder & { items: any[] }> {
+  async findOrderById(orderId: string, userId: string): Promise<DbOrder & { items: (DbOrderItem & { products: { name: string, images: string[] } })[] }> {
     const client = this.supabaseService.getClient();
 
     const { data: order, error } = await client
@@ -292,7 +292,7 @@ export class OrdersService {
       .select('*, products(name, images)')
       .eq('order_id', orderId);
 
-    return { ...(order as DbOrder), items: items ?? [] };
+    return { ...(order as DbOrder), items: (items as unknown as (DbOrderItem & { products: { name: string, images: string[] } })[]) ?? [] };
   }
 
   async updateOrderStatus(orderId: string, newStatus: string, trackingNumber?: string): Promise<DbOrder> {
@@ -311,7 +311,7 @@ export class OrdersService {
       throw new BadRequestException(`Transición inválida: ${order.status} → ${newStatus}`);
     }
 
-    const updateData: Record<string, any> = { status: newStatus };
+    const updateData: Partial<DbOrder> = { status: newStatus as any };
     if (trackingNumber) updateData.tracking_number = trackingNumber;
 
     const { data: updated, error: updateError } = await client

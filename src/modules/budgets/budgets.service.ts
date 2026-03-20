@@ -131,7 +131,15 @@ export class BudgetsService {
   ): Promise<Record<string, unknown>> {
     const client = this.supabaseService.getClient();
 
-    const insertData: Record<string, any> = {
+    interface InsertProposalData {
+      user_id: string;
+      title: string;
+      description: string;
+      status: string;
+      product_id?: string;
+    }
+
+    const insertData: InsertProposalData = {
       user_id: userId,
       title,
       description,
@@ -141,7 +149,7 @@ export class BudgetsService {
 
     const { data, error } = await client
       .from('design_proposals')
-      .insert(insertData)
+      .insert(insertData as any)
       .select()
       .single();
 

@@ -10,7 +10,7 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
-import type { DbOrder } from '../../common/interfaces/database.interfaces';
+import type { DbOrder, DbOrderItem } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import Stripe from 'stripe';
 

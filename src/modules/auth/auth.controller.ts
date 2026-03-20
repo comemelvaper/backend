@@ -15,9 +15,13 @@ import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import type { Response, Request } from 'express';
+import type { DbProfile } from '../../common/interfaces/database.interfaces';
 
 interface LoginResponse {
-  user: { id: string; email?: string };
+  user: { id: string; email?: string; email_confirmed_at?: string };
+  profile: DbProfile;
+  access_token: string;
+  expires_at?: number;
   message: string;
 }
 
@@ -45,14 +49,6 @@ interface CookieRequest extends Request {
  * @description Gestión de autenticación y sesiones seguras mediante Cookies.
  */
 @ApiTags('Auth')
-interface LoginResponse {
-  user: { id: string; email?: string; email_confirmed_at?: string };
-  profile: DbProfile;
-  access_token: string;
-  expires_at?: number;
-  message: string;
-}
-
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

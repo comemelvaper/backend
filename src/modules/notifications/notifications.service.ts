@@ -13,6 +13,15 @@ export class NotificationsService {
     await this.emailQueue.enqueue(email, subject, html);
   }
 
+  async sendVerificationEmail(
+    email: string,
+    name: string,
+    link: string,
+  ): Promise<void> {
+    const { subject, html } = EmailTemplates.verificationEmail(name, link);
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
   async sendBudgetRequested(
     email: string,
     clientName: string,

@@ -86,41 +86,40 @@ export class AuthService {
   ) {}
 
   /**
-   * Registro de 10: Crea usuario en Supabase Auth.
-   * El perfil se crea automáticamente vía trigger en la DB usando la metadata.
+   * Registro Profesional 10/10:
+   * 1. Genera un link de confirmación oficial de Supabase.
+   * 2. Envía un email personalizado desde el Backend con ese link.
+   * 3. El usuario debe confirmar para poder loguearse.
    */
   async signUp(dto: RegisterDto): Promise<SignUpResult> {
     const client = this.supabaseService.getClient();
 
-    // 1. Crear usuario con metadata para el trigger
-    const { data: authData, error: authError } = await client.auth.signUp({
+    // Generamos el link de confirmación oficial (esto crea al usuario en Auth)
+    const { data, error: authError } = await client.auth.admin.generateLink({
+      type: 'signup',
       email: dto.email,
       password: dto.password,
       options: {
-        emailRedirectTo: 'https://marta-web-seven.vercel.app/profile',
         data: {
           full_name: dto.fullName,
         },
+        redirectTo: 'https://marta-web-seven.vercel.app/profile',
       },
     });
 
-    if (authError) throw new UnauthorizedException(authError.message);
-    if (!authData.user)
-      throw new InternalServerErrorException('Error al crear usuario');
+    if (authError || !data.properties?.action_link) {
+      this.logger.error(`Error generando link de registro: ${authError?.message}`);
+      throw new UnauthorizedException(authError?.message || 'Error al iniciar el registro');
+    }
 
-    // Auto-confirm email for seamless UX (Senior Architect decision for 10/10)
-    await client.auth.admin.updateUserById(authData.user.id, {
-      email_confirm: true,
-    });
-
-    // Send welcome email (fire-and-forget)
-    this.notificationsService
-      .sendWelcomeRegistration(dto.email, dto.fullName)
-      .catch((e) => this.logger.error(`Welcome email error: ${e}`));
+    // Enviamos el email personalizado con el link de confirmación
+    await this.notificationsService
+      .sendVerificationEmail(dto.email, dto.fullName, data.properties.action_link)
+      .catch((e) => this.logger.error(`Error enviando email de verificación: ${e}`));
 
     return {
-      user: authData.user,
-      message: 'Cuenta creada correctamente.',
+      user: data.user,
+      message: 'Cuenta creada. Por favor revisa tu email para confirmar tu cuenta.',
     };
   }
 

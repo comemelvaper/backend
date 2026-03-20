@@ -53,6 +53,21 @@ export const EmailTemplates = {
     };
   },
 
+  verificationEmail(name: string, link: string): { subject: string; html: string } {
+    return {
+      subject: 'Confirma tu cuenta en martaDesigns',
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">¡Casi listo, ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Gracias por registrarte en martaDesigns. Para empezar a usar tu cuenta, por favor confirma tu dirección de correo electrónico haciendo clic en el siguiente botón:</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Confirmar Mi Cuenta', link)}
+        </div>
+        <p style="font-size: 14px; color: #64748b; text-align: center;">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
+        <p style="font-size: 12px; color: #8b5cf6; text-align: center; word-break: break-all;">${link}</p>
+      `),
+    };
+  },
+
   budgetRequested(
     name: string,
     title: string,

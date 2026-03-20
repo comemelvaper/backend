@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsString, Length } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class LoginDto {
@@ -13,8 +13,9 @@ export class LoginDto {
     example: 'secret123',
     description: 'Contraseña',
     minLength: 6,
+    maxLength: 6,
   })
   @IsString()
-  @MinLength(6, { message: 'La contraseña debe tener al menos 6 caracteres' })
+  @Length(6, 6, { message: 'La contraseña debe tener exactamente 6 caracteres' })
   password: string;
 }

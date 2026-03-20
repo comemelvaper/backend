@@ -87,38 +87,58 @@ export class AuthService {
 
   /**
    * Registro Profesional 10/10:
-   * 1. Genera un link de confirmación oficial de Supabase.
-   * 2. Envía un email personalizado desde el Backend con ese link.
-   * 3. El usuario debe confirmar para poder loguearse.
+   * 1. Crea el usuario manualmente vía Admin API (sin enviar email de Supabase).
+   * 2. Genera un link de confirmación oficial.
+   * 3. Envía un email personalizado desde el Backend con ese link.
    */
   async signUp(dto: RegisterDto): Promise<SignUpResult> {
     const client = this.supabaseService.getClient();
 
-    // Generamos el link de confirmación oficial (esto crea al usuario en Auth)
-    const { data, error: authError } = await client.auth.admin.generateLink({
-      type: 'signup',
+    this.logger.log(`Iniciando registro para: ${dto.email}`);
+
+    // 1. Crear el usuario manualmente
+    const { data: userData, error: createError } = await client.auth.admin.createUser({
       email: dto.email,
       password: dto.password,
+      email_confirm: false,
+      user_metadata: {
+        full_name: dto.fullName,
+      },
+    });
+
+    if (createError) {
+      this.logger.error(`Error creando usuario en Auth: ${createError.message}`);
+      throw new UnauthorizedException(createError.message);
+    }
+
+    if (!userData.user) {
+      throw new InternalServerErrorException('No se pudo crear el usuario');
+    }
+
+    // 2. Generar el link de confirmación oficial
+    const { data: linkData, error: linkError } = await client.auth.admin.generateLink({
+      type: 'signup',
+      email: dto.email,
       options: {
-        data: {
-          full_name: dto.fullName,
-        },
         redirectTo: 'https://marta-web-seven.vercel.app/profile',
       },
     });
 
-    if (authError || !data.properties?.action_link) {
-      this.logger.error(`Error generando link de registro: ${authError?.message}`);
-      throw new UnauthorizedException(authError?.message || 'Error al iniciar el registro');
+    if (linkError || !linkData.properties?.action_link) {
+      this.logger.error(`Error generando link de verificación: ${linkError?.message}`);
+      // Si el link falla, al menos el usuario ya existe, pero el flujo se rompe
+      throw new InternalServerErrorException('Error al generar el enlace de verificación');
     }
 
-    // Enviamos el email personalizado con el link de confirmación
+    // 3. Enviar el email personalizado
     await this.notificationsService
-      .sendVerificationEmail(dto.email, dto.fullName, data.properties.action_link)
-      .catch((e) => this.logger.error(`Error enviando email de verificación: ${e}`));
+      .sendVerificationEmail(dto.email, dto.fullName, linkData.properties.action_link)
+      .catch((e) => this.logger.error(`Error al encolar email de verificación: ${e}`));
+
+    this.logger.log(`Usuario creado y email de verificación encolado para: ${dto.email}`);
 
     return {
-      user: data.user,
+      user: userData.user,
       message: 'Cuenta creada. Por favor revisa tu email para confirmar tu cuenta.',
     };
   }

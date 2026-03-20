@@ -42,9 +42,9 @@ export class EmailQueueService {
   }
 
   /**
-   * Process pending emails every 60 seconds.
+   * Process pending emails every 5 minutes.
    */
-  @Cron('*/60 * * * * *')
+  @Cron('*/5 * * * *')
   async processQueue(): Promise<void> {
     const client = this.supabaseService.getClient();
 

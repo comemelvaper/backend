@@ -18,6 +18,7 @@ export class NotificationsService {
     name: string,
     link: string,
   ): Promise<void> {
+    this.logger.log(`Encolando email de verificación para: ${email}`);
     const { subject, html } = EmailTemplates.verificationEmail(name, link);
     await this.emailQueue.enqueue(email, subject, html);
   }

@@ -83,6 +83,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (err.message.includes('violates not-null constraint')) {
         return 'Faltan campos obligatorios para completar la operación.';
       }
+
+      if (err.message.includes('read-only transaction')) {
+        return 'El sistema está en modo lectura temporalmente. Intente de nuevo en unos minutos.';
+      }
     }
 
     return msg;

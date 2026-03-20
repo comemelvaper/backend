@@ -24,7 +24,7 @@ import type { Product } from './entities/product.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import { PaginationDto } from '../../common/dto/pagination.dto';
+import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import {
   sanitizeProduct,
   sanitizeProducts,
@@ -55,7 +55,7 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
   async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<Product>> {
     const result = await this.productsService.findAllPaginated(pagination);
-    return { ...result, data: sanitizeProducts(result.data) };
+    return { ...result, data: (sanitizeProducts(result.data) as unknown) as Product[] };
   }
 
   @Get(':id')
@@ -65,7 +65,7 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Producto encontrado' })
   async findOne(@Param('id') id: string): Promise<Product> {
     const product = await this.productsFacade.getProductById(id);
-    return sanitizeProduct(product);
+    return (sanitizeProduct(product) as unknown) as Product;
   }
 
   @Post()

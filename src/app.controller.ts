@@ -20,21 +20,27 @@ export class AppController {
   @ApiOperation({ summary: 'Health check with service connectivity' })
   async health() {
     let supabaseStatus: 'up' | 'down' = 'down';
+    let categoriesAvailable = false;
 
     try {
       const client = this.supabaseService.getClient();
       const { error } = await client.from('profiles').select('id').limit(1);
       supabaseStatus = error ? 'down' : 'up';
+
+      // Check categories table specifically
+      const { error: catError } = await client.from('categories').select('id').limit(1);
+      categoriesAvailable = !catError;
     } catch {
       supabaseStatus = 'down';
     }
 
     return {
-      status: supabaseStatus === 'up' ? 'ok' : 'degraded',
+      status: (supabaseStatus === 'up' && categoriesAvailable) ? 'ok' : 'degraded',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       services: {
         supabase: supabaseStatus,
+        categories_db: categoriesAvailable ? 'up' : 'down',
       },
     };
   }

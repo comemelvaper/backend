@@ -24,18 +24,20 @@ export class AppController {
 
     try {
       const client = this.supabaseService.getClient();
-      const { error } = await client.from('profiles').select('id').limit(1);
-      supabaseStatus = error ? 'down' : 'up';
+      const { error: profileError } = await client.from('profiles').select('id', { count: 'estimated', head: true }).limit(1);
+      supabaseStatus = profileError ? 'down' : 'up';
 
       // Check categories table specifically
-      const { error: catError } = await client.from('categories').select('id').limit(1);
+      const { error: catError } = await client.from('categories').select('id', { count: 'estimated', head: true }).limit(1);
       categoriesAvailable = !catError;
-    } catch {
+    } catch (err) {
       supabaseStatus = 'down';
     }
 
+    const overallStatus = (supabaseStatus === 'up' && categoriesAvailable) ? 'ok' : 'degraded';
+
     return {
-      status: (supabaseStatus === 'up' && categoriesAvailable) ? 'ok' : 'degraded',
+      status: overallStatus,
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       services: {

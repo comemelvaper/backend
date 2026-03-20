@@ -171,7 +171,6 @@ export class AuthService {
 
   /**
    * Obtiene el perfil del usuario desde la tabla pública.
-   * SI NO EXISTE, lo crea en caliente (Self-healing) para evitar bloqueos de login.
    */
   async getUserProfile(userId: string): Promise<DbProfile> {
     const client = this.supabaseService.getClient();
@@ -179,35 +178,19 @@ export class AuthService {
       .from('profiles')
       .select('*')
       .eq('id', userId)
-      .maybeSingle(); // Usamos maybeSingle para manejar el nulo nosotros
-
-    if (data) return data as DbProfile;
+      .maybeSingle();
 
     if (error) {
-      this.logger.error(`Error crítico consultando perfil ${userId}: ${error.message}`);
+      this.logger.error(`Error consultando perfil ${userId}: ${error.message}`);
       throw new InternalServerErrorException('Error recuperando perfil');
     }
 
-    // Si llegamos acá, el perfil no existe (usuario viejo o trigger fallido)
-    // ¡LO CREAMOS EN CALIENTE!
-    this.logger.warn(`Perfil no encontrado para ${userId}. Intentando creación de emergencia...`);
-    
-    // Intentamos sacar el nombre de la metadata de Auth
-    const { data: { user }, error: userError } = await client.auth.admin.getUserById(userId);
-    const fullName = user?.user_metadata?.full_name || 'Usuario';
-
-    const { data: newProfile, error: createError } = await client
-      .from('profiles')
-      .insert({ id: userId, full_name: fullName, role: 'user' })
-      .select()
-      .single();
-
-    if (createError) {
-      this.logger.error(`Fallo catastrófico al autoreparar perfil ${userId}: ${createError.message}`);
-      throw new InternalServerErrorException('Error recuperando perfil');
+    if (!data) {
+      this.logger.warn(`Intento de login para usuario sin perfil: ${userId}`);
+      throw new UnauthorizedException('El perfil de usuario no existe. Contacte al administrador.');
     }
 
-    return newProfile as DbProfile;
+    return data as DbProfile;
   }
 
   /**

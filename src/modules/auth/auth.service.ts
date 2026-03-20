@@ -120,7 +120,7 @@ export class AuthService {
 
     return {
       user: authData.user,
-      message: 'Registro completado exitosamente.',
+      message: 'Cuenta creada correctamente.',
     };
   }
 

@@ -89,10 +89,10 @@ async function bootstrap() {
   // 7. Graceful Shutdown
   app.enableShutdownHooks();
 
-  const port = process.env.PORT || 3000;
-  await app.listen(port);
-  logger.log(`API: http://localhost:${port}`);
-  logger.log(`DOCS: http://localhost:${port}/api/docs`);
+  const port = Number(process.env.PORT) || 3000;
+  await app.listen(port, '0.0.0.0');
+  logger.log(`API: http://0.0.0.0:${port}`);
+  logger.log(`DOCS: http://0.0.0.0:${port}/api/docs`);
 
   // Signal handlers for graceful shutdown
   const shutdown = async (signal: string) => {

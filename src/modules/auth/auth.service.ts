@@ -119,6 +119,7 @@ export class AuthService {
     const { data: linkData, error: linkError } = await client.auth.admin.generateLink({
       type: 'signup',
       email: dto.email,
+      password: dto.password, // Requerido para el tipo 'signup'
       options: {
         redirectTo: 'https://marta-web-seven.vercel.app/profile',
       },

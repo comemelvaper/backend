@@ -48,4 +48,9 @@ export class NotificationsService {
     const { subject, html } = EmailTemplates.orderDelivered(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
+
+  async sendAdminNotification(message: string): Promise<void> {
+    const { subject, html } = EmailTemplates.adminNotification('Aviso del Sistema', message);
+    await this.emailQueue.enqueue('admin@marta.com', subject, html);
+  }
 }

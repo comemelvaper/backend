@@ -2,25 +2,21 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Param,
   Body,
   Query,
   Req,
   UseGuards,
-  UseInterceptors,
-  UploadedFile,
-  ParseFilePipe,
-  FileTypeValidator,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiConsumes,
 } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
 import { RequestBudgetDto } from './dto/request-budget.dto';
+import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
@@ -65,24 +61,29 @@ export class BudgetsController {
   }
 
   /**
-   * Finaliza un presupuesto: sube PDF, actualiza estado y notifica al cliente.
+   * Finaliza un presupuesto: genera PDF, actualiza estado y notifica al cliente.
    */
   @Post(':id/finalize')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Finalizar presupuesto con PDF (admin)' })
-  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Finalizar presupuesto (admin)' })
   @ApiResponse({ status: 200, description: 'Presupuesto finalizado' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  @UseInterceptors(FileInterceptor('file'))
   async finalizeBudget(
     @Param('id') id: string,
-    @UploadedFile(
-      new ParseFilePipe({
-        validators: [new FileTypeValidator({ fileType: 'application/pdf' })],
-      }),
-    )
-    file: Express.Multer.File,
+    @Body() dto: FinalizeBudgetDto,
   ): Promise<BudgetFinalizeResponse> {
-    return this.budgetsService.finalizeBudget(id, file);
+    return this.budgetsService.finalizeBudget(id, dto);
+  }
+
+  @Patch(':id/status')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Aceptar o rechazar un presupuesto' })
+  @ApiResponse({ status: 200, description: 'Estado actualizado' })
+  async updateStatus(
+    @Param('id') id: string,
+    @Body('status') status: 'accepted' | 'rejected',
+    @Req() req: Request & { user: { id: string } },
+  ) {
+    return this.budgetsService.updateBudgetStatus(id, req.user.id, status);
   }
 }

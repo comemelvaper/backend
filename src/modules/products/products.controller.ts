@@ -21,6 +21,7 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { sanitizeProduct, sanitizeProducts } from '../../common/utils/sanitize-response';
 import {
   PublicCacheControlInterceptor,
   NoCacheCacheControlInterceptor,
@@ -46,7 +47,8 @@ export class ProductsController {
   @ApiOperation({ summary: 'Listar productos con paginación' })
   @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
   async findAll(@Query() pagination: PaginationDto) {
-    return this.productsService.findAllPaginated(pagination);
+    const result = await this.productsService.findAllPaginated(pagination);
+    return { ...result, data: sanitizeProducts(result.data as any) };
   }
 
   @Get(':id')
@@ -54,8 +56,9 @@ export class ProductsController {
   @CacheTTL(300_000) // 5 minutes in ms
   @ApiOperation({ summary: 'Obtener un producto por ID' })
   @ApiResponse({ status: 200, description: 'Producto encontrado' })
-  async findOne(@Param('id') id: string): Promise<Product> {
-    return this.productsFacade.getProductById(id);
+  async findOne(@Param('id') id: string) {
+    const product = await this.productsFacade.getProductById(id);
+    return sanitizeProduct(product as any);
   }
 
   @Post()

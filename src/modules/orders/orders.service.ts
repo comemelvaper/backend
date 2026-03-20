@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { DbOrder, DbOrderItem } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
+import { sanitizeOrder, sanitizeOrders } from '../../common/utils/sanitize-response';
 import Stripe from 'stripe';
 
 @Injectable()
@@ -146,7 +147,7 @@ export class OrdersService {
       .insert(itemsToInsert);
     if (itemsError) throw new InternalServerErrorException(itemsError.message);
 
-    return order as DbOrder;
+    return sanitizeOrder(order as DbOrder) as any;
   }
 
   async findByUserId(userId: string): Promise<DbOrder[]> {
@@ -158,7 +159,7 @@ export class OrdersService {
       .order('created_at', { ascending: false });
 
     if (error) throw new InternalServerErrorException(error.message);
-    return data as DbOrder[];
+    return sanitizeOrders(data as DbOrder[]) as any;
   }
 
   /**
@@ -270,7 +271,7 @@ export class OrdersService {
 
     const total = count ?? 0;
     return {
-      data: data as DbOrder[],
+      data: sanitizeOrders(data as DbOrder[]) as any,
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -292,7 +293,11 @@ export class OrdersService {
       .select('*, products(name, images)')
       .eq('order_id', orderId);
 
-    return { ...(order as DbOrder), items: (items as unknown as (DbOrderItem & { products: { name: string, images: string[] } })[]) ?? [] };
+    const sanitizedOrder = sanitizeOrder(order as DbOrder);
+    const sanitizedItems = ((items as unknown as (DbOrderItem & { products: { name: string, images: string[] } })[]) ?? []).map(
+      ({ order_id, product_id, ...item }) => item,
+    );
+    return { ...sanitizedOrder, items: sanitizedItems } as any;
   }
 
   async updateOrderStatus(orderId: string, newStatus: string, trackingNumber?: string): Promise<DbOrder> {
@@ -346,7 +351,7 @@ export class OrdersService {
         .catch(e => this.logger.error(`Email error: ${e}`));
     }
 
-    return updated as DbOrder;
+    return sanitizeOrder(updated as DbOrder) as any;
   }
 
   async findAllOrdersPaginated(pagination: PaginationDto, status?: string): Promise<PaginatedResponse<DbOrder>> {
@@ -373,7 +378,7 @@ export class OrdersService {
 
     const total = count ?? 0;
     return {
-      data: data as DbOrder[],
+      data: sanitizeOrders(data as DbOrder[]) as any,
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }

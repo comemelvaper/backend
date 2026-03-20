@@ -6,6 +6,7 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbProfile } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
+import { sanitizeOrders, sanitizeBudgets } from '../../common/utils/sanitize-response';
 
 interface CustomerHistoryResponse {
   customer: Record<string, unknown>;
@@ -59,8 +60,8 @@ export class AdminService {
 
     return {
       customer,
-      orders,
-      budgets,
+      orders: sanitizeOrders(orders) as Record<string, unknown>[],
+      budgets: sanitizeBudgets(budgets) as Record<string, unknown>[],
       stats: {
         totalSpent: orders.reduce(
           (acc, o) => acc + ((o['total_amount'] as number) || 0),

@@ -7,6 +7,7 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
+import { sanitizeBudget } from '../../common/utils/sanitize-response';
 
 interface BudgetFinalizeResponse {
   message: string;
@@ -117,8 +118,10 @@ export class BudgetsService {
     if (error) throw new InternalServerErrorException(error.message);
 
     const total = count ?? 0;
+    // Admin: strip user_id (profiles.full_name/email already included) but keep design_file_url
+    const sanitizedData = (data ?? []).map(({ user_id, ...rest }: any) => rest);
     return {
-      data: (data ?? []) as Record<string, unknown>[],
+      data: sanitizedData as Record<string, unknown>[],
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -154,6 +157,6 @@ export class BudgetsService {
       .single();
 
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Record<string, unknown>;
+    return sanitizeBudget(data as Record<string, unknown>);
   }
 }

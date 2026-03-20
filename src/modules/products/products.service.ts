@@ -58,10 +58,16 @@ export class ProductsService {
    * Crea un nuevo producto.
    */
   async create(product: Partial<Product>): Promise<Product> {
+    const slug = product.name
+      ?.toLowerCase()
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
+
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('products')
-      .insert(product)
+      .insert({ ...product, slug })
       .select()
       .single();
     if (error) throw new InternalServerErrorException(error.message);

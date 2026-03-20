@@ -86,41 +86,27 @@ export class AuthService {
   ) {}
 
   /**
-   * Registro de 10: Crea usuario en Supabase Auth y perfil en DB.
-   * Sigue el principio de Transaccionalidad Atómica.
+   * Registro de 10: Crea usuario en Supabase Auth.
+   * El perfil se crea automáticamente vía trigger en la DB usando la metadata.
    */
   async signUp(dto: RegisterDto): Promise<SignUpResult> {
     const client = this.supabaseService.getClient();
 
-    // 1. Crear usuario con confirmación de email habilitada
+    // 1. Crear usuario con metadata para el trigger
     const { data: authData, error: authError } = await client.auth.signUp({
       email: dto.email,
       password: dto.password,
       options: {
         emailRedirectTo: 'https://marta-web-seven.vercel.app/profile',
+        data: {
+          full_name: dto.fullName,
+        },
       },
     });
 
     if (authError) throw new UnauthorizedException(authError.message);
     if (!authData.user)
       throw new InternalServerErrorException('Error al crear usuario');
-
-    // 2. Crear el perfil en nuestra tabla pública 'profiles'
-    const { error: profileError } = await client.from('profiles').insert({
-      id: authData.user.id,
-      full_name: dto.fullName,
-      role: 'user', // Por defecto todos son users
-    });
-
-    if (profileError) {
-      this.logger.error(
-        `Error creando perfil para ${authData.user.id}: ${profileError.message}`,
-      );
-      // Aquí podríamos borrar el usuario de auth si quisiéramos rollback manual
-      throw new InternalServerErrorException(
-        'Error al crear el perfil de usuario',
-      );
-    }
 
     // Send welcome email (fire-and-forget)
     this.notificationsService
@@ -200,14 +186,14 @@ export class AuthService {
   }
 
   /**
-   * Setea la cookie HttpOnly para persistencia absoluta.
+   * Setea la cookie HttpOnly para persistencia absoluta (8 horas de sesión).
    */
   setSessionCookie(res: Response, token: string): void {
     res.cookie('marta_session', token, {
       httpOnly: true,
       secure: true, // Siempre secure en producción/Vercel
       sameSite: 'none', // Necesario para cross-site cookies si Front/Back están en dominios distintos
-      maxAge: 24 * 3600 * 1000, // 1 día de sesión
+      maxAge: 8 * 3600 * 1000, // 8 horas de sesión
       path: '/',
     });
   }

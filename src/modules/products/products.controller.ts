@@ -53,9 +53,9 @@ export class ProductsController {
   @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
   @ApiOperation({ summary: 'Listar productos con paginación' })
   @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
-  async findAll(@Query() pagination: PaginationDto) {
+  async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<Product>> {
     const result = await this.productsService.findAllPaginated(pagination);
-    return { ...result, data: sanitizeProducts(result.data as any) };
+    return { ...result, data: sanitizeProducts(result.data) };
   }
 
   @Get(':id')
@@ -63,9 +63,9 @@ export class ProductsController {
   @CacheTTL(300_000) // 5 minutes in ms
   @ApiOperation({ summary: 'Obtener un producto por ID' })
   @ApiResponse({ status: 200, description: 'Producto encontrado' })
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id') id: string): Promise<Product> {
     const product = await this.productsFacade.getProductById(id);
-    return sanitizeProduct(product as any);
+    return sanitizeProduct(product);
   }
 
   @Post()

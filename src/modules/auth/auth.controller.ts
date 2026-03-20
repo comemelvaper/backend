@@ -113,7 +113,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Registrar nuevo usuario' })
   @ApiResponse({ status: 201, description: 'Usuario registrado' })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
-  async register(@Body() dto: RegisterDto) {
+  async register(@Body() dto: RegisterDto): Promise<{ user: { id: string; email?: string }; message: string }> {
     return this.authService.signUp(dto);
   }
 
@@ -198,7 +198,7 @@ export class AuthController {
     summary: 'Generar secreto TOTP y QR code para configurar 2FA',
   })
   @ApiResponse({ status: 200, description: 'QR code generado' })
-  async setup2FA(@Req() req: AuthenticatedRequest) {
+  async setup2FA(@Req() req: AuthenticatedRequest): Promise<{ secret: string; qrCodeUrl: string; otpauthUrl: string }> {
     return this.authService.generate2FASecret(req.user.id);
   }
 
@@ -208,7 +208,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Verificar código TOTP y habilitar 2FA' })
   @ApiResponse({ status: 200, description: '2FA habilitado' })
   @ApiResponse({ status: 400, description: 'Código inválido' })
-  async enable2FA(@Req() req: AuthenticatedRequest, @Body() dto: Enable2FADto) {
+  async enable2FA(@Req() req: AuthenticatedRequest, @Body() dto: Enable2FADto): Promise<{ backupCodes: string[]; message: string }> {
     return this.authService.enable2FA(req.user.id, dto.token, dto.secret);
   }
 
@@ -244,7 +244,7 @@ export class AuthController {
   async disable2FA(
     @Req() req: AuthenticatedRequest,
     @Body() dto: Disable2FADto,
-  ) {
+  ): Promise<{ message: string }> {
     return this.authService.disable2FA(req.user.id, dto.token);
   }
 }

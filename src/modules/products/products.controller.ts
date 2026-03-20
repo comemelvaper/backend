@@ -51,6 +51,7 @@ export class ProductsController {
 
   @Get()
   @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
+  @CacheTTL(60_000)
   @ApiOperation({ summary: 'Listar productos con paginación' })
   @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
   async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<Product>> {

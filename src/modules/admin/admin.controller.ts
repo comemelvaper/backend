@@ -67,6 +67,18 @@ export class AdminController {
   }
 
   /**
+   * Obtiene una configuración del sitio por su clave.
+   */
+  @Get('config/:key')
+  @ApiOperation({ summary: 'Obtener configuración del sitio' })
+  @ApiResponse({ status: 200, description: 'Valor de la configuración' })
+  @ApiResponse({ status: 404, description: 'Configuración no encontrada' })
+  async getConfig(@Param('key') key: string): Promise<{ value: string | null }> {
+    const value = await this.adminService.getSiteConfig(key);
+    return { value };
+  }
+
+  /**
    * Sube una imagen al storage (vía admin).
    */
   @Post('upload')

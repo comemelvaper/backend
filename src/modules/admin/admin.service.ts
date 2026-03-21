@@ -126,6 +126,24 @@ export class AdminService {
   }
 
   /**
+   * Obtiene la configuración global del sitio.
+   */
+  async getSiteConfig(key: string): Promise<string | null> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client
+      .from('site_config')
+      .select('value')
+      .eq('key', key)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null; // No encontrado
+      throw new InternalServerErrorException(`Error al obtener configuración: ${error.message}`);
+    }
+    return data?.value || null;
+  }
+
+  /**
    * Sube una imagen al bucket de productos usando el rol de administrador.
    */
   async uploadImage(file: Express.Multer.File): Promise<string> {

@@ -23,8 +23,9 @@ import { ProductsService } from './products.service';
 import type { Product } from './entities/product.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { ProductFilterDto } from './dto/product-filter.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
+import { PaginatedResponse } from '../../common/dto/pagination.dto';
 import {
   sanitizeProduct,
   sanitizeProducts,
@@ -33,8 +34,6 @@ import {
   PublicCacheControlInterceptor,
   NoCacheCacheControlInterceptor,
 } from '../../common/interceptors/cache-control.interceptor';
-
-const PRODUCTS_CACHE_PREFIX = 'products:';
 
 /**
  * @controller ProductsController
@@ -52,16 +51,16 @@ export class ProductsController {
   @Get()
   @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
   @CacheTTL(60_000)
-  @ApiOperation({ summary: 'Listar productos con paginación' })
+  @ApiOperation({ summary: 'Listar productos con paginación y filtros' })
   @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
-  async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<Product>> {
-    const result = await this.productsService.findAllPaginated(pagination);
+  async findAll(@Query() filter: ProductFilterDto): Promise<PaginatedResponse<Product>> {
+    const result = await this.productsService.findAllPaginated(filter);
     return { ...result, data: (sanitizeProducts(result.data) as unknown) as Product[] };
   }
 
   @Get(':id')
   @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
-  @CacheTTL(300_000) // 5 minutes in ms
+  @CacheTTL(300_000)
   @ApiOperation({ summary: 'Obtener un producto por ID' })
   @ApiResponse({ status: 200, description: 'Producto encontrado' })
   async findOne(@Param('id') id: string): Promise<Product> {
@@ -107,10 +106,6 @@ export class ProductsController {
     await this.invalidateProductsCache();
   }
 
-  /**
-   * Invalidates all product-related cache entries.
-   * Tries multiple strategies for compatibility across cache-manager versions.
-   */
   private async invalidateProductsCache(): Promise<void> {
     try {
       const mgr = this.cacheManager as unknown as {
@@ -118,24 +113,20 @@ export class ProductsController {
         store?: { clear?: () => Promise<void>; keys?: () => Promise<string[]> };
         del: (key: string) => Promise<void>;
       };
-      // Strategy 1: cache-manager v5+ reset()
       if (typeof mgr.reset === 'function') {
         await mgr.reset();
         return;
       }
-      // Strategy 2: store.clear()
       if (typeof mgr.store?.clear === 'function') {
         await mgr.store.clear();
         return;
       }
-      // Strategy 3: del known keys
-      const keys =
-        typeof mgr.store?.keys === 'function' ? await mgr.store.keys() : [];
+      const keys = typeof mgr.store?.keys === 'function' ? await mgr.store.keys() : [];
       for (const key of keys) {
         await mgr.del(key);
       }
     } catch {
-      // Cache invalidation failure is non-critical — next TTL expiry clears it
+      // Non-critical
     }
   }
 }

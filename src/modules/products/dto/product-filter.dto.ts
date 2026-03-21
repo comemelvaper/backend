@@ -1,0 +1,15 @@
+import { IsOptional, IsString } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { PaginationDto } from './pagination.dto';
+
+export class ProductFilterDto extends PaginationDto {
+  @ApiPropertyOptional({ description: 'Filtrar por categoría (slug)' })
+  @IsOptional()
+  @IsString()
+  category?: string;
+
+  @ApiPropertyOptional({ description: 'Búsqueda por nombre o descripción' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+}

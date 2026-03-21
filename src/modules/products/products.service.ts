@@ -1,10 +1,8 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { Product } from './entities/product.entity';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginatedResponse } from '../../common/dto/pagination.dto';
+import { ProductFilterDto } from './dto/product-filter.dto';
 
 @Injectable()
 export class ProductsService {
@@ -21,23 +19,32 @@ export class ProductsService {
   }
 
   async findAllPaginated(
-    pagination: PaginationDto,
+    filter: ProductFilterDto,
   ): Promise<PaginatedResponse<Product>> {
     const client = this.supabaseService.getClient();
-    const page = pagination.page ?? 1;
-    const limit = pagination.limit ?? 20;
+    const page = filter.page ?? 1;
+    const limit = filter.limit ?? 20;
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    const { count } = await client
+    let query = client
       .from('products')
-      .select('*', { count: 'exact', head: true });
+      .select('*', { count: 'exact' });
 
-    const { data, error } = await client
-      .from('products')
-      .select('*')
-      .order(pagination.sortBy ?? 'created_at', {
-        ascending: pagination.sortOrder === 'asc',
+    // Aplicar Filtro por Categoría
+    if (filter.category && filter.category !== 'all') {
+      query = query.eq('category', filter.category);
+    }
+
+    // Aplicar Filtro por Búsqueda (nombre o descripción)
+    if (filter.search) {
+      query = query.or(`name.ilike.%${filter.search}%,description.ilike.%${filter.search}%`);
+    }
+
+    // Ordenamiento y Rango
+    const { data, error, count } = await query
+      .order(filter.sortBy ?? 'created_at', {
+        ascending: filter.sortOrder === 'asc',
       })
       .range(from, to);
 

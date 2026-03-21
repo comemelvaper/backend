@@ -106,4 +106,22 @@ export class AdminService {
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
+
+  /**
+   * Actualiza la configuración global del sitio.
+   */
+  async updateSiteConfig(key: string, value: string): Promise<void> {
+    const client = this.supabaseService.getClient();
+    const { error } = await client
+      .from('site_config')
+      .update({ 
+        value, 
+        updated_at: new Date().toISOString() 
+      })
+      .eq('key', key);
+
+    if (error) {
+      throw new InternalServerErrorException(`Error al actualizar configuración: ${error.message}`);
+    }
+  }
 }

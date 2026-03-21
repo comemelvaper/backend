@@ -89,19 +89,9 @@ async function bootstrap() {
   // 7. Graceful Shutdown
   app.enableShutdownHooks();
 
-  const port = Number(process.env.PORT) || 3000;
+  const port = process.env.PORT || 3000;
   await app.listen(port, '0.0.0.0');
-  logger.log(`API: http://0.0.0.0:${port}`);
+  logger.log(`Nest application successfully started on port: ${port}`);
   logger.log(`DOCS: http://0.0.0.0:${port}/api/docs`);
-
-  // Signal handlers for graceful shutdown
-  const shutdown = async (signal: string) => {
-    logger.log(`Received ${signal}. Closing application gracefully...`);
-    await app.close();
-    process.exit(0);
-  };
-
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 bootstrap();

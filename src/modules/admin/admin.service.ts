@@ -124,4 +124,27 @@ export class AdminService {
       throw new InternalServerErrorException(`Error al actualizar configuración: ${error.message}`);
     }
   }
+
+  /**
+   * Sube una imagen al bucket de productos usando el rol de administrador.
+   */
+  async uploadImage(file: Express.Multer.File): Promise<string> {
+    const client = this.supabaseService.getClient();
+    const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${file.originalname.split('.').pop()}`;
+    const path = `products/${fileName}`;
+
+    const { error } = await client.storage
+      .from('product-images')
+      .upload(path, file.buffer, {
+        contentType: file.mimetype,
+        upsert: true,
+      });
+
+    if (error) {
+      throw new InternalServerErrorException(`Error al subir imagen a Supabase: ${error.message}`);
+    }
+
+    const { data } = client.storage.from('product-images').getPublicUrl(path);
+    return data.publicUrl;
+  }
 }

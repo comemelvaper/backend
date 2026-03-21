@@ -1,5 +1,6 @@
-import { Controller, Get, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Patch, Post, Body, Param, Query, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes, ApiBody } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AdminService } from './admin.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
@@ -64,4 +65,27 @@ export class AdminController {
     await this.adminService.updateSiteConfig(key, dto.value);
     return { message: `Configuración ${key} actualizada correctamente.` };
   }
+
+  /**
+   * Sube una imagen al storage (vía admin).
+   */
+  @Post('upload')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Subir imagen al storage (Admin)' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @ApiResponse({ status: 201, description: 'Imagen subida con éxito' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  async uploadFile(@UploadedFile() file: Express.Multer.File): Promise<{ url: string }> {
+    const url = await this.adminService.uploadImage(file);
+    return { url };
+  }
 }
+

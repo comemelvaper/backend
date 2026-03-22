@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, MinLength } from 'class-validator';
+import { IsString, IsNotEmpty, MinLength, IsOptional } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCategoryDto {
@@ -7,4 +7,13 @@ export class CreateCategoryDto {
   @IsNotEmpty()
   @MinLength(2)
   name: string;
+
+  @ApiProperty({
+    description: 'URL de la imagen de fondo',
+    example: 'https://...',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  background_image_url?: string;
 }

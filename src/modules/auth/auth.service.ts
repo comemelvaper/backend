@@ -103,7 +103,9 @@ export class AuthService {
       email_confirm: false,
       user_metadata: {
         full_name: dto.fullName,
+        phone: dto.phone,
       },
+      phone: dto.phone,
     });
 
     if (createError) {

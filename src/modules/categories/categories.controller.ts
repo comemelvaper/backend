@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Body,
   Param,
@@ -10,6 +11,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 
 @ApiTags('Categories')
@@ -24,13 +26,29 @@ export class CategoriesController {
     return this.categoriesService.findAll();
   }
 
+  @Get(':slug')
+  @ApiOperation({ summary: 'Obtener una categoría por slug' })
+  @ApiResponse({ status: 200, description: 'Categoría encontrada' })
+  async findOne(@Param('slug') slug: string) {
+    return this.categoriesService.findOne(slug);
+  }
+
   @Post()
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear una categoría (Admin)' })
   @ApiResponse({ status: 201, description: 'Categoría creada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async create(@Body() dto: CreateCategoryDto) {
-    return this.categoriesService.create(dto.name);
+    return this.categoriesService.create(dto.name, dto.background_image_url);
+  }
+
+  @Patch(':slug')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Actualizar una categoría (Admin)' })
+  @ApiResponse({ status: 200, description: 'Categoría actualizada' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  async update(@Param('slug') slug: string, @Body() dto: UpdateCategoryDto) {
+    return this.categoriesService.update(slug, dto);
   }
 
   @Delete(':slug')

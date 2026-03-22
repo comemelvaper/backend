@@ -13,6 +13,7 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
 import { RequestBudgetDto } from './dto/request-budget.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
+import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
@@ -74,6 +75,21 @@ export class BudgetsController {
     @Body() dto: FinalizeBudgetDto & { budgetUrl?: string },
   ): Promise<BudgetFinalizeResponse> {
     return this.budgetsService.finalizeBudget(id, dto);
+  }
+
+  /**
+   * Actualiza un presupuesto (Admin): permite "llenar" el presupuesto con detalles técnicos y precio.
+   */
+  @Patch(':id')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Actualizar/Llenar presupuesto (Admin)' })
+  @ApiResponse({ status: 200, description: 'Presupuesto actualizado' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  async updateBudget(
+    @Param('id') id: string,
+    @Body() dto: UpdateBudgetDto,
+  ) {
+    return this.budgetsService.updateBudgetAdmin(id, dto);
   }
 
   @Post('admin-create')

@@ -10,6 +10,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BudgetsModule } from './modules/budgets/budgets.module';
+import { CouponsModule } from './modules/coupons/coupons.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CategoriesModule } from './modules/categories/categories.module';
@@ -30,6 +31,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     OrdersModule,
     AuthModule,
     BudgetsModule,
+    CouponsModule,
     AdminModule,
     NotificationsModule,
     CategoriesModule,

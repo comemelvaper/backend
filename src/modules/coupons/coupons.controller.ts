@@ -12,19 +12,29 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CouponsService } from './coupons.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
-import type { Coupon } from './entities/coupon.entity';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
+import type { DbCoupon } from '../../common/interfaces/database.interfaces';
 
 @ApiTags('Coupons')
 @Controller('coupons')
 export class CouponsController {
   constructor(private readonly couponsService: CouponsService) {}
 
+  /**
+   * Obtiene los cupones activos (Público).
+   */
+  @Get('active')
+  @ApiOperation({ summary: 'Get active coupons (Public)' })
+  @ApiResponse({ status: 200, description: 'List of active coupons' })
+  async findActive(): Promise<DbCoupon[]> {
+    return this.couponsService.findActive();
+  }
+
   @Get()
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'List all coupons (Admin)' })
   @ApiResponse({ status: 200, description: 'List of coupons' })
-  async findAll(): Promise<Coupon[]> {
+  async findAll(): Promise<DbCoupon[]> {
     return this.couponsService.findAll();
   }
 
@@ -32,7 +42,7 @@ export class CouponsController {
   @ApiOperation({ summary: 'Get a coupon by code' })
   @ApiResponse({ status: 200, description: 'Coupon found' })
   @ApiResponse({ status: 404, description: 'Coupon not found' })
-  async findByCode(@Param('code') code: string): Promise<Coupon> {
+  async findByCode(@Param('code') code: string): Promise<DbCoupon> {
     return this.couponsService.findByCode(code);
   }
 
@@ -41,7 +51,7 @@ export class CouponsController {
   @ApiOperation({ summary: 'Get a coupon by ID (Admin)' })
   @ApiResponse({ status: 200, description: 'Coupon found' })
   @ApiResponse({ status: 404, description: 'Coupon not found' })
-  async findOne(@Param('id') id: string): Promise<Coupon> {
+  async findOne(@Param('id') id: string): Promise<DbCoupon> {
     return this.couponsService.findOne(id);
   }
 
@@ -49,7 +59,7 @@ export class CouponsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Create a new coupon (Admin)' })
   @ApiResponse({ status: 201, description: 'Coupon created' })
-  async create(@Body() createCouponDto: CreateCouponDto): Promise<Coupon> {
+  async create(@Body() createCouponDto: CreateCouponDto): Promise<DbCoupon> {
     return this.couponsService.create(createCouponDto);
   }
 
@@ -60,7 +70,7 @@ export class CouponsController {
   async update(
     @Param('id') id: string,
     @Body() updateCouponDto: UpdateCouponDto,
-  ): Promise<Coupon> {
+  ): Promise<DbCoupon> {
     return this.couponsService.update(id, updateCouponDto);
   }
 

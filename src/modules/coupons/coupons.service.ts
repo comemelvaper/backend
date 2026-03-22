@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
-import type { Coupon } from './entities/coupon.entity';
+import type { DbCoupon } from '../../common/interfaces/database.interfaces';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
 
@@ -12,22 +12,53 @@ import { UpdateCouponDto } from './dto/update-coupon.dto';
 export class CouponsService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
-  async findAll(): Promise<Coupon[]> {
+  /**
+   * Lista todos los cupones (Admin).
+   */
+  async findAll(): Promise<DbCoupon[]> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('coupons')
-      .select('*')
+      .select(
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
+      )
       .order('created_at', { ascending: false });
 
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Coupon[];
+    return (data as DbCoupon[]) || [];
   }
 
-  async findOne(id: string): Promise<Coupon> {
+  /**
+   * Obtiene cupones activos para el público.
+   */
+  async findActive(): Promise<DbCoupon[]> {
+    const client = this.supabaseService.getClient();
+    const now = new Date().toISOString();
+
+    const { data, error } = await client
+      .from('coupons')
+      .select(
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date',
+      )
+      .eq('active', true)
+      .or(`expiry_date.is.null,expiry_date.gt.${now}`)
+      .order('created_at', { ascending: false });
+
+    if (error) throw new InternalServerErrorException(error.message);
+
+    // Filtro adicional de usos en memoria (o rpc si quisiéramos ser pro)
+    return (data as DbCoupon[]).filter(
+      (c) => c.max_uses === null || (c.current_uses ?? 0) < c.max_uses,
+    );
+  }
+
+  async findOne(id: string): Promise<DbCoupon> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('coupons')
-      .select('*')
+      .select(
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
+      )
       .eq('id', id)
       .single();
 
@@ -37,14 +68,16 @@ export class CouponsService {
       }
       throw new InternalServerErrorException(error.message);
     }
-    return data as Coupon;
+    return data as DbCoupon;
   }
 
-  async findByCode(code: string): Promise<Coupon> {
+  async findByCode(code: string): Promise<DbCoupon> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('coupons')
-      .select('*')
+      .select(
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
+      )
       .eq('code', code)
       .single();
 
@@ -54,28 +87,35 @@ export class CouponsService {
       }
       throw new InternalServerErrorException(error.message);
     }
-    return data as Coupon;
+    return data as DbCoupon;
   }
 
-  async create(createCouponDto: CreateCouponDto): Promise<Coupon> {
+  async create(createCouponDto: CreateCouponDto): Promise<DbCoupon> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('coupons')
       .insert(createCouponDto)
-      .select()
+      .select(
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
+      )
       .single();
 
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Coupon;
+    return data as DbCoupon;
   }
 
-  async update(id: string, updateCouponDto: UpdateCouponDto): Promise<Coupon> {
+  async update(
+    id: string,
+    updateCouponDto: UpdateCouponDto,
+  ): Promise<DbCoupon> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('coupons')
       .update(updateCouponDto)
       .eq('id', id)
-      .select()
+      .select(
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
+      )
       .single();
 
     if (error) {
@@ -84,7 +124,7 @@ export class CouponsService {
       }
       throw new InternalServerErrorException(error.message);
     }
-    return data as Coupon;
+    return data as DbCoupon;
   }
 
   async remove(id: string): Promise<void> {

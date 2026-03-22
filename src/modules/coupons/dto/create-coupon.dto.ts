@@ -16,10 +16,14 @@ export class CreateCouponDto {
   @IsString()
   code: string;
 
+  @ApiProperty({ enum: ['percentage', 'fixed'], example: 'percentage' })
+  @IsEnum(['percentage', 'fixed'])
+  discount_type: 'percentage' | 'fixed';
+
   @ApiProperty({ example: 15.0 })
   @IsNumber()
   @Min(0)
-  discount_percent: number;
+  discount_value: number;
 
   @ApiPropertyOptional({ example: true })
   @IsBoolean()

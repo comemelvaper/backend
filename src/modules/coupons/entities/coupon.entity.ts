@@ -1,7 +1,8 @@
 export class Coupon {
   id: string;
   code: string;
-  discount_percent: number;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
   active: boolean;
   type: 'global' | 'category';
   category_id?: string;

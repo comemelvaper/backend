@@ -38,7 +38,7 @@ export class CouponsService {
     const { data, error } = await client
       .from('coupons')
       .select(
-        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date',
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses',
       )
       .eq('active', true)
       .or(`expiry_date.is.null,expiry_date.gt.${now}`)

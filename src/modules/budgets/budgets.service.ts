@@ -98,6 +98,14 @@ export class BudgetsService {
     }
 
     const finalPrice = details.finalPrice || proposal.final_price || 0;
+    
+    if (details.discount && details.discount > 0) {
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Descuento aplicado: -${details.discount}%`, 20, currentY);
+      currentY += 10;
+    }
+
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
     doc.text(`Precio Final: ${finalPrice.toFixed(2)} EUR`, 20, currentY + 10);

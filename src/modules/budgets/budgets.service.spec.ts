@@ -1,12 +1,35 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BudgetsService } from './budgets.service';
+import { SupabaseService } from '../../common/supabase/supabase.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { AuditService } from '../../common/services/audit.service';
 
 describe('BudgetsService', () => {
   let service: BudgetsService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [BudgetsService],
+      providers: [
+        BudgetsService,
+        {
+          provide: SupabaseService,
+          useValue: {
+            getClient: jest.fn(),
+          },
+        },
+        {
+          provide: NotificationsService,
+          useValue: {
+            send: jest.fn(),
+          },
+        },
+        {
+          provide: AuditService,
+          useValue: {
+            record: jest.fn(),
+          },
+        },
+      ],
     }).compile();
 
     service = module.get<BudgetsService>(BudgetsService);

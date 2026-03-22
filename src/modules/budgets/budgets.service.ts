@@ -13,7 +13,12 @@ import type {
 } from '../../common/dto/pagination.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
-import { sanitizeBudget } from '../../common/utils/sanitize-response';
+import {
+  sanitizeBudget,
+  sanitizeBudgets,
+  SanitizedBudget,
+} from '../../common/utils/sanitize-response';
+import { DbDesignProposal } from '../../common/interfaces/database.interfaces';
 import { jsPDF } from 'jspdf';
 
 interface BudgetFinalizeResponse {
@@ -21,19 +26,23 @@ interface BudgetFinalizeResponse {
   url: string;
 }
 
-interface ProposalWithProfile {
-  id: string;
-  user_id: string;
-  title: string;
-  description: string;
-  status: string;
-  final_price?: number;
-  admin_notes?: string;
-  proposed_details?: any;
+interface BudgetDetails {
+  adminNotes?: string;
+  items?: {
+    name: string;
+    quantity: number;
+    unitPrice: number;
+  }[];
+  finalPrice?: number;
+  discount?: number;
+  budget_url?: string;
+}
+
+interface ProposalWithProfile extends DbDesignProposal {
   profiles: {
     email: string;
     full_name: string;
-  };
+  } | null;
 }
 
 @Injectable()
@@ -48,11 +57,11 @@ export class BudgetsService {
 
   private async generateBudgetPdf(
     proposal: ProposalWithProfile,
-    details: any,
+    details: BudgetDetails,
   ): Promise<string> {
     const client = this.supabaseService.getClient();
     const doc = new jsPDF();
-    
+
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(22);
     doc.text('martaDesigns - Presupuesto', 20, 30);
@@ -86,7 +95,7 @@ export class BudgetsService {
       doc.text('Productos Incluidos:', 20, currentY);
       doc.setFont('helvetica', 'normal');
       currentY += 10;
-      details.items.forEach((item: any) => {
+      details.items.forEach((item) => {
         doc.text(
           `- ${item.quantity}x ${item.name} (${item.unitPrice} EUR/u)`,
           25,
@@ -98,7 +107,7 @@ export class BudgetsService {
     }
 
     const finalPrice = details.finalPrice || proposal.final_price || 0;
-    
+
     if (details.discount && details.discount > 0) {
       doc.setFontSize(12);
       doc.setFont('helvetica', 'normal');
@@ -130,13 +139,17 @@ export class BudgetsService {
     return data.publicUrl;
   }
 
-  async updateBudgetAdmin(id: string, dto: UpdateBudgetDto) {
+  async updateBudgetAdmin(
+    id: string,
+    dto: UpdateBudgetDto,
+  ): Promise<SanitizedBudget> {
     const client = this.supabaseService.getClient();
 
-    // 1. Fetch current proposal
     const { data: proposal, error: fetchError } = await client
       .from('design_proposals')
-      .select('*, profiles(email, full_name)')
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(email, full_name)',
+      )
       .eq('id', id)
       .single();
 
@@ -145,27 +158,24 @@ export class BudgetsService {
     }
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
-
-    // 2. Prepare update data
-    const updateData: any = {};
+    const updateData: Partial<DbDesignProposal> = {};
     if (dto.finalPrice !== undefined) updateData.final_price = dto.finalPrice;
     if (dto.adminNotes !== undefined) updateData.admin_notes = dto.adminNotes;
     if (dto.status !== undefined) updateData.status = dto.status;
-    
-    // Store extra fields in proposed_details for V2
-    const currentDetails = typedProposal.proposed_details || {};
+
+    const currentDetails =
+      (typedProposal.proposed_details as BudgetDetails) || {};
     updateData.proposed_details = {
       ...currentDetails,
       ...dto,
     };
 
-    // 3. Generate new PDF if price or notes or items changed
-    const shouldRegeneratePdf = 
-      dto.finalPrice !== undefined || 
-      dto.adminNotes !== undefined || 
+    const shouldRegeneratePdf =
+      dto.finalPrice !== undefined ||
+      dto.adminNotes !== undefined ||
       dto.items !== undefined;
 
-    let publicUrl = typedProposal.proposed_details?.budget_url || (proposal as any).budget_url;
+    let publicUrl = typedProposal.budget_url;
 
     if (shouldRegeneratePdf) {
       publicUrl = await this.generateBudgetPdf(typedProposal, {
@@ -173,31 +183,29 @@ export class BudgetsService {
         ...dto,
       });
       updateData.budget_url = publicUrl;
-      // Also update V2 specific PDF columns
       updateData.admin_pdf_url = publicUrl;
       updateData.client_pdf_url = publicUrl;
     }
 
-    // 4. Update DB
     const { data: updated, error: updateError } = await client
       .from('design_proposals')
       .update(updateData)
       .eq('id', id)
-      .select()
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at',
+      )
       .single();
 
     if (updateError) {
       throw new InternalServerErrorException(updateError.message);
     }
 
-    // 5. Notify Client if status is being updated to something like 'reviewing' or 'completed'
-    // or if the budget was updated with a price for the first time.
     if (shouldRegeneratePdf || dto.status) {
       const email = typedProposal.profiles?.email || '';
       const name = typedProposal.profiles?.full_name || 'Cliente';
-      
+
       await this.notificationsService
-        .sendBudgetFinalized(email, name, typedProposal.title, publicUrl)
+        .sendBudgetFinalized(email, name, typedProposal.title, publicUrl || '')
         .catch((err: Error) =>
           this.logger.error(`Fallo al notificar cliente: ${err.message}`),
         );
@@ -212,7 +220,7 @@ export class BudgetsService {
       updateData,
     );
 
-    return updated;
+    return sanitizeBudget(updated as DbDesignProposal);
   }
 
   async finalizeBudget(
@@ -221,10 +229,11 @@ export class BudgetsService {
   ): Promise<BudgetFinalizeResponse> {
     const client = this.supabaseService.getClient();
 
-    // 1. Fetch proposal details
     const { data: proposal, error: dbError } = await client
       .from('design_proposals')
-      .select('*, profiles(email, full_name)')
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(email, full_name)',
+      )
       .eq('id', proposalId)
       .single();
 
@@ -233,19 +242,17 @@ export class BudgetsService {
 
     let publicUrl = dto.budgetUrl;
 
-    // 2. If no budgetUrl provided, generate PDF automatically
     if (!publicUrl) {
       publicUrl = await this.generateBudgetPdf(typedProposal, dto);
     }
 
-    // 3. Update DB
     const { error: updateError } = await client
       .from('design_proposals')
       .update({
         budget_url: publicUrl,
         admin_pdf_url: publicUrl,
         client_pdf_url: publicUrl,
-        status: 'reviewing', // V2 status
+        status: 'reviewing',
         final_price: dto.finalPrice,
         proposed_details: dto,
       })
@@ -254,18 +261,15 @@ export class BudgetsService {
     if (updateError)
       throw new InternalServerErrorException(updateError.message);
 
-    // 4. Notify Client and Admin
     const email = typedProposal.profiles?.email || '';
     const name = typedProposal.profiles?.full_name || 'Cliente';
 
-    // To Client
     this.notificationsService
-      .sendBudgetFinalized(email, name, typedProposal.title, publicUrl)
+      .sendBudgetFinalized(email, name, typedProposal.title, publicUrl || '')
       .catch((err: Error) =>
         this.logger.error(`Fallo al notificar cliente: ${err.message}`),
       );
 
-    // To Admin (Confirmation of sent budget)
     this.notificationsService
       .sendAdminNotification(
         `Presupuesto enviado correctamente a ${name} (${email}) para el proyecto "${typedProposal.title}". Precio: ${dto.finalPrice} EUR.`,
@@ -285,7 +289,7 @@ export class BudgetsService {
 
     return {
       message: 'Presupuesto finalizado y cliente notificado',
-      url: publicUrl,
+      url: publicUrl || '',
     };
   }
 
@@ -293,16 +297,13 @@ export class BudgetsService {
     email: string,
     title: string,
     description: string,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<SanitizedBudget> {
     const client = this.supabaseService.getClient();
 
-    // 1. Find user by email
-    const { data: users, error: userError } = await client.rpc(
-      'get_user_by_email',
-      { email_input: email },
-    );
+    const { data: users } = await client.rpc('get_user_by_email', {
+      email_input: email,
+    });
 
-    // Fallback if RPC doesn't exist (profiles table lookup)
     let userId = users?.[0]?.id;
     if (!userId) {
       const { data: profileData } = await client
@@ -316,33 +317,37 @@ export class BudgetsService {
     if (!userId)
       throw new NotFoundException('Cliente no encontrado con ese email');
 
-    const insertData = {
+    const insertData: Partial<DbDesignProposal> = {
       user_id: userId,
       title,
       description,
-      status: 'pending',
+      status: 'requested',
     };
 
     const { data, error } = await client
       .from('design_proposals')
       .insert(insertData)
-      .select()
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at',
+      )
       .single();
 
     if (error) throw new InternalServerErrorException(error.message);
-    return data;
+    return sanitizeBudget(data as DbDesignProposal);
   }
 
   async updateBudgetStatus(
     proposalId: string,
     userId: string,
     status: 'accepted' | 'rejected',
-  ) {
+  ): Promise<{ message: string }> {
     const client = this.supabaseService.getClient();
 
     const { data: proposal, error: fetchError } = await client
       .from('design_proposals')
-      .select('*, profiles(email, full_name)')
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(email, full_name)',
+      )
       .eq('id', proposalId)
       .eq('user_id', userId)
       .single();
@@ -360,7 +365,6 @@ export class BudgetsService {
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
 
-    // Send email to admin
     await this.notificationsService
       .sendAdminNotification(
         `El cliente ${typedProposal.profiles?.full_name || 'Cliente'} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`,
@@ -381,7 +385,7 @@ export class BudgetsService {
 
   async findAllPaginated(
     pagination: PaginationDto,
-  ): Promise<PaginatedResponse<Record<string, unknown>>> {
+  ): Promise<PaginatedResponse<SanitizedBudget>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -390,11 +394,13 @@ export class BudgetsService {
 
     const { count } = await client
       .from('design_proposals')
-      .select('*', { count: 'exact', head: true });
+      .select('id', { count: 'exact', head: true });
 
     const { data, error } = await client
       .from('design_proposals')
-      .select('*, profiles(full_name, email)')
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(full_name, email)',
+      )
       .order(pagination.sortBy ?? 'created_at', {
         ascending: pagination.sortOrder === 'asc',
       })
@@ -403,10 +409,8 @@ export class BudgetsService {
     if (error) throw new InternalServerErrorException(error.message);
 
     const total = count ?? 0;
-    // Admin: strip user_id (profiles.full_name/email already included) but keep design_file_url
-    const sanitizedData = (data ?? []).map(({ user_id, ...rest }) => rest);
     return {
-      data: sanitizedData as Record<string, unknown>[],
+      data: sanitizeBudgets(data as DbDesignProposal[]),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -416,18 +420,10 @@ export class BudgetsService {
     title: string,
     description: string,
     productId?: string,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<SanitizedBudget> {
     const client = this.supabaseService.getClient();
 
-    interface InsertProposalData {
-      user_id: string;
-      title: string;
-      description: string;
-      status: string;
-      product_id?: string;
-    }
-
-    const insertData: InsertProposalData = {
+    const insertData: Partial<DbDesignProposal> & { product_id?: string } = {
       user_id: userId,
       title,
       description,
@@ -437,11 +433,13 @@ export class BudgetsService {
 
     const { data, error } = await client
       .from('design_proposals')
-      .insert(insertData as unknown as Record<string, unknown>)
-      .select()
+      .insert(insertData)
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at',
+      )
       .single();
 
     if (error) throw new InternalServerErrorException(error.message);
-    return sanitizeBudget(data as Record<string, unknown>);
+    return sanitizeBudget(data as DbDesignProposal);
   }
 }

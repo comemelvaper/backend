@@ -1,7 +1,6 @@
 import {
   Injectable,
   LoggerService as NestLoggerService,
-  LogLevel,
   Scope,
 } from '@nestjs/common';
 import { CORRELATION_ID_HEADER } from '../middleware/correlation-id.middleware';
@@ -69,7 +68,7 @@ export class StructuredLoggerService implements NestLoggerService {
     this.writeLog('fatal', message, optionalParams);
   }
 
-  setLogLevels(_levels: LogLevel[]): void {
+  setLogLevels(): void {
     // Delegated to NestJS default log level configuration
   }
 

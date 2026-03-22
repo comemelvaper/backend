@@ -18,7 +18,15 @@ export class AppController {
 
   @Get('health')
   @ApiOperation({ summary: 'Health check with service connectivity' })
-  async health() {
+  async health(): Promise<{
+    status: string;
+    timestamp: string;
+    uptime: number;
+    services: {
+      supabase: 'up' | 'down';
+      categories_db: 'up' | 'down';
+    };
+  }> {
     let supabaseStatus: 'up' | 'down' = 'down';
     let categoriesAvailable = false;
 
@@ -36,7 +44,7 @@ export class AppController {
         .select('id', { count: 'estimated', head: true })
         .limit(1);
       categoriesAvailable = !catError;
-    } catch (err) {
+    } catch {
       supabaseStatus = 'down';
     }
 

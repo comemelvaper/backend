@@ -9,6 +9,15 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
+export type BudgetStatus =
+  | 'requested'
+  | 'reviewing'
+  | 'prepared'
+  | 'accepted'
+  | 'rejected'
+  | 'in_progress'
+  | 'completed';
+
 export class UpdateBudgetItemDto {
   @ApiProperty()
   @IsString()
@@ -44,10 +53,28 @@ export class UpdateBudgetDto {
   @IsOptional()
   discounts?: number;
 
-  @ApiProperty({ enum: ['requested', 'reviewing', 'completed', 'accepted', 'rejected'] })
-  @IsEnum(['requested', 'reviewing', 'completed', 'accepted', 'rejected'])
+  @ApiProperty({
+    enum: [
+      'requested',
+      'reviewing',
+      'prepared',
+      'accepted',
+      'rejected',
+      'in_progress',
+      'completed',
+    ],
+  })
+  @IsEnum([
+    'requested',
+    'reviewing',
+    'prepared',
+    'accepted',
+    'rejected',
+    'in_progress',
+    'completed',
+  ])
   @IsOptional()
-  status?: string;
+  status?: BudgetStatus;
 
   @ApiProperty({ type: [UpdateBudgetItemDto] })
   @IsArray()

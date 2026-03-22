@@ -10,10 +10,7 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
-import type {
-  DbOrder,
-  DbOrderItem,
-} from '../../common/interfaces/database.interfaces';
+import type { DbOrder } from '../../common/interfaces/database.interfaces';
 import type {
   PaginationDto,
   PaginatedResponse,
@@ -21,8 +18,21 @@ import type {
 import {
   sanitizeOrder,
   sanitizeOrders,
+  SanitizedOrder,
 } from '../../common/utils/sanitize-response';
 import Stripe from 'stripe';
+
+interface OrderItemWithDetails {
+  id: string;
+  product_id: string;
+  quantity: number;
+  unit_price: number;
+  created_at: string;
+  products: {
+    name: string;
+    images: string[];
+  } | null;
+}
 
 @Injectable()
 export class OrdersService {
@@ -63,7 +73,7 @@ export class OrdersService {
     // 1. Verify order exists and belongs to user
     const { data: order, error: orderError } = await client
       .from('orders')
-      .select('*')
+      .select('id, total_amount, payment_intent_id, status')
       .eq('id', orderId)
       .eq('user_id', userId)
       .single();
@@ -110,7 +120,10 @@ export class OrdersService {
   /**
    * Guarda la orden en Supabase. Precios calculados SERVER-SIDE desde la DB.
    */
-  async saveOrder(dto: CreateOrderDto, userId: string): Promise<DbOrder> {
+  async saveOrder(
+    dto: CreateOrderDto,
+    userId: string,
+  ): Promise<SanitizedOrder> {
     const client = this.supabaseService.getClient();
 
     // 1. Fetch real prices from database
@@ -153,7 +166,9 @@ export class OrdersService {
         discount_amount: 0,
         status: 'pending',
       })
-      .select()
+      .select(
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+      )
       .single();
 
     if (orderError) throw new InternalServerErrorException(orderError.message);
@@ -171,19 +186,21 @@ export class OrdersService {
       .insert(itemsToInsert);
     if (itemsError) throw new InternalServerErrorException(itemsError.message);
 
-    return (sanitizeOrder(order as DbOrder) as unknown) as DbOrder;
+    return sanitizeOrder(order as DbOrder);
   }
 
-  async findByUserId(userId: string): Promise<DbOrder[]> {
+  async findByUserId(userId: string): Promise<SanitizedOrder[]> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('orders')
-      .select('*')
+      .select(
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+      )
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
     if (error) throw new InternalServerErrorException(error.message);
-    return (sanitizeOrders(data as DbOrder[]) as unknown) as DbOrder[];
+    return sanitizeOrders(data as DbOrder[]);
   }
 
   /**
@@ -195,7 +212,7 @@ export class OrdersService {
 
     const { data: order, error } = await client
       .from('orders')
-      .select('id, status')
+      .select('id, status, email, full_name, total_amount')
       .eq('payment_intent_id', paymentIntentId)
       .single();
 
@@ -225,41 +242,34 @@ export class OrdersService {
     }
 
     // Send order confirmation email
-    const { data: fullOrder } = await client
-      .from('orders')
-      .select('*')
-      .eq('id', order.id)
-      .single();
-    if (fullOrder) {
-      const { data: items } = await client
-        .from('order_items')
-        .select('quantity, unit_price, products(name)')
-        .eq('order_id', order.id);
+    const { data: items } = await client
+      .from('order_items')
+      .select('quantity, unit_price, products(name)')
+      .eq('order_id', order.id);
 
-      interface OrderItemWithProduct {
-        quantity: number;
-        unit_price: number;
-        products: { name: string } | null;
-      }
+    interface OrderItemWithProduct {
+      quantity: number;
+      unit_price: number;
+      products: { name: string } | null;
+    }
 
-      const emailItems = (
-        (items as unknown as OrderItemWithProduct[]) ?? []
-      ).map((i) => ({
+    const emailItems = ((items as unknown as OrderItemWithProduct[]) ?? []).map(
+      (i) => ({
         name: i.products?.name ?? 'Product',
         quantity: i.quantity,
         price: i.unit_price * i.quantity,
-      }));
+      }),
+    );
 
-      this.notificationsService
-        .sendOrderConfirmation(
-          fullOrder.email,
-          fullOrder.full_name,
-          order.id,
-          fullOrder.total_amount,
-          emailItems,
-        )
-        .catch((e) => this.logger.error(`Email error: ${e}`));
-    }
+    this.notificationsService
+      .sendOrderConfirmation(
+        order.email,
+        order.full_name,
+        order.id,
+        order.total_amount,
+        emailItems,
+      )
+      .catch((e) => this.logger.error(`Email error: ${e}`));
   }
 
   async handlePaymentFailure(paymentIntentId: string): Promise<void> {
@@ -287,7 +297,7 @@ export class OrdersService {
   async findByUserIdPaginated(
     userId: string,
     pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbOrder>> {
+  ): Promise<PaginatedResponse<SanitizedOrder>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -296,12 +306,14 @@ export class OrdersService {
 
     const { count } = await client
       .from('orders')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('user_id', userId);
 
     const { data, error } = await client
       .from('orders')
-      .select('*')
+      .select(
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+      )
       .eq('user_id', userId)
       .order(pagination.sortBy ?? 'created_at', {
         ascending: pagination.sortOrder === 'asc',
@@ -312,7 +324,7 @@ export class OrdersService {
 
     const total = count ?? 0;
     return {
-      data: (sanitizeOrders(data as DbOrder[]) as unknown) as DbOrder[],
+      data: sanitizeOrders(data as DbOrder[]),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -321,15 +333,17 @@ export class OrdersService {
     orderId: string,
     userId: string,
   ): Promise<
-    DbOrder & {
-      items: (DbOrderItem & { products: { name: string; images: string[] } })[];
+    SanitizedOrder & {
+      items: Omit<OrderItemWithDetails, 'products'>[];
     }
   > {
     const client = this.supabaseService.getClient();
 
     const { data: order, error } = await client
       .from('orders')
-      .select('*')
+      .select(
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+      )
       .eq('id', orderId)
       .eq('user_id', userId)
       .single();
@@ -338,17 +352,21 @@ export class OrdersService {
 
     const { data: items } = await client
       .from('order_items')
-      .select('*, products(name, images)')
+      .select(
+        'id, product_id, quantity, unit_price, created_at, products(name, images)',
+      )
       .eq('order_id', orderId);
 
     const sanitizedOrder = sanitizeOrder(order as DbOrder);
     const sanitizedItems = (
-      (items as unknown as (DbOrderItem & {
-        products: { name: string; images: string[] };
-      })[]) ?? []
-    ).map(({ order_id, product_id, ...item }) => item);
-    return ({ ...sanitizedOrder, items: sanitizedItems } as unknown) as DbOrder & {
-      items: (DbOrderItem & { products: { name: string; images: string[] } })[];
+      (items as unknown as OrderItemWithDetails[]) ?? []
+    ).map(
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      ({ products: _, ...item }) => item,
+    );
+    return {
+      ...sanitizedOrder,
+      items: sanitizedItems,
     };
   }
 
@@ -356,12 +374,12 @@ export class OrdersService {
     orderId: string,
     newStatus: string,
     trackingNumber?: string,
-  ): Promise<DbOrder> {
+  ): Promise<SanitizedOrder> {
     const client = this.supabaseService.getClient();
 
     const { data: order, error } = await client
       .from('orders')
-      .select('*')
+      .select('id, status, email, full_name')
       .eq('id', orderId)
       .single();
 
@@ -374,14 +392,18 @@ export class OrdersService {
       );
     }
 
-    const updateData: Partial<DbOrder> = { status: newStatus as DbOrder['status'] };
+    const updateData: Partial<DbOrder> = {
+      status: newStatus as DbOrder['status'],
+    };
     if (trackingNumber) updateData.tracking_number = trackingNumber;
 
     const { data: updated, error: updateError } = await client
       .from('orders')
       .update(updateData)
       .eq('id', orderId)
-      .select()
+      .select(
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+      )
       .single();
 
     if (updateError)
@@ -413,12 +435,13 @@ export class OrdersService {
         .catch((e) => this.logger.error(`Email error: ${e}`));
     }
 
-    return (sanitizeOrder(updated as DbOrder) as unknown) as DbOrder;
-    }
+    return sanitizeOrder(updated as DbOrder);
+  }
+
   async findAllOrdersPaginated(
     pagination: PaginationDto,
     status?: string,
-  ): Promise<PaginatedResponse<DbOrder>> {
+  ): Promise<PaginatedResponse<SanitizedOrder>> {
     const client = this.supabaseService.getClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -427,8 +450,12 @@ export class OrdersService {
 
     let countQuery = client
       .from('orders')
-      .select('*', { count: 'exact', head: true });
-    let dataQuery = client.from('orders').select('*');
+      .select('id', { count: 'exact', head: true });
+    let dataQuery = client
+      .from('orders')
+      .select(
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+      );
 
     if (status) {
       countQuery = countQuery.eq('status', status);
@@ -446,7 +473,7 @@ export class OrdersService {
 
     const total = count ?? 0;
     return {
-      data: (sanitizeOrders(data as DbOrder[]) as unknown) as DbOrder[],
+      data: sanitizeOrders(data as DbOrder[]),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }

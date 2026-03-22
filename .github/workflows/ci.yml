@@ -16,6 +16,6 @@ jobs:
           node-version: '24.13.1'
           cache: 'npm'
       - run: npm ci
-      - run: npm run lint || true
-      - run: npm run test || true
+      - run: npm run lint
+      - run: npm run test
       - run: npm run build

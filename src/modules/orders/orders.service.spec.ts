@@ -1,12 +1,45 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { OrdersService } from './orders.service';
+import { SupabaseService } from '../../common/supabase/supabase.service';
+import { AuditService } from '../../common/services/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('OrdersService', () => {
   let service: OrdersService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [OrdersService],
+      providers: [
+        OrdersService,
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn().mockImplementation((key: string) => {
+              if (key === 'STRIPE_SECRET_KEY') return 'sk_test_dummy';
+              return null;
+            }),
+          },
+        },
+        {
+          provide: SupabaseService,
+          useValue: {
+            getClient: jest.fn(),
+          },
+        },
+        {
+          provide: AuditService,
+          useValue: {
+            record: jest.fn(),
+          },
+        },
+        {
+          provide: NotificationsService,
+          useValue: {
+            send: jest.fn(),
+          },
+        },
+      ],
     }).compile();
 
     service = module.get<OrdersService>(OrdersService);

@@ -2,131 +2,81 @@ import {
   Controller,
   Get,
   Post,
-  Body,
-  Patch,
-  Param,
+  Put,
   Delete,
+  Param,
+  Body,
   Query,
   UseGuards,
-  UseInterceptors,
-  Inject,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import {
-  CacheInterceptor,
-  CacheTTL,
-  CACHE_MANAGER,
-} from '@nestjs/cache-manager';
-import type { Cache } from 'cache-manager';
-import { ProductsFacade } from './products.facade';
 import { ProductsService } from './products.service';
-import type { Product } from './entities/product.entity';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { ProductFilterDto } from './dto/product-filter.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import { PaginatedResponse } from '../../common/dto/pagination.dto';
 import {
   sanitizeProduct,
   sanitizeProducts,
+  SanitizedProduct,
 } from '../../common/utils/sanitize-response';
-import {
-  PublicCacheControlInterceptor,
-  NoCacheCacheControlInterceptor,
-} from '../../common/interceptors/cache-control.interceptor';
+import { ProductFilterDto } from './dto/product-filter.dto';
+import type { PaginatedResponse } from '../../common/dto/pagination.dto';
+import type { DbProduct } from '../../common/interfaces/database.interfaces';
 
 /**
  * @controller ProductsController
- * @description CRUD de productos usando ProductsFacade para lectura y ProductsService para escritura.
+ * @description Gestión del catálogo de productos.
  */
 @ApiTags('Products')
 @Controller('products')
 export class ProductsController {
-  constructor(
-    private readonly productsFacade: ProductsFacade,
-    private readonly productsService: ProductsService,
-    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-  ) {}
+  constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
-  @CacheTTL(60_000)
-  @ApiOperation({ summary: 'Listar productos con paginación y filtros' })
-  @ApiResponse({ status: 200, description: 'Lista de productos paginada' })
-  async findAll(@Query() filter: ProductFilterDto): Promise<PaginatedResponse<Product>> {
+  @ApiOperation({ summary: 'Listar productos (paginado, filtros)' })
+  @ApiResponse({ status: 200, description: 'Catálogo de productos' })
+  async findAllPaginated(
+    @Query() filter: ProductFilterDto,
+  ): Promise<PaginatedResponse<SanitizedProduct>> {
     const result = await this.productsService.findAllPaginated(filter);
-    return { ...result, data: (sanitizeProducts(result.data) as unknown) as Product[] };
+    return {
+      data: sanitizeProducts(result.data),
+      meta: result.meta,
+    };
   }
 
   @Get(':id')
-  @UseInterceptors(CacheInterceptor, PublicCacheControlInterceptor)
-  @CacheTTL(300_000)
   @ApiOperation({ summary: 'Obtener un producto por ID' })
-  @ApiResponse({ status: 200, description: 'Producto encontrado' })
-  async findOne(@Param('id') id: string): Promise<Product> {
-    const product = await this.productsFacade.getProductById(id);
-    return (sanitizeProduct(product) as unknown) as Product;
+  @ApiResponse({ status: 200, description: 'Detalle del producto' })
+  async findOne(@Param('id') id: string): Promise<SanitizedProduct> {
+    const product = await this.productsService.findOne(id);
+    return sanitizeProduct(product);
   }
 
   @Post()
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @UseInterceptors(NoCacheCacheControlInterceptor)
-  @ApiOperation({ summary: 'Crear un producto (Admin)' })
+  @ApiOperation({ summary: 'Crear producto (admin)' })
   @ApiResponse({ status: 201, description: 'Producto creado' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async create(@Body() product: CreateProductDto): Promise<Product> {
+  async create(@Body() product: Partial<DbProduct>): Promise<SanitizedProduct> {
     const created = await this.productsService.create(product);
-    await this.invalidateProductsCache();
-    return created;
+    return sanitizeProduct(created);
   }
 
-  @Patch(':id')
+  @Put(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @UseInterceptors(NoCacheCacheControlInterceptor)
-  @ApiOperation({ summary: 'Actualizar un producto (Admin)' })
+  @ApiOperation({ summary: 'Actualizar producto (admin)' })
   @ApiResponse({ status: 200, description: 'Producto actualizado' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async update(
     @Param('id') id: string,
-    @Body() product: UpdateProductDto,
-  ): Promise<Product> {
+    @Body() product: Partial<DbProduct>,
+  ): Promise<SanitizedProduct> {
     const updated = await this.productsService.update(id, product);
-    await this.invalidateProductsCache();
-    return updated;
+    return sanitizeProduct(updated);
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @UseInterceptors(NoCacheCacheControlInterceptor)
-  @ApiOperation({ summary: 'Eliminar un producto (Admin)' })
+  @ApiOperation({ summary: 'Eliminar producto (admin)' })
   @ApiResponse({ status: 200, description: 'Producto eliminado' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async remove(@Param('id') id: string): Promise<void> {
-    await this.productsService.remove(id);
-    await this.invalidateProductsCache();
-  }
-
-  private async invalidateProductsCache(): Promise<void> {
-    try {
-      const mgr = this.cacheManager as unknown as {
-        reset?: () => Promise<void>;
-        store?: { clear?: () => Promise<void>; keys?: () => Promise<string[]> };
-        del: (key: string) => Promise<void>;
-      };
-      if (typeof mgr.reset === 'function') {
-        await mgr.reset();
-        return;
-      }
-      if (typeof mgr.store?.clear === 'function') {
-        await mgr.store.clear();
-        return;
-      }
-      const keys = typeof mgr.store?.keys === 'function' ? await mgr.store.keys() : [];
-      for (const key of keys) {
-        await mgr.del(key);
-      }
-    } catch {
-      // Non-critical
-    }
+    return this.productsService.remove(id);
   }
 }

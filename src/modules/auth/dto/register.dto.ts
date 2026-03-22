@@ -11,7 +11,9 @@ export class RegisterDto {
 
   @ApiProperty({ description: 'Contraseña', minLength: 6, maxLength: 10 })
   @IsString()
-  @Length(6, 10, { message: 'La contraseña debe tener entre 6 y 10 caracteres' })
+  @Length(6, 10, {
+    message: 'La contraseña debe tener entre 6 y 10 caracteres',
+  })
   password: string;
 
   @ApiProperty({

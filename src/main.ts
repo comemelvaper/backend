@@ -10,7 +10,7 @@ import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import { json, urlencoded } from 'express';
 
-async function bootstrap() {
+async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule, {
     rawBody: true,

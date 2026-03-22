@@ -1,5 +1,4 @@
 const BRAND_COLOR = '#0f172a';
-const ACCENT_COLOR = '#8b5cf6';
 const BG_COLOR = '#f8fafc';
 
 function baseTemplate(content: string): string {
@@ -53,7 +52,10 @@ export const EmailTemplates = {
     };
   },
 
-  verificationEmail(name: string, link: string): { subject: string; html: string } {
+  verificationEmail(
+    name: string,
+    link: string,
+  ): { subject: string; html: string } {
     return {
       subject: 'Confirma tu cuenta en martaDesigns',
       html: baseTemplate(`

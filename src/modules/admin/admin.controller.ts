@@ -1,15 +1,37 @@
-import { Controller, Get, Patch, Post, Body, Param, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiConsumes, ApiBody } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AdminService } from './admin.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import { PaginationDto } from '../../common/dto/pagination.dto';
-import { UpdateConfigDto } from './dto/update-config.dto';
+import {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
+import { DbProfile } from '../../common/interfaces/database.interfaces';
+import {
+  SanitizedOrder,
+  SanitizedBudget,
+} from '../../common/utils/sanitize-response';
 
 interface CustomerHistoryResponse {
-  customer: Record<string, unknown>;
-  orders: Record<string, unknown>[];
-  budgets: Record<string, unknown>[];
+  customer: DbProfile;
+  orders: SanitizedOrder[];
+  budgets: SanitizedBudget[];
   stats: {
     totalSpent: number;
     pendingBudgets: number;
@@ -18,7 +40,7 @@ interface CustomerHistoryResponse {
 
 /**
  * @controller AdminController
- * @description Panel de administración: gestión de clientes y vista 360°.
+ * @description Funciones exclusivas de administración: gestión de usuarios, config y media.
  */
 @ApiTags('Admin')
 @Controller('admin')
@@ -26,79 +48,53 @@ interface CustomerHistoryResponse {
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
-  /**
-   * Lista todos los perfiles de clientes.
-   */
   @Get('customers')
-  @ApiOperation({ summary: 'Listar clientes (paginado)' })
-  @ApiResponse({ status: 200, description: 'Lista de clientes paginada' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async getAllCustomers(@Query() pagination: PaginationDto) {
+  @ApiOperation({ summary: 'Listar todos los clientes (admin, paginado)' })
+  @ApiResponse({ status: 200, description: 'Lista de clientes' })
+  async getAllCustomers(
+    @Query() pagination: PaginationDto,
+  ): Promise<PaginatedResponse<DbProfile>> {
     return this.adminService.getAllCustomersPaginated(pagination);
   }
 
   /**
-   * Vista 360° de un cliente: perfil, pedidos, presupuestos y estadísticas.
+   * Vista 360 del Cliente.
    */
-  @Get('customers/:id')
+  @Get('customers/:id/history')
   @ApiOperation({ summary: 'Obtener historial completo de un cliente' })
-  @ApiResponse({ status: 200, description: 'Vista 360° del cliente' })
-  @ApiResponse({ status: 404, description: 'Cliente no encontrado' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  @ApiResponse({ status: 200, description: 'Historial cargado' })
   async getCustomerHistory(
     @Param('id') id: string,
   ): Promise<CustomerHistoryResponse> {
     return this.adminService.getCustomerHistory(id);
   }
 
-  /**
-   * Actualiza una configuración del sitio (ej: background_image).
-   */
-  @Patch('config/:key')
-  @ApiOperation({ summary: 'Actualizar configuración del sitio' })
-  @ApiResponse({ status: 200, description: 'Configuración actualizada' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async updateConfig(
-    @Param('key') key: string,
-    @Body() dto: UpdateConfigDto,
-  ): Promise<{ message: string }> {
-    await this.adminService.updateSiteConfig(key, dto.value);
-    return { message: `Configuración ${key} actualizada correctamente.` };
-  }
-
-  /**
-   * Obtiene una configuración del sitio por su clave.
-   */
   @Get('config/:key')
-  @ApiOperation({ summary: 'Obtener configuración del sitio' })
-  @ApiResponse({ status: 200, description: 'Valor de la configuración' })
-  @ApiResponse({ status: 404, description: 'Configuración no encontrada' })
-  async getConfig(@Param('key') key: string): Promise<{ value: string | null }> {
+  @ApiOperation({ summary: 'Obtener valor de configuración global' })
+  async getConfig(
+    @Param('key') key: string,
+  ): Promise<{ value: string | null }> {
     const value = await this.adminService.getSiteConfig(key);
     return { value };
   }
 
-  /**
-   * Sube una imagen al storage (vía admin).
-   */
+  @Post('config/:key')
+  @ApiOperation({ summary: 'Actualizar configuración global' })
+  async updateConfig(
+    @Param('key') key: string,
+    @Body('value') value: string,
+  ): Promise<{ success: boolean }> {
+    await this.adminService.updateSiteConfig(key, value);
+    return { success: true };
+  }
+
   @Post('upload')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Subir imagen al storage (Admin)' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: { type: 'string', format: 'binary' },
-      },
-    },
-  })
-  @ApiResponse({ status: 201, description: 'Imagen subida con éxito' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async uploadFile(@UploadedFile() file: Express.Multer.File): Promise<{ url: string }> {
-    if (!file) {
-      throw new BadRequestException('No se ha proporcionado ninguna imagen');
-    }
+  @ApiOperation({ summary: 'Subir imagen al bucket' })
+  async uploadFile(
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<{ url: string }> {
     const url = await this.adminService.uploadImage(file);
     return { url };
   }

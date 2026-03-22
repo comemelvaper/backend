@@ -91,6 +91,13 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
+    "setupFilesAfterEnv": ["<rootDir>/../test/jest-setup.ts"],
+    "transformIgnorePatterns": [
+      "node_modules/(?!(@scure|otplib|@noble|@noble/hashes)/)"
+    ],
+    "moduleNameMapper": {
+      "^@scure/base$": "<rootDir>/../node_modules/@scure/base/index.js"
+    },
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],

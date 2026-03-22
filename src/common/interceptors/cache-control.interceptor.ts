@@ -17,7 +17,10 @@ import type { Response } from 'express';
 export class PublicCacheControlInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const response = context.switchToHttp().getResponse<Response>();
-    response.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, must-revalidate');
+    response.setHeader(
+      'Cache-Control',
+      'public, max-age=60, s-maxage=60, must-revalidate',
+    );
     return next.handle();
   }
 }

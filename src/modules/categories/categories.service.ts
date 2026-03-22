@@ -56,7 +56,7 @@ export class CategoriesService {
     updateData: Partial<Pick<Category, 'name' | 'background_image_url'>>,
   ): Promise<Category> {
     const client = this.supabaseService.getClient();
-    const dataToUpdate: any = { ...updateData };
+    const dataToUpdate: Partial<Category> = { ...updateData };
 
     if (updateData.name) {
       dataToUpdate.slug = updateData.name

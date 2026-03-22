@@ -15,8 +15,12 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PaymentIntentDto } from './dto/payment-intent.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import { PaginationDto } from '../../common/dto/pagination.dto';
-import type { DbOrder } from '../../common/interfaces/database.interfaces';
+import {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
+import type { DbOrderItem } from '../../common/interfaces/database.interfaces';
+import { SanitizedOrder } from '../../common/utils/sanitize-response';
 
 interface AuthenticatedRequest {
   user: {
@@ -48,7 +52,7 @@ export class OrdersController {
   async getAllOrders(
     @Query() pagination: PaginationDto,
     @Query('status') status?: string,
-  ) {
+  ): Promise<PaginatedResponse<SanitizedOrder>> {
     return this.ordersService.findAllOrdersPaginated(pagination, status);
   }
 
@@ -59,7 +63,7 @@ export class OrdersController {
   async getMyOrders(
     @Query() pagination: PaginationDto,
     @Req() req: AuthenticatedRequest,
-  ) {
+  ): Promise<PaginatedResponse<SanitizedOrder>> {
     return this.ordersService.findByUserIdPaginated(req.user.id, pagination);
   }
 
@@ -67,7 +71,14 @@ export class OrdersController {
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Detalle de una orden' })
   @ApiResponse({ status: 200, description: 'Detalle de la orden con items' })
-  async getOrder(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+  async getOrder(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<
+    SanitizedOrder & {
+      items: Omit<DbOrderItem, 'order_id'>[];
+    }
+  > {
     return this.ordersService.findOrderById(id, req.user.id);
   }
 
@@ -78,7 +89,7 @@ export class OrdersController {
   async create(
     @Body() createOrderDto: CreateOrderDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbOrder> {
+  ): Promise<SanitizedOrder> {
     return this.ordersService.saveOrder(createOrderDto, req.user.id);
   }
 
@@ -104,7 +115,7 @@ export class OrdersController {
   async updateStatus(
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
-  ) {
+  ): Promise<SanitizedOrder> {
     return this.ordersService.updateOrderStatus(
       id,
       dto.status,

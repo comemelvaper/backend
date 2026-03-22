@@ -11,10 +11,11 @@ import * as crypto from 'crypto';
 
 // Shim for otplib v13 to maintain compatibility with older 'authenticator' pattern
 const authenticator = {
-  generateSecret: () => generateSecret(),
-  keyuri: (user: string, service: string, secret: string) =>
+  generateSecret: (): string => generateSecret(),
+  keyuri: (user: string, service: string, secret: string): string =>
     generateURI({ label: user, issuer: service, secret }),
-  verify: (opts: { token: string; secret: string }) => verifySync(opts).valid,
+  verify: (opts: { token: string; secret: string }): boolean =>
+    verifySync(opts).valid,
 };
 
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -33,11 +34,6 @@ interface ValidateSessionResult {
   email: string | undefined;
   email_confirmed: boolean;
   profile: DbProfile;
-}
-
-interface SignInResult {
-  user: { id: string; email?: string };
-  session: { access_token: string };
 }
 
 interface AuthResult {
@@ -97,19 +93,22 @@ export class AuthService {
     this.logger.log(`Iniciando registro para: ${dto.email}`);
 
     // 1. Crear el usuario manualmente
-    const { data: userData, error: createError } = await client.auth.admin.createUser({
-      email: dto.email,
-      password: dto.password,
-      email_confirm: false,
-      user_metadata: {
-        full_name: dto.fullName,
+    const { data: userData, error: createError } =
+      await client.auth.admin.createUser({
+        email: dto.email,
+        password: dto.password,
+        email_confirm: false,
+        user_metadata: {
+          full_name: dto.fullName,
+          phone: dto.phone,
+        },
         phone: dto.phone,
-      },
-      phone: dto.phone,
-    });
+      });
 
     if (createError) {
-      this.logger.error(`Error creando usuario en Auth: ${createError.message}`);
+      this.logger.error(
+        `Error creando usuario en Auth: ${createError.message}`,
+      );
       throw new UnauthorizedException(createError.message);
     }
 
@@ -118,31 +117,45 @@ export class AuthService {
     }
 
     // 2. Generar el link de confirmación oficial
-    const { data: linkData, error: linkError } = await client.auth.admin.generateLink({
-      type: 'signup',
-      email: dto.email,
-      password: dto.password, // Requerido para el tipo 'signup'
-      options: {
-        redirectTo: 'https://marta-web-seven.vercel.app/profile',
-      },
-    });
+    const { data: linkData, error: linkError } =
+      await client.auth.admin.generateLink({
+        type: 'signup',
+        email: dto.email,
+        password: dto.password, // Requerido para el tipo 'signup'
+        options: {
+          redirectTo: 'https://marta-web-seven.vercel.app/profile',
+        },
+      });
 
     if (linkError || !linkData.properties?.action_link) {
-      this.logger.error(`Error generando link de verificación: ${linkError?.message}`);
+      this.logger.error(
+        `Error generando link de verificación: ${linkError?.message}`,
+      );
       // Si el link falla, al menos el usuario ya existe, pero el flujo se rompe
-      throw new InternalServerErrorException('Error al generar el enlace de verificación');
+      throw new InternalServerErrorException(
+        'Error al generar el enlace de verificación',
+      );
     }
 
     // 3. Enviar el email personalizado
     await this.notificationsService
-      .sendVerificationEmail(dto.email, dto.fullName, linkData.properties.action_link)
-      .catch((e) => this.logger.error(`Error al encolar email de verificación: ${e}`));
+      .sendVerificationEmail(
+        dto.email,
+        dto.fullName,
+        linkData.properties.action_link,
+      )
+      .catch((e) =>
+        this.logger.error(`Error al encolar email de verificación: ${e}`),
+      );
 
-    this.logger.log(`Usuario creado y email de verificación encolado para: ${dto.email}`);
+    this.logger.log(
+      `Usuario creado y email de verificación encolado para: ${dto.email}`,
+    );
 
     return {
       user: userData.user,
-      message: 'Cuenta creada. Por favor revisa tu email para confirmar tu cuenta.',
+      message:
+        'Cuenta creada. Por favor revisa tu email para confirmar tu cuenta.',
     };
   }
 
@@ -159,7 +172,9 @@ export class AuthService {
 
     if (error) {
       if (error.message.includes('Email not confirmed')) {
-        throw new UnauthorizedException('Tu cuenta aún no ha sido verificada. Revisa tu email.');
+        throw new UnauthorizedException(
+          'Tu cuenta aún no ha sido verificada. Revisa tu email.',
+        );
       }
       if (error.message.includes('Invalid login credentials')) {
         throw new UnauthorizedException('Credenciales inválidas');
@@ -224,7 +239,9 @@ export class AuthService {
 
     if (!data) {
       this.logger.warn(`Intento de login para usuario sin perfil: ${userId}`);
-      throw new UnauthorizedException('El perfil de usuario no existe. Contacte al administrador.');
+      throw new UnauthorizedException(
+        'El perfil de usuario no existe. Contacte al administrador.',
+      );
     }
 
     return data as DbProfile;

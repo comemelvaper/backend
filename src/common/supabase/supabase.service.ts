@@ -29,7 +29,9 @@ export class SupabaseService {
       },
     );
 
-    this.logger.log('Supabase Admin Client Initialized (service_role, no session persistence)');
+    this.logger.log(
+      'Supabase Admin Client Initialized (service_role, no session persistence)',
+    );
     return this.clientInstance;
   }
 }

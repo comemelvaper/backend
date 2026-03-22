@@ -1,6 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
-import type { Product } from './entities/product.entity';
+import type { DbProduct } from '../../common/interfaces/database.interfaces';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { ProductFilterDto } from './dto/product-filter.dto';
 
@@ -8,19 +8,21 @@ import { ProductFilterDto } from './dto/product-filter.dto';
 export class ProductsService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
-  async findAll(): Promise<Product[]> {
+  async findAll(): Promise<DbProduct[]> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('products')
-      .select('*')
+      .select(
+        'id, name, description, price, category, images, stock, created_at, updated_at',
+      )
       .order('created_at', { ascending: false });
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Product[];
+    return data as DbProduct[];
   }
 
   async findAllPaginated(
     filter: ProductFilterDto,
-  ): Promise<PaginatedResponse<Product>> {
+  ): Promise<PaginatedResponse<DbProduct>> {
     const client = this.supabaseService.getClient();
     const page = filter.page ?? 1;
     const limit = filter.limit ?? 20;
@@ -29,7 +31,10 @@ export class ProductsService {
 
     let query = client
       .from('products')
-      .select('*', { count: 'exact' });
+      .select(
+        'id, name, description, price, category, images, stock, created_at, updated_at',
+        { count: 'exact' },
+      );
 
     // Aplicar Filtro por Categoría
     if (filter.category && filter.category !== 'all') {
@@ -38,7 +43,9 @@ export class ProductsService {
 
     // Aplicar Filtro por Búsqueda (nombre o descripción)
     if (filter.search) {
-      query = query.or(`name.ilike.%${filter.search}%,description.ilike.%${filter.search}%`);
+      query = query.or(
+        `name.ilike.%${filter.search}%,description.ilike.%${filter.search}%`,
+      );
     }
 
     // Ordenamiento y Rango
@@ -52,55 +59,55 @@ export class ProductsService {
 
     const total = count ?? 0;
     return {
-      data: data as Product[],
+      data: data as DbProduct[],
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
 
-  async findOne(id: string): Promise<Product> {
+  async findOne(id: string): Promise<DbProduct> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('products')
-      .select('*')
+      .select(
+        'id, name, description, price, category, images, stock, created_at, updated_at',
+      )
       .eq('id', id)
       .single();
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Product;
+    return data as DbProduct;
   }
 
   /**
    * Crea un nuevo producto.
    */
-  async create(product: Partial<Product>): Promise<Product> {
-    const slug = product.name
-      ?.toLowerCase()
-      .trim()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9-]/g, '');
-
+  async create(product: Partial<DbProduct>): Promise<DbProduct> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('products')
-      .insert({ ...product, slug })
-      .select()
+      .insert(product)
+      .select(
+        'id, name, description, price, category, images, stock, created_at, updated_at',
+      )
       .single();
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Product;
+    return data as DbProduct;
   }
 
   /**
    * Actualiza un producto existente.
    */
-  async update(id: string, product: Partial<Product>): Promise<Product> {
+  async update(id: string, product: Partial<DbProduct>): Promise<DbProduct> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('products')
       .update(product)
       .eq('id', id)
-      .select()
+      .select(
+        'id, name, description, price, category, images, stock, created_at, updated_at',
+      )
       .single();
     if (error) throw new InternalServerErrorException(error.message);
-    return data as Product;
+    return data as DbProduct;
   }
 
   /**

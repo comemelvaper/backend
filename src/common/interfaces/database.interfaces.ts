@@ -1,12 +1,14 @@
 /**
  * @interface DatabaseSchema
  * @description Representación fiel de las tablas en Supabase (snake_case).
+ * Basado en las migraciones hasta marzo de 2026.
  */
 
 export interface DbProfile {
   id: string;
   full_name: string | null;
-  phone: string | null;
+  email: string;
+  phone: string;
   address: string | null;
   role: 'user' | 'admin';
   two_factor_enabled: boolean;
@@ -45,6 +47,7 @@ export interface DbDesignProposal {
   description: string;
   status:
     | 'requested'
+    | 'reviewing'
     | 'prepared'
     | 'accepted'
     | 'rejected'
@@ -52,7 +55,13 @@ export interface DbDesignProposal {
     | 'completed';
   design_file_url: string | null;
   budget_url: string | null;
+  admin_pdf_url: string | null;
+  client_pdf_url: string | null;
+  final_price: number | null;
+  admin_notes: string | null;
+  proposed_details: Record<string, unknown> | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface DbProduct {
@@ -64,6 +73,7 @@ export interface DbProduct {
   images: string[];
   stock: number;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface DbOrderItem {
@@ -72,5 +82,31 @@ export interface DbOrderItem {
   product_id: string;
   quantity: number;
   unit_price: number;
+  created_at: string;
+}
+
+export interface DbCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  image_url: string | null;
+  background_image_url: string | null;
+  created_at: string;
+}
+
+export interface DbCoupon {
+  id: string;
+  code: string;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
+  type: 'global' | 'category';
+  category_id: string | null;
+  min_quantity: number;
+  min_order_amount: number | null;
+  expiry_date: string | null;
+  max_uses: number | null;
+  current_uses: number;
+  active: boolean;
   created_at: string;
 }

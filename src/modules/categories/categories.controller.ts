@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { CategoriesService } from './categories.service';
+import { CategoriesService, Category } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -22,14 +22,14 @@ export class CategoriesController {
   @Get()
   @ApiOperation({ summary: 'Listar todas las categorías' })
   @ApiResponse({ status: 200, description: 'Lista de categorías' })
-  async findAll() {
+  async findAll(): Promise<Category[]> {
     return this.categoriesService.findAll();
   }
 
   @Get(':slug')
   @ApiOperation({ summary: 'Obtener una categoría por slug' })
   @ApiResponse({ status: 200, description: 'Categoría encontrada' })
-  async findOne(@Param('slug') slug: string) {
+  async findOne(@Param('slug') slug: string): Promise<Category> {
     return this.categoriesService.findOne(slug);
   }
 
@@ -38,7 +38,7 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Crear una categoría (Admin)' })
   @ApiResponse({ status: 201, description: 'Categoría creada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async create(@Body() dto: CreateCategoryDto) {
+  async create(@Body() dto: CreateCategoryDto): Promise<Category> {
     return this.categoriesService.create(dto.name, dto.background_image_url);
   }
 
@@ -47,7 +47,10 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Actualizar una categoría (Admin)' })
   @ApiResponse({ status: 200, description: 'Categoría actualizada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async update(@Param('slug') slug: string, @Body() dto: UpdateCategoryDto) {
+  async update(
+    @Param('slug') slug: string,
+    @Body() dto: UpdateCategoryDto,
+  ): Promise<Category> {
     return this.categoriesService.update(slug, dto);
   }
 
@@ -56,7 +59,7 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Eliminar una categoría (Admin)' })
   @ApiResponse({ status: 200, description: 'Categoría eliminada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async remove(@Param('slug') slug: string) {
+  async remove(@Param('slug') slug: string): Promise<void> {
     return this.categoriesService.remove(slug);
   }
 }

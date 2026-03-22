@@ -15,7 +15,10 @@ import { RequestBudgetDto } from './dto/request-budget.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import { PaginationDto } from '../../common/dto/pagination.dto';
+import {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
 
 interface BudgetFinalizeResponse {
   message: string;
@@ -41,7 +44,7 @@ export class BudgetsController {
   async requestBudget(
     @Body() dto: RequestBudgetDto,
     @Req() req: Request & { user: { id: string } },
-  ) {
+  ): Promise<Record<string, unknown>> {
     return this.budgetsService.createProposal(
       req.user.id,
       dto.title,
@@ -58,7 +61,9 @@ export class BudgetsController {
   @ApiOperation({ summary: 'Listar todos los presupuestos (admin, paginado)' })
   @ApiResponse({ status: 200, description: 'Lista de presupuestos paginada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async findAll(@Query() pagination: PaginationDto) {
+  async findAll(
+    @Query() pagination: PaginationDto,
+  ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.budgetsService.findAllPaginated(pagination);
   }
 
@@ -88,7 +93,7 @@ export class BudgetsController {
   async updateBudget(
     @Param('id') id: string,
     @Body() dto: UpdateBudgetDto,
-  ) {
+  ): Promise<Record<string, unknown>> {
     return this.budgetsService.updateBudgetAdmin(id, dto);
   }
 
@@ -100,7 +105,7 @@ export class BudgetsController {
   @ApiResponse({ status: 201, description: 'Presupuesto iniciado' })
   async createAdminProposal(
     @Body() dto: { email: string; title: string; description: string },
-  ) {
+  ): Promise<Record<string, unknown>> {
     return this.budgetsService.createAdminProposal(
       dto.email,
       dto.title,
@@ -116,7 +121,7 @@ export class BudgetsController {
     @Param('id') id: string,
     @Body('status') status: 'accepted' | 'rejected',
     @Req() req: Request & { user: { id: string } },
-  ) {
+  ): Promise<Record<string, unknown>> {
     return this.budgetsService.updateBudgetStatus(id, req.user.id, status);
   }
 }

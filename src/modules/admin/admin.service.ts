@@ -4,7 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
-import type { DbProfile } from '../../common/interfaces/database.interfaces';
+import type {
+  DbProfile,
+  DbOrder,
+  DbDesignProposal,
+} from '../../common/interfaces/database.interfaces';
 import type {
   PaginationDto,
   PaginatedResponse,
@@ -12,12 +16,14 @@ import type {
 import {
   sanitizeOrders,
   sanitizeBudgets,
+  SanitizedOrder,
+  SanitizedBudget,
 } from '../../common/utils/sanitize-response';
 
 interface CustomerHistoryResponse {
-  customer: Record<string, unknown>;
-  orders: Record<string, unknown>[];
-  budgets: Record<string, unknown>[];
+  customer: DbProfile;
+  orders: SanitizedOrder[];
+  budgets: SanitizedBudget[];
   stats: {
     totalSpent: number;
     pendingBudgets: number;
@@ -38,14 +44,14 @@ export class AdminService {
     // 1. Buscar el perfil por email o nombre
     const { data: profiles, error: pError } = await client
       .from('profiles')
-      .select('id, full_name, email, phone, address')
+      .select('*')
       .or(`email.ilike.%${search}%,full_name.ilike.%${search}%`);
 
     if (pError) throw new InternalServerErrorException(pError.message);
     if (!profiles || profiles.length === 0)
       throw new NotFoundException('Cliente no encontrado');
 
-    const customer = profiles[0]; // Tomamos el primer match
+    const customer = profiles[0] as DbProfile;
 
     // 2. Cargar Pedidos y Presupuestos en paralelo para máxima velocidad (Promise.all)
     const [ordersRes, budgetsRes] = await Promise.all([
@@ -61,19 +67,16 @@ export class AdminService {
         .order('created_at', { ascending: false }),
     ]);
 
-    const orders = (ordersRes.data ?? []) as Record<string, unknown>[];
-    const budgets = (budgetsRes.data ?? []) as Record<string, unknown>[];
+    const dbOrders = (ordersRes.data ?? []) as DbOrder[];
+    const dbBudgets = (budgetsRes.data ?? []) as DbDesignProposal[];
 
     return {
       customer,
-      orders: sanitizeOrders(orders) as Record<string, unknown>[],
-      budgets: sanitizeBudgets(budgets) as Record<string, unknown>[],
+      orders: sanitizeOrders(dbOrders),
+      budgets: sanitizeBudgets(dbBudgets),
       stats: {
-        totalSpent: orders.reduce(
-          (acc, o) => acc + ((o['total_amount'] as number) || 0),
-          0,
-        ),
-        pendingBudgets: budgets.filter((b) => b['status'] === 'requested')
+        totalSpent: dbOrders.reduce((acc, o) => acc + (o.total_amount || 0), 0),
+        pendingBudgets: dbBudgets.filter((b) => b.status === 'requested')
           .length,
       },
     };
@@ -114,14 +117,16 @@ export class AdminService {
     const client = this.supabaseService.getClient();
     const { error } = await client
       .from('site_config')
-      .update({ 
-        value, 
-        updated_at: new Date().toISOString() 
+      .update({
+        value,
+        updated_at: new Date().toISOString(),
       })
       .eq('key', key);
 
     if (error) {
-      throw new InternalServerErrorException(`Error al actualizar configuración: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error al actualizar configuración: ${error.message}`,
+      );
     }
   }
 
@@ -138,7 +143,9 @@ export class AdminService {
 
     if (error) {
       if (error.code === 'PGRST116') return null; // No encontrado
-      throw new InternalServerErrorException(`Error al obtener configuración: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error al obtener configuración: ${error.message}`,
+      );
     }
     return data?.value || null;
   }
@@ -159,7 +166,9 @@ export class AdminService {
       });
 
     if (error) {
-      throw new InternalServerErrorException(`Error al subir imagen a Supabase: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error al subir imagen a Supabase: ${error.message}`,
+      );
     }
 
     const { data } = client.storage.from('product-images').getPublicUrl(path);

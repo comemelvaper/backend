@@ -171,15 +171,16 @@ export class AuthService {
     });
 
     if (error) {
+      this.logger.warn(`Login failed for ${email}: ${error.message}`);
       if (error.message.includes('Email not confirmed')) {
         throw new UnauthorizedException(
-          'Tu cuenta aún no ha sido verificada. Revisa tu email.',
+          'Error en el acceso. Por favor, verifica el estado de tu cuenta o tus credenciales.',
         );
       }
       if (error.message.includes('Invalid login credentials')) {
         throw new UnauthorizedException('Credenciales inválidas');
       }
-      throw new UnauthorizedException(error.message);
+      throw new UnauthorizedException('Error en la operación. Intenta de nuevo más tarde.');
     }
 
     if (!data.user || !data.session) {

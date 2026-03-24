@@ -43,6 +43,7 @@
     "express-session": "^1.19.0",
     "helmet": "^8.1.0",
     "jspdf": "^4.2.1",
+    "openai": "^6.32.0",
     "otplib": "^13.4.0",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
@@ -91,7 +92,9 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
-    "setupFilesAfterEnv": ["<rootDir>/../test/jest-setup.ts"],
+    "setupFilesAfterEnv": [
+      "<rootDir>/../test/jest-setup.ts"
+    ],
     "transformIgnorePatterns": [
       "node_modules/(?!(@scure|otplib|@noble|@noble/hashes)/)"
     ],

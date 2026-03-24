@@ -5,9 +5,13 @@ export interface Category {
   id: string;
   name: string;
   slug: string;
+  description?: string;
+  image_url?: string;
   background_image_url?: string;
   created_at: string;
 }
+
+const CATEGORY_COLUMNS = 'id, name, slug, description, image_url, background_image_url, created_at';
 
 @Injectable()
 export class CategoriesService {
@@ -17,7 +21,7 @@ export class CategoriesService {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('categories')
-      .select('*')
+      .select(CATEGORY_COLUMNS)
       .order('name', { ascending: true });
     if (error) throw new InternalServerErrorException(error.message);
     return data as Category[];
@@ -27,14 +31,19 @@ export class CategoriesService {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('categories')
-      .select('*')
+      .select(CATEGORY_COLUMNS)
       .eq('slug', slug)
       .single();
     if (error) throw new InternalServerErrorException(error.message);
     return data as Category;
   }
 
-  async create(name: string, background_image_url?: string): Promise<Category> {
+  async create(
+    name: string,
+    background_image_url?: string,
+    description?: string,
+    image_url?: string,
+  ): Promise<Category> {
     const slug = name
       .toLowerCase()
       .trim()
@@ -44,8 +53,8 @@ export class CategoriesService {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('categories')
-      .insert({ name: name.trim(), slug, background_image_url })
-      .select()
+      .insert({ name: name.trim(), slug, background_image_url, description, image_url })
+      .select(CATEGORY_COLUMNS)
       .single();
     if (error) throw new InternalServerErrorException(error.message);
     return data as Category;
@@ -53,7 +62,7 @@ export class CategoriesService {
 
   async update(
     id: string,
-    updateData: Partial<Pick<Category, 'name' | 'background_image_url'>>,
+    updateData: Partial<Pick<Category, 'name' | 'background_image_url' | 'description' | 'image_url'>>,
   ): Promise<Category> {
     const client = this.supabaseService.getClient();
     const dataToUpdate: Partial<Category> = { ...updateData };
@@ -70,7 +79,7 @@ export class CategoriesService {
       .from('categories')
       .update(dataToUpdate)
       .eq('id', id)
-      .select()
+      .select(CATEGORY_COLUMNS)
       .single();
     if (error) throw new InternalServerErrorException(error.message);
     return data as Category;

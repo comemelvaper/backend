@@ -30,4 +30,12 @@ export class FinalizeBudgetDto {
   @Type(() => BudgetItemDto)
   @IsOptional()
   items?: BudgetItemDto[];
+
+  @IsNumber()
+  @IsOptional()
+  discount?: number;
+
+  @IsNumber()
+  @IsOptional()
+  productQty?: number;
 }

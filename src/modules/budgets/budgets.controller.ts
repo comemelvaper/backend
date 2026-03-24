@@ -8,10 +8,14 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
+  UploadedFiles,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
 import { RequestBudgetDto } from './dto/request-budget.dto';
+import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -52,6 +56,9 @@ export class BudgetsController {
       dto.productId,
       dto.designFileUrl,
       dto.designPreferences,
+      dto.phone,
+      dto.imagesUrls,
+      dto.designPreference,
     );
   }
 
@@ -125,5 +132,32 @@ export class BudgetsController {
     @Req() req: Request & { user: { id: string } },
   ): Promise<Record<string, unknown>> {
     return this.budgetsService.updateBudgetStatus(id, req.user.id, status);
+  }
+
+  /**
+   * Upload images for a quote request (no auth required — guests can use this).
+   */
+  @Post('upload-images')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Subir imágenes de referencia para un presupuesto (sin auth)' })
+  @ApiResponse({ status: 201, description: 'Imágenes subidas, devuelve URLs públicas' })
+  async uploadImages(
+    @UploadedFiles() files: Express.Multer.File[],
+  ): Promise<{ urls: string[] }> {
+    const urls = await this.budgetsService.uploadQuoteImages(files);
+    return { urls };
+  }
+
+  /**
+   * Solicitar un presupuesto como invitado (sin autenticación).
+   */
+  @Post('request-guest')
+  @ApiOperation({ summary: 'Solicitar un presupuesto como invitado (sin auth)' })
+  @ApiResponse({ status: 201, description: 'Presupuesto de invitado solicitado' })
+  async requestGuestBudget(
+    @Body() dto: RequestGuestBudgetDto,
+  ): Promise<Record<string, unknown>> {
+    return this.budgetsService.createGuestProposal(dto);
   }
 }

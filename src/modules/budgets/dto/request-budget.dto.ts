@@ -1,5 +1,16 @@
-import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsArray,
+  IsIn,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export type DesignPreferenceChoice =
+  | 'use_profile_prefs'
+  | 'new_design'
+  | 'admin_choice';
 
 export class RequestBudgetDto {
   @ApiProperty({ description: 'Título del presupuesto' })
@@ -33,4 +44,26 @@ export class RequestBudgetDto {
   @IsOptional()
   @IsString()
   designPreferences?: string;
+
+  @ApiPropertyOptional({ description: 'Teléfono de contacto (opcional)' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({
+    description: 'URLs de imágenes de referencia subidas previamente',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  imagesUrls?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Preferencia de diseño',
+    enum: ['use_profile_prefs', 'new_design', 'admin_choice'],
+  })
+  @IsOptional()
+  @IsIn(['use_profile_prefs', 'new_design', 'admin_choice'])
+  designPreference?: DesignPreferenceChoice;
 }

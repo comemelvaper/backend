@@ -214,4 +214,78 @@ export const EmailTemplates = {
       `),
     };
   },
+
+  budgetRequestConfirmation(
+    name: string,
+    title: string,
+    pdfUrl?: string,
+  ): { subject: string; html: string } {
+    const pdfSection = pdfUrl
+      ? `<div style="text-align: center; margin: 24px 0;">
+          ${ctaButton('Ver solicitud PDF', pdfUrl)}
+        </div>`
+      : '';
+    return {
+      subject: `Solicitud recibida: ${title}`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Hemos recibido tu solicitud de presupuesto para <strong>"${title}"</strong>.</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Será revisado en <strong>24-48 horas</strong> y recibirás una propuesta personalizada en breve.</p>
+        ${pdfSection}
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+        </div>
+      `),
+    };
+  },
+
+  adminNewRequest(
+    clientName: string,
+    pdfUrl: string,
+  ): { subject: string; html: string } {
+    const pdfSection = pdfUrl
+      ? `<div style="text-align: center; margin: 24px 0;">
+          ${ctaButton('Ver PDF de solicitud', pdfUrl)}
+        </div>`
+      : '';
+    return {
+      subject: `Nueva solicitud de presupuesto — ${clientName}`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Nueva solicitud</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;"><strong>${clientName}</strong> ha enviado una nueva solicitud de presupuesto.</p>
+        ${pdfSection}
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Gestionar en Panel Admin', 'https://marta-web-seven.vercel.app/admin')}
+        </div>
+      `),
+    };
+  },
+
+  budgetAccepted(): { subject: string; html: string } {
+    return {
+      subject: 'Tu presupuesto fue aceptado — ¡Empezamos!',
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">¡Gracias por confiar en nosotras!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Has aceptado tu presupuesto. Tu pedido está ahora <strong>en preparación</strong>.</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Te avisaremos en cuanto esté listo. Si tienes dudas, no dudes en contactarnos por WhatsApp.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+        </div>
+      `),
+    };
+  },
+
+  budgetRejected(): { subject: string; html: string } {
+    return {
+      subject: 'Nos vemos la próxima — martaDesigns',
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Entendemos tu decisión</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Has rechazado el presupuesto. No te preocupes — <strong>seguimos disponibles para volver a presupuestarte</strong> cuando lo necesites.</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Si quieres ajustar algo o tienes preguntas, escríbenos por WhatsApp.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Contactar por WhatsApp', 'https://wa.me/34676791445?text=Hola%20Marta,%20quiero%20revisar%20el%20presupuesto')}
+        </div>
+      `),
+    };
+  },
 };

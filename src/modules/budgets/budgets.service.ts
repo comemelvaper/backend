@@ -13,6 +13,7 @@ import type {
 } from '../../common/dto/pagination.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
+import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
 import {
   sanitizeBudget,
   sanitizeBudgets,
@@ -43,6 +44,8 @@ interface ProposalWithProfile extends DbDesignProposal {
     email: string;
     full_name: string;
   } | null;
+  guest_email: string | null;
+  guest_name: string | null;
 }
 
 @Injectable()
@@ -54,6 +57,13 @@ export class BudgetsService {
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
   ) {}
+
+  private async generateRequestPdf(
+    proposal: ProposalWithProfile,
+    details: BudgetDetails,
+  ): Promise<string> {
+    return this.generateBudgetPdf(proposal, details);
+  }
 
   private async generateBudgetPdf(
     proposal: ProposalWithProfile,
@@ -364,12 +374,28 @@ export class BudgetsService {
       throw new InternalServerErrorException(updateError.message);
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
+    const clientEmail = typedProposal.profiles?.email || typedProposal.guest_email || '';
+    const clientName = typedProposal.profiles?.full_name || typedProposal.guest_name || 'Cliente';
+
+    if (status === 'accepted') {
+      this.notificationsService
+        .sendBudgetAccepted(clientEmail)
+        .catch((err: Error) =>
+          this.logger.error(`Fallo al notificar aceptación: ${err.message}`),
+        );
+    } else if (status === 'rejected') {
+      this.notificationsService
+        .sendBudgetRejected(clientEmail)
+        .catch((err: Error) =>
+          this.logger.error(`Fallo al notificar rechazo: ${err.message}`),
+        );
+    }
 
     await this.notificationsService
       .sendAdminNotification(
-        `El cliente ${typedProposal.profiles?.full_name || 'Cliente'} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`,
+        `El cliente ${clientName} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`,
       )
-      .catch((err) =>
+      .catch((err: Error) =>
         this.logger.error(`Fallo al notificar admin: ${err.message}`),
       );
 
@@ -422,6 +448,9 @@ export class BudgetsService {
     productId?: string,
     designFileUrl?: string,
     designPreferences?: string,
+    phone?: string,
+    imagesUrls?: string[],
+    designPreference?: string,
   ): Promise<SanitizedBudget> {
     const client = this.supabaseService.getClient();
 
@@ -433,17 +462,23 @@ export class BudgetsService {
     };
     if (productId) insertData.product_id = productId;
     if (designFileUrl) insertData.design_file_url = designFileUrl;
+    if (phone) insertData.phone = phone;
+    if (imagesUrls && imagesUrls.length > 0)
+      insertData.images_urls = imagesUrls;
 
     // Si hay preferencias de diseño, las guardamos en proposed_details para el admin
-    if (designPreferences) {
-      insertData.proposed_details = { designPreferences };
+    const proposedDetails: Record<string, unknown> = {};
+    if (designPreferences) proposedDetails.designPreferences = designPreferences;
+    if (designPreference) proposedDetails.designPreference = designPreference;
+    if (Object.keys(proposedDetails).length > 0) {
+      insertData.proposed_details = proposedDetails;
     }
 
     const { data, error } = await client
       .from('design_proposals')
       .insert(insertData)
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(email, full_name)',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at, profiles(email, full_name)',
       )
       .single();
 
@@ -453,22 +488,119 @@ export class BudgetsService {
     const clientEmail = typedProposal.profiles?.email || '';
     const clientName = typedProposal.profiles?.full_name || 'Cliente';
 
+    let pdfUrl: string | undefined;
+    try {
+      pdfUrl = await this.generateRequestPdf(typedProposal, {});
+    } catch (err: unknown) {
+      this.logger.error(
+        `Error generando PDF de solicitud: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+
     // Notificamos al cliente
     this.notificationsService
-      .sendBudgetRequested(clientEmail, clientName, title)
-      .catch((err) =>
+      .sendBudgetRequestConfirmation(clientEmail, clientName, title, pdfUrl)
+      .catch((err: Error) =>
         this.logger.error(`Error enviando auto-reply: ${err.message}`),
       );
 
     // Notificamos al admin
     this.notificationsService
-      .sendAdminNotification(
-        `Nuevo presupuesto solicitado por ${clientName} (${clientEmail}): "${title}"`,
-      )
-      .catch((err) =>
+      .sendAdminNewRequest(clientName, pdfUrl || '')
+      .catch((err: Error) =>
         this.logger.error(`Error enviando aviso admin: ${err.message}`),
       );
 
     return sanitizeBudget(data as unknown as DbDesignProposal);
+  }
+
+  async createGuestProposal(dto: RequestGuestBudgetDto): Promise<SanitizedBudget> {
+    const client = this.supabaseService.getClient();
+
+    const insertData: Partial<DbDesignProposal> = {
+      user_id: null,
+      title: dto.title,
+      description: dto.description,
+      status: 'requested',
+      guest_email: dto.guestEmail,
+      guest_name: dto.guestName,
+      phone: dto.phone ?? null,
+      images_urls: dto.imagesUrls ?? null,
+      proposed_details: { designPreference: dto.designPreference },
+    };
+
+    const { data, error } = await client
+      .from('design_proposals')
+      .insert(insertData)
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at',
+      )
+      .single();
+
+    if (error) throw new InternalServerErrorException(error.message);
+
+    const typedProposal = data as unknown as ProposalWithProfile;
+
+    let pdfUrl: string | undefined;
+    try {
+      pdfUrl = await this.generateRequestPdf(typedProposal, {});
+    } catch (err: unknown) {
+      this.logger.error(
+        `Error generando PDF de solicitud guest: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+
+    // Email de confirmación al guest
+    this.notificationsService
+      .sendBudgetRequestConfirmation(dto.guestEmail, dto.guestName, dto.title, pdfUrl)
+      .catch((err: Error) =>
+        this.logger.error(`Error enviando email a guest: ${err.message}`),
+      );
+
+    // Notificación al admin
+    this.notificationsService
+      .sendAdminNewRequest(dto.guestName, pdfUrl || '')
+      .catch((err: Error) =>
+        this.logger.error(`Error enviando aviso admin (guest): ${err.message}`),
+      );
+
+    await this.auditService.log(
+      'guest',
+      'guest_proposal_created',
+      'design_proposals',
+      typedProposal.id,
+    );
+
+    return sanitizeBudget(data as DbDesignProposal);
+  }
+
+  async uploadQuoteImages(files: Express.Multer.File[]): Promise<string[]> {
+    const client = this.supabaseService.getClient();
+    const urls: string[] = [];
+
+    for (const file of files) {
+      const ext = file.originalname.split('.').pop();
+      const fileName = `quote-ref_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
+      const filePath = `quote-images/${fileName}`;
+
+      const { error } = await client.storage
+        .from('budgets')
+        .upload(filePath, file.buffer, {
+          contentType: file.mimetype,
+          upsert: false,
+        });
+
+      if (error) {
+        this.logger.error(`Error subiendo imagen de referencia: ${error.message}`);
+        throw new InternalServerErrorException(
+          `Error al subir imagen: ${error.message}`,
+        );
+      }
+
+      const { data } = client.storage.from('budgets').getPublicUrl(filePath);
+      urls.push(data.publicUrl);
+    }
+
+    return urls;
   }
 }

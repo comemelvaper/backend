@@ -42,7 +42,7 @@ export interface DbOrder {
 
 export interface DbDesignProposal {
   id: string;
-  user_id: string;
+  user_id: string | null;
   title: string;
   description: string;
   status:
@@ -60,6 +60,10 @@ export interface DbDesignProposal {
   final_price: number | null;
   admin_notes: string | null;
   proposed_details: Record<string, unknown> | null;
+  phone: string | null;
+  guest_email: string | null;
+  guest_name: string | null;
+  images_urls: string[] | null;
   created_at: string;
   updated_at?: string;
 }

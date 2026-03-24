@@ -180,8 +180,8 @@ export class AdminService {
    */
   async uploadImages(files: Express.Multer.File[]): Promise<string[]> {
     if (!files || files.length === 0) return [];
-    
+
     // Subir en paralelo para optimizar tiempo
-    return Promise.all(files.map(file => this.uploadImage(file)));
+    return Promise.all(files.map((file) => this.uploadImage(file)));
   }
 }

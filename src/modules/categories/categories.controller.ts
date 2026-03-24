@@ -39,7 +39,12 @@ export class CategoriesController {
   @ApiResponse({ status: 201, description: 'Categoría creada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async create(@Body() dto: CreateCategoryDto): Promise<Category> {
-    return this.categoriesService.create(dto.name, dto.background_image_url, dto.description, dto.image_url);
+    return this.categoriesService.create(
+      dto.name,
+      dto.background_image_url,
+      dto.description,
+      dto.image_url,
+    );
   }
 
   @Patch(':id')

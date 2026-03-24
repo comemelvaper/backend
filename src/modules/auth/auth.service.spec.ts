@@ -41,7 +41,7 @@ describe('AuthService', () => {
         insert: jest.fn().mockReturnThis(),
         select: jest.fn().mockReturnThis(),
         single: jest.fn(),
-      } as any),
+      } as unknown),
     };
 
     notifications = {

@@ -53,12 +53,12 @@ export class NotificationsService {
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendAdminNewRequest(
-    clientName: string,
-    pdfUrl: string,
-  ): Promise<void> {
+  async sendAdminNewRequest(clientName: string, pdfUrl: string): Promise<void> {
     const adminEmail = 'admin@marta.com';
-    const { subject, html } = EmailTemplates.adminNewRequest(clientName, pdfUrl);
+    const { subject, html } = EmailTemplates.adminNewRequest(
+      clientName,
+      pdfUrl,
+    );
     await this.emailQueue.enqueue(adminEmail, subject, html);
   }
 
@@ -90,7 +90,7 @@ export class NotificationsService {
     if (phone) {
       await this.aiAgent.sendProactiveMessage(
         phone,
-        `¡Buenas, loco! Te aviso que ya tenés listo el presupuesto para "${title}". Miralo acá: ${pdfUrl}. Cualquier duda, chiflame.`
+        `¡Buenas, loco! Te aviso que ya tenés listo el presupuesto para "${title}". Miralo acá: ${pdfUrl}. Cualquier duda, chiflame.`,
       );
     }
   }
@@ -114,7 +114,7 @@ export class NotificationsService {
     if (phone) {
       await this.aiAgent.sendProactiveMessage(
         phone,
-        `¡Dale que va! Recibimos tu pedido #${orderId} por ${total} EUR. Ya nos ponemos manos a la obra.`
+        `¡Dale que va! Recibimos tu pedido #${orderId} por ${total} EUR. Ya nos ponemos manos a la obra.`,
       );
     }
   }

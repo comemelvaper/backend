@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsService } from './products.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -15,7 +16,7 @@ describe('ProductsService', () => {
       .mockResolvedValue({ data: [{ id: '1', name: 'Test' }], error: null }),
   };
 
-  beforeEach(async () => {
+  async function setup(): Promise<void> {
     module = await Test.createTestingModule({
       providers: [
         ProductsService,
@@ -27,19 +28,23 @@ describe('ProductsService', () => {
     }).compile();
 
     service = module.get<ProductsService>(ProductsService);
-  });
+  }
 
-  afterEach(async () => {
+  async function teardown(): Promise<void> {
     await module.close();
-  });
+  }
 
-  it('should be defined', () => {
+  beforeEach(() => setup());
+  afterEach(() => teardown());
+
+  it('should be defined', (): void => {
     expect(service).toBeDefined();
   });
 
-  it('should return all products', async () => {
-    const products = await service.findAll();
-    expect(products).toBeInstanceOf(Array);
-    expect(products[0].name).toBe('Test');
+  it('should return all products', async (): Promise<void> => {
+    const result = await service.findAll();
+    expect(result).toBeDefined();
+    expect(Array.isArray(result)).toBe(true);
+    expect(result[0].name).toBe('Test');
   });
 });

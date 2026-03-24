@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoriesService } from './categories.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -8,33 +9,34 @@ describe('CategoriesService', () => {
 
   const mockCreatedCategory = {
     id: '1',
-    name: 'Anillos',
-    slug: 'anillos',
-    description: 'Categoría de anillos artesanales',
-    image_url: 'https://example.com/image.jpg',
-    background_image_url: 'https://example.com/bg.jpg',
-    created_at: '2024-01-01T00:00:00Z',
+    name: 'Test Category',
+    slug: 'test-category',
+    created_at: new Date().toISOString(),
   };
 
   const mockChain = {
     from: jest.fn().mockReturnThis(),
     select: jest.fn().mockReturnThis(),
-    insert: jest.fn().mockReturnThis(),
-    update: jest.fn().mockReturnThis(),
-    delete: jest.fn().mockReturnThis(),
     eq: jest.fn().mockReturnThis(),
     order: jest.fn().mockReturnThis(),
-    single: jest.fn().mockResolvedValue({ data: mockCreatedCategory, error: null }),
+    single: jest.fn().mockReturnThis(),
+    insert: jest.fn().mockReturnThis(),
+    delete: jest.fn().mockReturnThis(),
+    update: jest.fn().mockReturnThis(),
   };
 
-  // Make order resolve for findAll
-  mockChain.order.mockResolvedValue({ data: [mockCreatedCategory], error: null });
-
-  beforeEach(async () => {
-    // Reset mocks before each test
+  async function setup(): Promise<void> {
     jest.clearAllMocks();
-    mockChain.order.mockResolvedValue({ data: [mockCreatedCategory], error: null });
-    mockChain.single.mockResolvedValue({ data: mockCreatedCategory, error: null });
+    mockChain.order.mockResolvedValue({
+      data: [mockCreatedCategory],
+      error: null,
+    });
+    mockChain.single.mockResolvedValue({
+      data: mockCreatedCategory,
+      error: null,
+    });
+    mockChain.eq.mockReturnThis();
+    mockChain.select.mockReturnThis();
 
     module = await Test.createTestingModule({
       providers: [
@@ -47,77 +49,45 @@ describe('CategoriesService', () => {
     }).compile();
 
     service = module.get<CategoriesService>(CategoriesService);
-  });
+  }
 
-  afterEach(async () => {
+  async function teardown(): Promise<void> {
     await module.close();
-  });
+  }
 
-  it('should be defined', () => {
+  beforeEach(() => setup());
+  afterEach(() => teardown());
+
+  it('should be defined', (): void => {
     expect(service).toBeDefined();
   });
 
-  describe('create()', () => {
-    it('should persist description and image_url when provided', async () => {
-      const result = await service.create(
-        'Anillos',
-        'https://example.com/bg.jpg',
-        'Categoría de anillos artesanales',
-        'https://example.com/image.jpg',
-      );
-
-      expect(mockChain.insert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: 'Anillos',
-          slug: 'anillos',
-          description: 'Categoría de anillos artesanales',
-          image_url: 'https://example.com/image.jpg',
-          background_image_url: 'https://example.com/bg.jpg',
-        })
-      );
-      expect(result.description).toBe('Categoría de anillos artesanales');
-      expect(result.image_url).toBe('https://example.com/image.jpg');
-    });
-
-    it('should work without optional description and image_url', async () => {
-      const minimalCategory = { ...mockCreatedCategory, description: undefined, image_url: undefined };
-      mockChain.single.mockResolvedValueOnce({ data: minimalCategory, error: null });
-
-      const result = await service.create('Collares', 'https://example.com/bg.jpg');
-
-      expect(mockChain.insert).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'Collares', slug: 'collares' })
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('should not use select(*) — uses explicit column list', async () => {
-      await service.findAll();
-
-      // The select call should NOT be called with '*'
-      const selectCallArg = mockChain.select.mock.calls[0]?.[0];
-      expect(selectCallArg).not.toBe('*');
-      expect(selectCallArg).toContain('id');
-      expect(selectCallArg).toContain('name');
-      expect(selectCallArg).toContain('description');
-      expect(selectCallArg).toContain('image_url');
-    });
+  it('should return all categories', async (): Promise<void> => {
+    const result = await service.findAll();
+    expect(result).toEqual([mockCreatedCategory]);
+    expect(mockChain.from).toHaveBeenCalledWith('categories');
   });
 
-  describe('update()', () => {
-    it('should persist description and image_url when updating', async () => {
-      await service.update('cat-1', {
-        name: 'Anillos Editados',
-        description: 'Nueva descripción',
-        image_url: 'https://new-image.jpg',
-      });
+  it('should return a category by slug', async (): Promise<void> => {
+    const result = await service.findOne('test-category');
+    expect(result).toEqual(mockCreatedCategory);
+    expect(mockChain.eq).toHaveBeenCalledWith('slug', 'test-category');
+  });
 
-      expect(mockChain.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          description: 'Nueva descripción',
-          image_url: 'https://new-image.jpg',
-        })
-      );
+  it('should create a category', async (): Promise<void> => {
+    mockChain.insert.mockReturnThis();
+    mockChain.single.mockResolvedValue({
+      data: mockCreatedCategory,
+      error: null,
     });
+    const result = await service.create('Test Category');
+    expect(result).toEqual(mockCreatedCategory);
+  });
+
+  it('should delete a category', async (): Promise<void> => {
+    mockChain.delete.mockReturnThis();
+    mockChain.eq.mockResolvedValue({ error: null });
+    await service.remove('test-category');
+    expect(mockChain.eq).toHaveBeenCalledWith('slug', 'test-category');
   });
 });

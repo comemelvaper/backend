@@ -73,7 +73,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     private readonly notificationsService: NotificationsService,
   ) {}
 
-  onModuleInit() {
+  onModuleInit(): void {
     // Cleanup expired temp tokens every 5 minutes
     this.cleanupInterval = setInterval(
       () => {
@@ -86,7 +86,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  onModuleDestroy() {
+  onModuleDestroy(): void {
     if (this.cleanupInterval) {
       clearInterval(this.cleanupInterval);
     }

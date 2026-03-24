@@ -3,6 +3,11 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 
+interface UserContext {
+  user?: { id: string; full_name: string; email: string };
+  phone?: string;
+}
+
 @Injectable()
 export class AiAgentService {
   private readonly logger = new Logger(AiAgentService.name);
@@ -20,11 +25,13 @@ export class AiAgentService {
   /**
    * Genera una respuesta inteligente basada en el contexto del negocio.
    */
-  async generateResponse(query: string, userContext?: any): Promise<string> {
-    const userInfo = userContext?.user 
+  async generateResponse(
+    query: string,
+    userContext?: UserContext,
+  ): Promise<string> {
+    const userInfo = userContext?.user
       ? `Estás hablando con ${userContext.user.full_name} (${userContext.user.email}). Sus presupuestos recientes están en el contexto.`
       : 'Es un usuario anónimo o no identificado.';
-
     const systemPrompt = `
 Eres la IA de martaDesigns, una asistente experta en diseño y personalización.
 Tu tono es el de un Senior Architect (15+ años de experiencia), apasionado, directo y paternalista.
@@ -52,22 +59,31 @@ El catálogo tiene categorías dinámicas como "Papelería", "Branding", "Evento
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'system', content: `CONTEXTO ACTUAL DE LA DB:\n${businessContext}` },
+          {
+            role: 'system',
+            content: `CONTEXTO ACTUAL DE LA DB:\n${businessContext}`,
+          },
           { role: 'user', content: query },
         ],
         temperature: 0.7,
       });
 
-      return response.choices[0].message.content || 'Che, se me complicó la respuesta. Probá de nuevo.';
+      return (
+        response.choices[0].message.content ||
+        'Che, se me complicó la respuesta. Probá de nuevo.'
+      );
     } catch (error) {
       this.logger.error('Error con OpenAI:', error);
       return 'Perdoná, loco, el servicio de IA está descansando un poco. Contactá a Marta directo.';
     }
   }
 
-  private async getBusinessContext(query: string, userContext?: any): Promise<string> {
+  private async getBusinessContext(
+    query: string,
+    userContext?: UserContext,
+  ): Promise<string> {
     const client = this.supabase.getClient();
-    
+
     // 1. Buscar productos relacionados
     const { data: products } = await client
       .from('products')
@@ -87,7 +103,13 @@ El catálogo tiene categorías dinámicas como "Papelería", "Branding", "Evento
       .single();
 
     // 4. Si hay usuario, buscar sus presupuestos recientes
-    let userProposals = [];
+    interface UserProposal {
+      title: string;
+      status: string;
+      created_at: string;
+      final_price: number | null;
+    }
+    let userProposals: UserProposal[] = [];
     if (userContext?.user?.id) {
       const { data } = await client
         .from('design_proposals')
@@ -95,7 +117,7 @@ El catálogo tiene categorías dinámicas como "Papelería", "Branding", "Evento
         .eq('user_id', userContext.user.id)
         .order('created_at', { ascending: false })
         .limit(3);
-      userProposals = data || [];
+      userProposals = (data as unknown as UserProposal[]) || [];
     }
 
     return JSON.stringify({
@@ -111,30 +133,37 @@ El catálogo tiene categorías dinámicas como "Papelería", "Branding", "Evento
    */
   async sendProactiveMessage(to: string, message: string): Promise<void> {
     this.logger.log(`Enviando mensaje proactivo a ${to}: ${message}`);
-    
+
     const whatsappToken = this.configService.get<string>('WHATSAPP_API_TOKEN');
-    const phoneNumberId = this.configService.get<string>('WHATSAPP_PHONE_NUMBER_ID');
+    const phoneNumberId = this.configService.get<string>(
+      'WHATSAPP_PHONE_NUMBER_ID',
+    );
 
     if (!whatsappToken || !phoneNumberId) {
-      this.logger.warn('WhatsApp API not configured, skipping proactive message');
+      this.logger.warn(
+        'WhatsApp API not configured, skipping proactive message',
+      );
       return;
     }
 
     try {
       // Ejemplo usando Meta API directamente
-      await fetch(`https://graph.facebook.com/v17.0/${phoneNumberId}/messages`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${whatsappToken}`,
-          'Content-Type': 'application/json',
+      await fetch(
+        `https://graph.facebook.com/v17.0/${phoneNumberId}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${whatsappToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            to,
+            type: 'text',
+            text: { body: message },
+          }),
         },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to,
-          type: 'text',
-          text: { body: message },
-        }),
-      });
+      );
     } catch (error) {
       this.logger.error('Error enviando mensaje a WhatsApp:', error);
     }
@@ -152,7 +181,7 @@ El catálogo tiene categorías dinámicas como "Papelería", "Branding", "Evento
    */
   async processWhatsAppMessage(message: string, from: string): Promise<string> {
     this.logger.log(`Recibido mensaje de WhatsApp de ${from}: ${message}`);
-    
+
     // Aquí podríamos buscar al usuario por teléfono en 'profiles'
     const client = this.supabase.getClient();
     const { data: profile } = await client
@@ -161,8 +190,11 @@ El catálogo tiene categorías dinámicas como "Papelería", "Branding", "Evento
       .eq('phone', from)
       .single();
 
-    const response = await this.generateResponse(message, { user: profile, phone: from });
-    
+    const response = await this.generateResponse(message, {
+      user: profile,
+      phone: from,
+    });
+
     // TODO: Enviar mensaje de vuelta vía Meta API / Twilio
     return response;
   }

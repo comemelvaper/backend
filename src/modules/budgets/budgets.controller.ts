@@ -12,7 +12,12 @@ import {
   UploadedFiles,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
 import { RequestBudgetDto } from './dto/request-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
@@ -140,8 +145,13 @@ export class BudgetsController {
   @Post('upload-images')
   @UseInterceptors(FilesInterceptor('files', 10))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Subir imágenes de referencia para un presupuesto (sin auth)' })
-  @ApiResponse({ status: 201, description: 'Imágenes subidas, devuelve URLs públicas' })
+  @ApiOperation({
+    summary: 'Subir imágenes de referencia para un presupuesto (sin auth)',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Imágenes subidas, devuelve URLs públicas',
+  })
   async uploadImages(
     @UploadedFiles() files: Express.Multer.File[],
   ): Promise<{ urls: string[] }> {
@@ -153,8 +163,13 @@ export class BudgetsController {
    * Solicitar un presupuesto como invitado (sin autenticación).
    */
   @Post('request-guest')
-  @ApiOperation({ summary: 'Solicitar un presupuesto como invitado (sin auth)' })
-  @ApiResponse({ status: 201, description: 'Presupuesto de invitado solicitado' })
+  @ApiOperation({
+    summary: 'Solicitar un presupuesto como invitado (sin auth)',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Presupuesto de invitado solicitado',
+  })
   async requestGuestBudget(
     @Body() dto: RequestGuestBudgetDto,
   ): Promise<Record<string, unknown>> {

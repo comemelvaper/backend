@@ -1,7 +1,6 @@
-import { Controller, Post, Get, Body, Query, Req, Res } from '@nestjs/common';
+import { Controller, Post, Get, Body, Query } from '@nestjs/common';
 import { AiAgentService } from './ai-agent.service';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { Request, Response } from 'express';
 
 @ApiTags('AiAgent')
 @Controller('ai-agent')
@@ -21,14 +20,16 @@ export class AiAgentController {
     @Query('hub.mode') mode: string,
     @Query('hub.verify_token') token: string,
     @Query('hub.challenge') challenge: string,
-  ) {
+  ): string {
     // Aquí validarías el token contra tu ENV
     return challenge;
   }
 
   @Post('whatsapp')
   @ApiOperation({ summary: 'Manejo de mensajes entrantes de WhatsApp' })
-  async handleWhatsApp(@Body() body: any) {
+  async handleWhatsApp(
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ status: string }> {
     // Lógica simplificada para Meta API
     const message = body.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
     if (message) {

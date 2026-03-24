@@ -374,8 +374,12 @@ export class BudgetsService {
       throw new InternalServerErrorException(updateError.message);
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
-    const clientEmail = typedProposal.profiles?.email || typedProposal.guest_email || '';
-    const clientName = typedProposal.profiles?.full_name || typedProposal.guest_name || 'Cliente';
+    const clientEmail =
+      typedProposal.profiles?.email || typedProposal.guest_email || '';
+    const clientName =
+      typedProposal.profiles?.full_name ||
+      typedProposal.guest_name ||
+      'Cliente';
 
     if (status === 'accepted') {
       this.notificationsService
@@ -436,7 +440,7 @@ export class BudgetsService {
 
     const total = count ?? 0;
     return {
-      data: sanitizeBudgets(data as DbDesignProposal[]),
+      data: sanitizeBudgets(data as unknown as DbDesignProposal[]),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -468,7 +472,8 @@ export class BudgetsService {
 
     // Si hay preferencias de diseño, las guardamos en proposed_details para el admin
     const proposedDetails: Record<string, unknown> = {};
-    if (designPreferences) proposedDetails.designPreferences = designPreferences;
+    if (designPreferences)
+      proposedDetails.designPreferences = designPreferences;
     if (designPreference) proposedDetails.designPreference = designPreference;
     if (Object.keys(proposedDetails).length > 0) {
       insertData.proposed_details = proposedDetails;
@@ -514,7 +519,9 @@ export class BudgetsService {
     return sanitizeBudget(data as unknown as DbDesignProposal);
   }
 
-  async createGuestProposal(dto: RequestGuestBudgetDto): Promise<SanitizedBudget> {
+  async createGuestProposal(
+    dto: RequestGuestBudgetDto,
+  ): Promise<SanitizedBudget> {
     const client = this.supabaseService.getClient();
 
     const insertData: Partial<DbDesignProposal> = {
@@ -552,7 +559,12 @@ export class BudgetsService {
 
     // Email de confirmación al guest
     this.notificationsService
-      .sendBudgetRequestConfirmation(dto.guestEmail, dto.guestName, dto.title, pdfUrl)
+      .sendBudgetRequestConfirmation(
+        dto.guestEmail,
+        dto.guestName,
+        dto.title,
+        pdfUrl,
+      )
       .catch((err: Error) =>
         this.logger.error(`Error enviando email a guest: ${err.message}`),
       );
@@ -591,7 +603,9 @@ export class BudgetsService {
         });
 
       if (error) {
-        this.logger.error(`Error subiendo imagen de referencia: ${error.message}`);
+        this.logger.error(
+          `Error subiendo imagen de referencia: ${error.message}`,
+        );
         throw new InternalServerErrorException(
           `Error al subir imagen: ${error.message}`,
         );

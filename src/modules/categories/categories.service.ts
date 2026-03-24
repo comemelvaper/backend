@@ -11,7 +11,8 @@ export interface Category {
   created_at: string;
 }
 
-const CATEGORY_COLUMNS = 'id, name, slug, description, image_url, background_image_url, created_at';
+const CATEGORY_COLUMNS =
+  'id, name, slug, description, image_url, background_image_url, created_at';
 
 @Injectable()
 export class CategoriesService {
@@ -53,7 +54,13 @@ export class CategoriesService {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('categories')
-      .insert({ name: name.trim(), slug, background_image_url, description, image_url })
+      .insert({
+        name: name.trim(),
+        slug,
+        background_image_url,
+        description,
+        image_url,
+      })
       .select(CATEGORY_COLUMNS)
       .single();
     if (error) throw new InternalServerErrorException(error.message);
@@ -62,7 +69,12 @@ export class CategoriesService {
 
   async update(
     id: string,
-    updateData: Partial<Pick<Category, 'name' | 'background_image_url' | 'description' | 'image_url'>>,
+    updateData: Partial<
+      Pick<
+        Category,
+        'name' | 'background_image_url' | 'description' | 'image_url'
+      >
+    >,
   ): Promise<Category> {
     const client = this.supabaseService.getClient();
     const dataToUpdate: Partial<Category> = { ...updateData };

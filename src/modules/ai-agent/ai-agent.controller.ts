@@ -1,11 +1,22 @@
-import { Controller, Post, Get, Body, Query } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Query,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AiAgentService } from './ai-agent.service';
+import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 
 @ApiTags('AiAgent')
 @Controller('ai-agent')
 export class AiAgentController {
-  constructor(private readonly aiAgentService: AiAgentService) {}
+  constructor(
+    private readonly aiAgentService: AiAgentService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Post('query')
   @ApiOperation({ summary: 'Consultar dudas al Agente IA' })
@@ -21,8 +32,11 @@ export class AiAgentController {
     @Query('hub.verify_token') token: string,
     @Query('hub.challenge') challenge: string,
   ): string {
-    // Aquí validarías el token contra tu ENV
-    return challenge;
+    const verifyToken = this.configService.get<string>('WHATSAPP_VERIFY_TOKEN');
+    if (mode === 'subscribe' && token === verifyToken) {
+      return challenge;
+    }
+    throw new UnauthorizedException('Token de verificación inválido');
   }
 
   @Post('whatsapp')

@@ -17,9 +17,14 @@ export class AiAgentService {
     private readonly supabase: SupabaseService,
     private readonly configService: ConfigService,
   ) {
-    this.openai = new OpenAI({
-      apiKey: this.configService.get<string>('OPENAI_API_KEY'),
-    });
+    const apiKey = this.configService.get<string>('OPENAI_API_KEY');
+    if (apiKey) {
+      this.openai = new OpenAI({ apiKey });
+    } else {
+      this.logger.warn(
+        'OPENAI_API_KEY no encontrada. El servicio de IA estará deshabilitado.',
+      );
+    }
   }
 
   /**
@@ -29,6 +34,9 @@ export class AiAgentService {
     query: string,
     userContext?: UserContext,
   ): Promise<string> {
+    if (!this.openai) {
+      return 'Perdoná, loco, el servicio de IA no está configurado. Contactá a Marta directo.';
+    }
     const userInfo = userContext?.user
       ? `Estás hablando con ${userContext.user.full_name} (${userContext.user.email}). Sus presupuestos recientes están en el contexto.`
       : 'Es un usuario anónimo o no identificado.';

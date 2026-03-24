@@ -174,4 +174,14 @@ export class AdminService {
     const { data } = client.storage.from('product-images').getPublicUrl(path);
     return data.publicUrl;
   }
+
+  /**
+   * Sube múltiples imágenes al bucket de productos en paralelo.
+   */
+  async uploadImages(files: Express.Multer.File[]): Promise<string[]> {
+    if (!files || files.length === 0) return [];
+    
+    // Subir en paralelo para optimizar tiempo
+    return Promise.all(files.map(file => this.uploadImage(file)));
+  }
 }

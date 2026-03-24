@@ -7,6 +7,7 @@ import {
   Query,
   UseGuards,
   UploadedFile,
+  UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
 import {
@@ -15,7 +16,7 @@ import {
   ApiResponse,
   ApiConsumes,
 } from '@nestjs/swagger';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { AdminService } from './admin.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import {
@@ -97,5 +98,16 @@ export class AdminController {
   ): Promise<{ url: string }> {
     const url = await this.adminService.uploadImage(file);
     return { url };
+  }
+
+  @Post('upload-multiple')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Subir múltiples imágenes al bucket (máx 10)' })
+  async uploadFiles(
+    @UploadedFiles() files: Express.Multer.File[],
+  ): Promise<{ urls: string[] }> {
+    const urls = await this.adminService.uploadImages(files);
+    return { urls };
   }
 }

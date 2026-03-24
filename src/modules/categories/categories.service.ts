@@ -52,7 +52,7 @@ export class CategoriesService {
   }
 
   async update(
-    slug: string,
+    id: string,
     updateData: Partial<Pick<Category, 'name' | 'background_image_url'>>,
   ): Promise<Category> {
     const client = this.supabaseService.getClient();
@@ -69,7 +69,7 @@ export class CategoriesService {
     const { data, error } = await client
       .from('categories')
       .update(dataToUpdate)
-      .eq('slug', slug)
+      .eq('id', id)
       .select()
       .single();
     if (error) throw new InternalServerErrorException(error.message);

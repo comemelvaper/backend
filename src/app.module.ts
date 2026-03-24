@@ -14,6 +14,9 @@ import { CouponsModule } from './modules/coupons/coupons.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { SiteConfigModule } from './modules/site-config/site-config.module';
+import { ProfilesModule } from './modules/profiles/profiles.module';
+import { PromosModule } from './modules/promos/promos.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
@@ -35,6 +38,9 @@ import { StructuredLoggerService } from './common/services/logger.service';
     AdminModule,
     NotificationsModule,
     CategoriesModule,
+    SiteConfigModule,
+    ProfilesModule,
+    PromosModule,
   ],
   controllers: [AppController],
   providers: [

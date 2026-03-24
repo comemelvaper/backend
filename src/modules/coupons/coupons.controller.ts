@@ -30,6 +30,15 @@ export class CouponsController {
     return this.couponsService.findActive();
   }
 
+  @Get('category/:categoryId')
+  @ApiOperation({ summary: 'Get active coupons for a category' })
+  @ApiResponse({ status: 200, description: 'List of active coupons' })
+  async findByCategory(
+    @Param('categoryId') categoryId: string,
+  ): Promise<DbCoupon[]> {
+    return this.couponsService.findByCategory(categoryId);
+  }
+
   @Get()
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'List all coupons (Admin)' })

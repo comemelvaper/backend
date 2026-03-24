@@ -110,3 +110,18 @@ export interface DbCoupon {
   active: boolean;
   created_at: string;
 }
+
+export interface DbSiteConfig {
+  key: string;
+  value: string;
+  updated_at: string;
+}
+
+export interface DbPromo {
+  id: string;
+  coupon_code: string | null;
+  text_es: string;
+  text_en: string;
+  active: boolean;
+  created_at: string;
+}

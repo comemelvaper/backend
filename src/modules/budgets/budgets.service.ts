@@ -420,6 +420,8 @@ export class BudgetsService {
     title: string,
     description: string,
     productId?: string,
+    designFileUrl?: string,
+    designPreferences?: string,
   ): Promise<SanitizedBudget> {
     const client = this.supabaseService.getClient();
 
@@ -430,16 +432,39 @@ export class BudgetsService {
       status: 'requested',
     };
     if (productId) insertData.product_id = productId;
+    if (designFileUrl) insertData.design_file_url = designFileUrl;
+    
+    // Si hay preferencias de diseño, las guardamos en proposed_details para el admin
+    if (designPreferences) {
+      insertData.proposed_details = { designPreferences };
+    }
 
     const { data, error } = await client
       .from('design_proposals')
       .insert(insertData)
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(email, full_name)',
       )
       .single();
 
     if (error) throw new InternalServerErrorException(error.message);
-    return sanitizeBudget(data as DbDesignProposal);
+
+    const typedProposal = data as unknown as ProposalWithProfile;
+    const clientEmail = typedProposal.profiles?.email || '';
+    const clientName = typedProposal.profiles?.full_name || 'Cliente';
+
+    // Notificamos al cliente
+    this.notificationsService
+      .sendBudgetRequested(clientEmail, clientName, title)
+      .catch((err) => this.logger.error(`Error enviando auto-reply: ${err.message}`));
+
+    // Notificamos al admin
+    this.notificationsService
+      .sendAdminNotification(
+        `Nuevo presupuesto solicitado por ${clientName} (${clientEmail}): "${title}"`,
+      )
+      .catch((err) => this.logger.error(`Error enviando aviso admin: ${err.message}`));
+
+    return sanitizeBudget(data as unknown as DbDesignProposal);
   }
 }

@@ -50,6 +50,8 @@ export class BudgetsController {
       dto.title,
       dto.description,
       dto.productId,
+      dto.designFileUrl,
+      dto.designPreferences,
     );
   }
 

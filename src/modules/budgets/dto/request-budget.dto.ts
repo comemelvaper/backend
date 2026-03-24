@@ -18,4 +18,18 @@ export class RequestBudgetDto {
   @IsOptional()
   @IsString()
   productId?: string;
+
+  @ApiPropertyOptional({
+    description: 'URL del archivo de diseño adjunto (opcional)',
+  })
+  @IsOptional()
+  @IsString()
+  designFileUrl?: string;
+
+  @ApiPropertyOptional({
+    description: 'Preferencias de diseño en formato JSON stringified (opcional)',
+  })
+  @IsOptional()
+  @IsString()
+  designPreferences?: string;
 }

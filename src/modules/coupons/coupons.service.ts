@@ -47,7 +47,31 @@ export class CouponsService {
     if (error) throw new InternalServerErrorException(error.message);
 
     // Filtro adicional de usos en memoria (o rpc si quisiéramos ser pro)
-    return (data as DbCoupon[]).filter(
+    return (data as DbCoupon[] || []).filter(
+      (c) => c.max_uses === null || (c.current_uses ?? 0) < c.max_uses,
+    );
+  }
+
+  /**
+   * Obtiene cupones activos para una categoría.
+   */
+  async findByCategory(categoryId: string): Promise<DbCoupon[]> {
+    const client = this.supabaseService.getClient();
+    const now = new Date().toISOString();
+
+    const { data, error } = await client
+      .from('coupons')
+      .select(
+        'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses',
+      )
+      .eq('active', true)
+      .eq('category_id', categoryId)
+      .or(`expiry_date.is.null,expiry_date.gt.${now}`)
+      .order('created_at', { ascending: false });
+
+    if (error) throw new InternalServerErrorException(error.message);
+
+    return (data as DbCoupon[] || []).filter(
       (c) => c.max_uses === null || (c.current_uses ?? 0) < c.max_uses,
     );
   }

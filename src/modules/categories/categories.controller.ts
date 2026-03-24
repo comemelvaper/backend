@@ -42,16 +42,16 @@ export class CategoriesController {
     return this.categoriesService.create(dto.name, dto.background_image_url);
   }
 
-  @Patch(':slug')
+  @Patch(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Actualizar una categoría (Admin)' })
   @ApiResponse({ status: 200, description: 'Categoría actualizada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async update(
-    @Param('slug') slug: string,
+    @Param('id') id: string,
     @Body() dto: UpdateCategoryDto,
   ): Promise<Category> {
-    return this.categoriesService.update(slug, dto);
+    return this.categoriesService.update(id, dto);
   }
 
   @Delete(':slug')

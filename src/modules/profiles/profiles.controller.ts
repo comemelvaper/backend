@@ -1,0 +1,55 @@
+import { Controller, Get, Post, Patch, Body, UseGuards, Req } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ProfilesService } from './profiles.service';
+import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { CreateProposalDto } from './dto/create-proposal.dto';
+import { DbProfile, DbDesignProposal } from '../../common/interfaces/database.interfaces';
+
+interface AuthenticatedRequest extends Request {
+  user: {
+    id: string;
+    email: string;
+  };
+}
+
+@ApiTags('Profiles')
+@Controller('profiles')
+@UseGuards(SupabaseAuthGuard)
+export class ProfilesController {
+  constructor(private readonly profilesService: ProfilesService) {}
+
+  @Get('me')
+  @ApiOperation({ summary: 'Obtener el perfil del usuario autenticado' })
+  @ApiResponse({ status: 200, description: 'Perfil recuperado exitosamente' })
+  async getMyProfile(@Req() req: AuthenticatedRequest): Promise<DbProfile> {
+    return this.profilesService.getProfile(req.user.id);
+  }
+
+  @Patch('me')
+  @ApiOperation({ summary: 'Actualizar el perfil del usuario autenticado' })
+  @ApiResponse({ status: 200, description: 'Perfil actualizado exitosamente' })
+  async updateMyProfile(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateProfileDto,
+  ): Promise<DbProfile> {
+    return this.profilesService.updateProfile(req.user.id, dto);
+  }
+
+  @Get('me/proposals')
+  @ApiOperation({ summary: 'Obtener propuestas de diseño del usuario' })
+  @ApiResponse({ status: 200, description: 'Propuestas recuperadas' })
+  async getMyProposals(@Req() req: AuthenticatedRequest): Promise<DbDesignProposal[]> {
+    return this.profilesService.getProposals(req.user.id);
+  }
+
+  @Post('me/proposals')
+  @ApiOperation({ summary: 'Crear una nueva propuesta de diseño' })
+  @ApiResponse({ status: 201, description: 'Propuesta creada' })
+  async createMyProposal(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateProposalDto,
+  ): Promise<DbDesignProposal> {
+    return this.profilesService.createProposal(req.user.id, dto);
+  }
+}

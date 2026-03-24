@@ -17,6 +17,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { SiteConfigModule } from './modules/site-config/site-config.module';
 import { ProfilesModule } from './modules/profiles/profiles.module';
 import { PromosModule } from './modules/promos/promos.module';
+import { UploadModule } from './modules/upload/upload.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
@@ -36,6 +37,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     BudgetsModule,
     CouponsModule,
     AdminModule,
+    UploadModule,
     NotificationsModule,
     CategoriesModule,
     SiteConfigModule,

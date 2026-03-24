@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { AuthService } from '../auth/auth.service';
+import { UploadService } from '../upload/upload.service';
 
 describe('AdminController', () => {
   let controller: AdminController;
@@ -19,6 +20,11 @@ describe('AdminController', () => {
     validateSession: jest.fn(),
   };
 
+  const mockUploadService = {
+    uploadClientFile: jest.fn(),
+    uploadBudgetFile: jest.fn(),
+  };
+
   beforeEach(async () => {
     module = await Test.createTestingModule({
       controllers: [AdminController],
@@ -30,6 +36,10 @@ describe('AdminController', () => {
         {
           provide: AuthService,
           useValue: mockAuthService,
+        },
+        {
+          provide: UploadService,
+          useValue: mockUploadService,
         },
       ],
     }).compile();

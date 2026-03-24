@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { AdminService } from './admin.service';
+import { UploadService } from '../upload/upload.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import {
   PaginationDto,
@@ -47,7 +48,10 @@ interface CustomerHistoryResponse {
 @Controller('admin')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly uploadService: UploadService,
+  ) {}
 
   @Get('customers')
   @ApiOperation({ summary: 'Listar todos los clientes (admin, paginado)' })
@@ -109,5 +113,17 @@ export class AdminController {
   ): Promise<{ urls: string[] }> {
     const urls = await this.adminService.uploadImages(files);
     return { urls };
+  }
+
+  @Post('upload-budget')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Subir archivo de presupuesto al bucket (admin)' })
+  @ApiResponse({ status: 201, description: 'URL pública del archivo subido' })
+  async uploadBudgetFile(
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<{ url: string }> {
+    const url = await this.uploadService.uploadBudgetFile(file);
+    return { url };
   }
 }

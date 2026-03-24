@@ -1,0 +1,52 @@
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { SupabaseService } from '../../common/supabase/supabase.service';
+
+@Injectable()
+export class UploadService {
+  constructor(private readonly supabaseService: SupabaseService) {}
+
+  async uploadClientFile(file: Express.Multer.File): Promise<string> {
+    const client = this.supabaseService.getClient();
+    const ext = file.originalname.split('.').pop();
+    const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
+    const path = `client-designs/${fileName}`;
+
+    const { error } = await client.storage
+      .from('client-designs')
+      .upload(path, file.buffer, {
+        contentType: file.mimetype,
+        upsert: false,
+      });
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Error al subir archivo de cliente: ${error.message}`,
+      );
+    }
+
+    return path;
+  }
+
+  async uploadBudgetFile(file: Express.Multer.File): Promise<string> {
+    const client = this.supabaseService.getClient();
+    const ext = file.originalname.split('.').pop();
+    const fileName = `manual_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
+    const path = `finalized/${fileName}`;
+
+    const { error } = await client.storage
+      .from('budgets')
+      .upload(path, file.buffer, {
+        contentType: file.mimetype,
+        upsert: false,
+      });
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Error al subir archivo de presupuesto: ${error.message}`,
+      );
+    }
+
+    const { data } = client.storage.from('budgets').getPublicUrl(path);
+    return data.publicUrl;
+  }
+}

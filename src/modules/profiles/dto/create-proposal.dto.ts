@@ -12,7 +12,10 @@ export class CreateProposalDto {
   @IsNotEmpty()
   description: string;
 
-  @ApiProperty({ description: 'Detalles adicionales propuestos', required: false })
+  @ApiProperty({
+    description: 'Detalles adicionales propuestos',
+    required: false,
+  })
   @IsObject()
   @IsOptional()
   proposed_details?: Record<string, unknown>;

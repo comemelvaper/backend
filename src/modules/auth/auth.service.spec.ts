@@ -26,22 +26,22 @@ describe('AuthService', () => {
   let service: AuthService;
   let supabase: MockSupabase;
   let notifications: Partial<NotificationsService>;
+  let module: TestingModule;
 
   beforeEach(async () => {
-    const mockClient: MockSupabaseClient = {
-      auth: {
-        signInWithPassword: jest.fn(),
-        signUp: jest.fn(),
-        getUser: jest.fn(),
-      },
-      from: jest.fn().mockReturnThis(),
-      insert: jest.fn().mockReturnThis(),
-      select: jest.fn().mockReturnThis(),
-      single: jest.fn(),
-    };
-
+    // ... (mock setups)
     supabase = {
-      getClient: jest.fn().mockReturnValue(mockClient),
+      getClient: jest.fn().mockReturnValue({
+        auth: {
+          signInWithPassword: jest.fn(),
+          signUp: jest.fn(),
+          getUser: jest.fn(),
+        },
+        from: jest.fn().mockReturnThis(),
+        insert: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        single: jest.fn(),
+      } as any),
     };
 
     notifications = {
@@ -49,7 +49,7 @@ describe('AuthService', () => {
       sendNotification: jest.fn().mockResolvedValue({}),
     };
 
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: SupabaseService, useValue: supabase },
@@ -58,6 +58,10 @@ describe('AuthService', () => {
     }).compile();
 
     service = module.get<AuthService>(AuthService);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {

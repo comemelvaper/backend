@@ -433,7 +433,7 @@ export class BudgetsService {
     };
     if (productId) insertData.product_id = productId;
     if (designFileUrl) insertData.design_file_url = designFileUrl;
-    
+
     // Si hay preferencias de diseño, las guardamos en proposed_details para el admin
     if (designPreferences) {
       insertData.proposed_details = { designPreferences };
@@ -456,14 +456,18 @@ export class BudgetsService {
     // Notificamos al cliente
     this.notificationsService
       .sendBudgetRequested(clientEmail, clientName, title)
-      .catch((err) => this.logger.error(`Error enviando auto-reply: ${err.message}`));
+      .catch((err) =>
+        this.logger.error(`Error enviando auto-reply: ${err.message}`),
+      );
 
     // Notificamos al admin
     this.notificationsService
       .sendAdminNotification(
         `Nuevo presupuesto solicitado por ${clientName} (${clientEmail}): "${title}"`,
       )
-      .catch((err) => this.logger.error(`Error enviando aviso admin: ${err.message}`));
+      .catch((err) =>
+        this.logger.error(`Error enviando aviso admin: ${err.message}`),
+      );
 
     return sanitizeBudget(data as unknown as DbDesignProposal);
   }

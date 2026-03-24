@@ -8,12 +8,12 @@ export class SiteConfigService {
 
   async getAllConfig(): Promise<DbSiteConfig[]> {
     const client = this.supabase.getClient();
-    const { data, error } = await client
-      .from('site_config')
-      .select('*');
+    const { data, error } = await client.from('site_config').select('*');
 
     if (error) {
-      throw new InternalServerErrorException(`Error al obtener configuración: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error al obtener configuración: ${error.message}`,
+      );
     }
 
     return (data ?? []) as DbSiteConfig[];
@@ -29,7 +29,9 @@ export class SiteConfigService {
 
     if (error) {
       if (error.code === 'PGRST116') return null;
-      throw new InternalServerErrorException(`Error al obtener configuración (${key}): ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error al obtener configuración (${key}): ${error.message}`,
+      );
     }
 
     return data?.value || null;

@@ -4,9 +4,10 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 
 describe('AdminService', () => {
   let service: AdminService;
+  let module: TestingModule;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         AdminService,
         {
@@ -19,6 +20,10 @@ describe('AdminService', () => {
     }).compile();
 
     service = module.get<AdminService>(AdminService);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {

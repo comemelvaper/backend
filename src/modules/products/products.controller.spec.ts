@@ -5,8 +5,10 @@ import { AuthService } from '../auth/auth.service';
 
 describe('ProductsController', () => {
   let controller: ProductsController;
+  let module: TestingModule;
 
   const mockProductsService = {
+    // ... (mock methods)
     findAllPaginated: jest.fn(),
     findOne: jest.fn(),
     create: jest.fn(),
@@ -19,7 +21,7 @@ describe('ProductsController', () => {
   };
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       controllers: [ProductsController],
       providers: [
         {
@@ -34,6 +36,10 @@ describe('ProductsController', () => {
     }).compile();
 
     controller = module.get<ProductsController>(ProductsController);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {

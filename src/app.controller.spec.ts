@@ -5,9 +5,10 @@ import { SupabaseService } from './common/supabase/supabase.service';
 
 describe('AppController', () => {
   let appController: AppController;
+  let app: TestingModule;
 
   beforeEach(async () => {
-    const app: TestingModule = await Test.createTestingModule({
+    app = await Test.createTestingModule({
       controllers: [AppController],
       providers: [
         AppService,
@@ -21,6 +22,10 @@ describe('AppController', () => {
     }).compile();
 
     appController = app.get<AppController>(AppController);
+  });
+
+  afterEach(async () => {
+    await app.close();
   });
 
   describe('root', () => {

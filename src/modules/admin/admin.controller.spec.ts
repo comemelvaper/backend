@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 
 describe('AdminController', () => {
   let controller: AdminController;
+  let module: TestingModule;
 
   const mockAdminService = {
     getAllCustomersPaginated: jest.fn(),
@@ -19,7 +20,7 @@ describe('AdminController', () => {
   };
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       controllers: [AdminController],
       providers: [
         {
@@ -34,6 +35,10 @@ describe('AdminController', () => {
     }).compile();
 
     controller = module.get<AdminController>(AdminController);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {

@@ -6,9 +6,10 @@ import { AuditService } from '../../common/services/audit.service';
 
 describe('BudgetsService', () => {
   let service: BudgetsService;
+  let module: TestingModule;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         BudgetsService,
         {
@@ -33,6 +34,10 @@ describe('BudgetsService', () => {
     }).compile();
 
     service = module.get<BudgetsService>(BudgetsService);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {

@@ -4,7 +4,10 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 
 describe('ProductsService', () => {
   let service: ProductsService;
+  let module: TestingModule;
+
   const mockSupabaseClient = {
+    // ... (mock methods)
     from: jest.fn().mockReturnThis(),
     select: jest.fn().mockReturnThis(),
     order: jest
@@ -13,7 +16,7 @@ describe('ProductsService', () => {
   };
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         ProductsService,
         {
@@ -24,6 +27,10 @@ describe('ProductsService', () => {
     }).compile();
 
     service = module.get<ProductsService>(ProductsService);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {

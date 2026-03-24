@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { PromosService } from './promos.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -39,7 +48,7 @@ export class PromosController {
   @ApiResponse({ status: 200, description: 'Promoción actualizada' })
   async updatePromo(
     @Param('id') id: string,
-    @Body() dto: UpdatePromoDto
+    @Body() dto: UpdatePromoDto,
   ): Promise<DbPromo> {
     return this.promosService.updatePromo(id, dto);
   }

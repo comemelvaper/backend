@@ -23,7 +23,9 @@ export class AiAgentService {
       return 'No encontré productos específicos, pero Marta puede diseñarlo a tu medida.';
     }
 
-    const products = data.map(p => `${p.name} (${p.price} EUR): ${p.description}`).join('\n');
+    const products = data
+      .map((p) => `${p.name} (${p.price} EUR): ${p.description}`)
+      .join('\n');
     return `Tenemos estas opciones para ti:\n${products}`;
   }
 

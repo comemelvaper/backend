@@ -1,10 +1,21 @@
-import { Controller, Get, Post, Patch, Body, UseGuards, Req } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ProfilesService } from './profiles.service';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CreateProposalDto } from './dto/create-proposal.dto';
-import { DbProfile, DbDesignProposal } from '../../common/interfaces/database.interfaces';
+import {
+  DbProfile,
+  DbDesignProposal,
+} from '../../common/interfaces/database.interfaces';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -39,7 +50,9 @@ export class ProfilesController {
   @Get('me/proposals')
   @ApiOperation({ summary: 'Obtener propuestas de diseño del usuario' })
   @ApiResponse({ status: 200, description: 'Propuestas recuperadas' })
-  async getMyProposals(@Req() req: AuthenticatedRequest): Promise<DbDesignProposal[]> {
+  async getMyProposals(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<DbDesignProposal[]> {
     return this.profilesService.getProposals(req.user.id);
   }
 

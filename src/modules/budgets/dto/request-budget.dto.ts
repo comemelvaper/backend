@@ -27,7 +27,8 @@ export class RequestBudgetDto {
   designFileUrl?: string;
 
   @ApiPropertyOptional({
-    description: 'Preferencias de diseño en formato JSON stringified (opcional)',
+    description:
+      'Preferencias de diseño en formato JSON stringified (opcional)',
   })
   @IsOptional()
   @IsString()

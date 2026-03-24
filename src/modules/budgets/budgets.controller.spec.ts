@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 
 describe('BudgetsController', () => {
   let controller: BudgetsController;
+  let module: TestingModule;
 
   const mockBudgetsService = {
     createProposal: jest.fn(),
@@ -20,7 +21,7 @@ describe('BudgetsController', () => {
   };
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       controllers: [BudgetsController],
       providers: [
         {
@@ -35,6 +36,10 @@ describe('BudgetsController', () => {
     }).compile();
 
     controller = module.get<BudgetsController>(BudgetsController);
+  });
+
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {

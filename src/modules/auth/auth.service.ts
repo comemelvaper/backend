@@ -4,6 +4,8 @@ import {
   InternalServerErrorException,
   BadRequestException,
   Logger,
+  OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import * as QRCode from 'qrcode';
@@ -55,31 +57,40 @@ export interface Enable2FAResult {
   message: string;
 }
 
-// In-memory store for temp tokens (short-lived, for 2FA verification during login)
-const tempTokenStore = new Map<
-  string,
-  { userId: string; accessToken: string; expiresAt: number }
->();
-
-// Cleanup expired temp tokens every 5 minutes
-setInterval(
-  () => {
-    const now = Date.now();
-    for (const [key, value] of tempTokenStore) {
-      if (value.expiresAt < now) tempTokenStore.delete(key);
-    }
-  },
-  5 * 60 * 1000,
-);
-
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthService.name);
+  private cleanupInterval: NodeJS.Timeout;
+
+  // In-memory store for temp tokens (short-lived, for 2FA verification during login)
+  private readonly tempTokenStore = new Map<
+    string,
+    { userId: string; accessToken: string; expiresAt: number }
+  >();
 
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  onModuleInit() {
+    // Cleanup expired temp tokens every 5 minutes
+    this.cleanupInterval = setInterval(
+      () => {
+        const now = Date.now();
+        for (const [key, value] of this.tempTokenStore) {
+          if (value.expiresAt < now) this.tempTokenStore.delete(key);
+        }
+      },
+      5 * 60 * 1000,
+    );
+  }
+
+  onModuleDestroy() {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+    }
+  }
 
   /**
    * Registro Profesional 10/10:
@@ -180,7 +191,9 @@ export class AuthService {
       if (error.message.includes('Invalid login credentials')) {
         throw new UnauthorizedException('Credenciales inválidas');
       }
-      throw new UnauthorizedException('Error en la operación. Intenta de nuevo más tarde.');
+      throw new UnauthorizedException(
+        'Error en la operación. Intenta de nuevo más tarde.',
+      );
     }
 
     if (!data.user || !data.session) {
@@ -193,7 +206,7 @@ export class AuthService {
     if (profile.two_factor_enabled) {
       // Generate a short-lived temp token for 2FA verification
       const tempToken = crypto.randomBytes(32).toString('hex');
-      tempTokenStore.set(tempToken, {
+      this.tempTokenStore.set(tempToken, {
         userId: data.user.id,
         accessToken: data.session.access_token,
         expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
@@ -425,9 +438,9 @@ export class AuthService {
    */
   async verify2FA(tempToken: string, token: string): Promise<AuthResult> {
     // Validate temp token
-    const stored = tempTokenStore.get(tempToken);
+    const stored = this.tempTokenStore.get(tempToken);
     if (!stored || stored.expiresAt < Date.now()) {
-      tempTokenStore.delete(tempToken);
+      this.tempTokenStore.delete(tempToken);
       throw new UnauthorizedException(
         'Token temporal expirado. Iniciá sesión de nuevo.',
       );
@@ -475,7 +488,7 @@ export class AuthService {
     }
 
     // Clean up temp token
-    tempTokenStore.delete(tempToken);
+    this.tempTokenStore.delete(tempToken);
 
     // Get user data from Supabase
     const client = this.supabaseService.getClient();

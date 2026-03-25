@@ -2,10 +2,13 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Body,
   Param,
   Query,
   UseGuards,
+  HttpCode,
+  HttpStatus,
   UploadedFile,
   UploadedFiles,
   UseInterceptors,
@@ -72,6 +75,14 @@ export class AdminController {
     @Param('id') id: string,
   ): Promise<CustomerHistoryResponse> {
     return this.adminService.getCustomerHistory(id);
+  }
+
+  @Delete('users/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Eliminar usuario de auth y su perfil (admin)' })
+  @ApiResponse({ status: 204, description: 'Usuario eliminado' })
+  async deleteUser(@Param('id') id: string): Promise<void> {
+    return this.adminService.deleteUser(id);
   }
 
   @Get('config/:key')

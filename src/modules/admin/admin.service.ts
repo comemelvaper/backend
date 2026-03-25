@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type {
@@ -32,7 +33,28 @@ interface CustomerHistoryResponse {
 
 @Injectable()
 export class AdminService {
+  private readonly logger = new Logger(AdminService.name);
+
   constructor(private readonly supabaseService: SupabaseService) {}
+
+  /**
+   * Elimina un usuario de auth + su perfil en cascada.
+   * Usa service_role para poder llamar auth.admin.deleteUser().
+   */
+  async deleteUser(userId: string): Promise<void> {
+    const { error } = await this.supabaseService
+      .getAdminClient()
+      .auth.admin.deleteUser(userId);
+
+    if (error) {
+      this.logger.error(`Error deleting user ${userId}: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error al eliminar usuario: ${error.message}`,
+      );
+    }
+
+    this.logger.log(`User ${userId} deleted by admin`);
+  }
 
   /**
    * Vista 360 del Cliente: Consolida toda la actividad del usuario.

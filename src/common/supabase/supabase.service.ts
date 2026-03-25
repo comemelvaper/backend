@@ -6,14 +6,13 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 export class SupabaseService {
   private readonly logger = new Logger(SupabaseService.name);
   private clientInstance: SupabaseClient;
+  private adminClientInstance: SupabaseClient;
 
   constructor(private readonly configService: ConfigService) {}
 
   /**
-   * Returns a Supabase admin client that ALWAYS uses the service_role key.
-   * persistSession: false prevents auth operations (signIn, signUp) from
-   * mutating the client's internal session state — which would cause
-   * subsequent DB queries to use a user token instead of service_role.
+   * Returns a Supabase client using the anon/public key.
+   * Subject to RLS policies. Use for public/authenticated reads.
    */
   getClient(): SupabaseClient {
     if (this.clientInstance) return this.clientInstance;
@@ -29,9 +28,33 @@ export class SupabaseService {
       },
     );
 
-    this.logger.log(
-      'Supabase Admin Client Initialized (service_role, no session persistence)',
-    );
+    this.logger.log('Supabase Client Initialized (anon/public key)');
     return this.clientInstance;
+  }
+
+  /**
+   * Returns a Supabase admin client using the service_role key.
+   * Bypasses ALL RLS policies. Use ONLY for server-side admin mutations
+   * (INSERT, UPDATE, DELETE) that must not be restricted by RLS.
+   * persistSession: false prevents auth state mutation between requests.
+   */
+  getAdminClient(): SupabaseClient {
+    if (this.adminClientInstance) return this.adminClientInstance;
+
+    this.adminClientInstance = createClient(
+      this.configService.get<string>('SUPABASE_URL', ''),
+      this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY', ''),
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      },
+    );
+
+    this.logger.log(
+      'Supabase Admin Client Initialized (service_role, RLS bypass)',
+    );
+    return this.adminClientInstance;
   }
 }

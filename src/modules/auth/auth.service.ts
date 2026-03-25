@@ -189,7 +189,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         );
       }
       if (error.message.includes('Invalid login credentials')) {
-        throw new UnauthorizedException('Credenciales inválidas');
+        throw new UnauthorizedException('Email o credenciales inválidas');
       }
       throw new UnauthorizedException(
         'Error en la operación. Intenta de nuevo más tarde.',

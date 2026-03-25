@@ -337,14 +337,47 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
   async resendVerification(email: string): Promise<{ message: string }> {
     const client = this.supabaseService.getClient();
-    const { error } = await client.auth.resend({
-      type: 'signup',
-      email,
-      options: {
-        emailRedirectTo: 'https://marta-web-seven.vercel.app/profile',
-      },
-    });
-    if (error) this.logger.warn(`Resend verification error: ${error.message}`);
+
+    // 1. Recuperar el nombre del usuario desde el perfil
+    const { data: profileData } = await client
+      .from('profiles')
+      .select('full_name')
+      .eq('email', email)
+      .maybeSingle();
+
+    const name = profileData?.full_name ?? email;
+
+    // 2. Generar el link de verificación oficial vía Admin API.
+    // Se usa 'magiclink' porque 'signup' requiere password (que no se almacena en backend).
+    // Al hacer click, Supabase confirma el email y autentica al usuario directamente.
+    const { data: linkData, error: linkError } =
+      await client.auth.admin.generateLink({
+        type: 'magiclink',
+        email,
+        options: {
+          redirectTo: 'https://marta-web-seven.vercel.app/profile',
+        },
+      });
+
+    if (linkError || !linkData?.properties?.action_link) {
+      this.logger.warn(
+        `resendVerification: error generando link para ${email}: ${linkError?.message}`,
+      );
+      // Respuesta genérica para evitar enumeración de emails
+      return {
+        message: 'Si el email existe, se reenviará el correo de verificación.',
+      };
+    }
+
+    // 3. Enviar el email personalizado vía Resend
+    await this.notificationsService
+      .sendVerificationEmail(email, name, linkData.properties.action_link)
+      .catch((e) =>
+        this.logger.error(
+          `resendVerification: error enviando email a ${email}: ${e}`,
+        ),
+      );
+
     return {
       message: 'Si el email existe, se reenviará el correo de verificación.',
     };

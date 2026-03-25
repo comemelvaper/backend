@@ -46,7 +46,7 @@ describe('AuthService', () => {
 
     notifications = {
       sendVerificationEmail: jest.fn().mockResolvedValue({}),
-      sendNotification: jest.fn().mockResolvedValue({}),
+      sendAdminNotification: jest.fn().mockResolvedValue({}),
     };
 
     module = await Test.createTestingModule({

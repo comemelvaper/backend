@@ -77,6 +77,19 @@ export class ProductsService {
     return data as DbProduct;
   }
 
+  async findBySlug(slug: string): Promise<DbProduct> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client
+      .from('products')
+      .select(
+        'id, name, description, price, category, images, stock, created_at, updated_at',
+      )
+      .eq('slug', slug)
+      .single();
+    if (error) throw new InternalServerErrorException(error.message);
+    return data as DbProduct;
+  }
+
   /**
    * Crea un nuevo producto.
    */

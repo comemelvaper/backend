@@ -51,6 +51,14 @@ export class ProductsController {
     return sanitizeProduct(product);
   }
 
+  @Get('slug/:slug')
+  @ApiOperation({ summary: 'Obtener un producto por slug' })
+  @ApiResponse({ status: 200, description: 'Detalle del producto' })
+  async findBySlug(@Param('slug') slug: string): Promise<SanitizedProduct> {
+    const product = await this.productsService.findBySlug(slug);
+    return sanitizeProduct(product);
+  }
+
   @Post()
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear producto (admin)' })

@@ -93,7 +93,6 @@ export class NotificationsService {
     clientName: string,
     title: string,
     pdfUrl: string,
-    phone?: string,
   ): Promise<void> {
     const { subject, html } = EmailTemplates.budgetReady(
       clientName,
@@ -117,7 +116,6 @@ export class NotificationsService {
     orderId: string,
     total: number,
     items: { name: string; quantity: number; price: number }[],
-    phone?: string,
   ): Promise<void> {
     const { subject, html } = EmailTemplates.orderConfirmation(
       name,

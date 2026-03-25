@@ -34,7 +34,7 @@ export class InvoicesService {
     // 1. Cabecera Premium
     doc.setFontSize(22);
     doc.setTextColor(15, 23, 42); // Navy blue
-    doc.text('martaDesigns', 20, 20);
+    doc.text('Marta Subliarte', 20, 20);
 
     doc.setFontSize(10);
     doc.setTextColor(100);

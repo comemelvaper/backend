@@ -12,7 +12,7 @@ function baseTemplate(content: string): string {
       <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
         <!-- Header -->
         <tr><td style="background: ${BRAND_COLOR}; padding: 32px 40px; text-align: center;">
-          <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 900; letter-spacing: -0.5px;">martaDesigns</h1>
+          <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 900; letter-spacing: -0.5px;">Marta Subliarte</h1>
         </td></tr>
         <!-- Content -->
         <tr><td style="padding: 40px;">
@@ -23,7 +23,7 @@ function baseTemplate(content: string): string {
           <div style="margin-bottom: 16px;">
             <a href="https://wa.me/34676791445?text=Hola%20Marta,%20vengo%20de%20un%20email" style="display: inline-block; padding: 10px 20px; background: #25D366; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">Contactar por WhatsApp</a>
           </div>
-          <p style="margin: 0; font-size: 12px; color: #94a3b8;">martaDesigns - Hecho con amor</p>
+          <p style="margin: 0; font-size: 12px; color: #94a3b8;">Marta Subliarte - Hecho con amor</p>
           <p style="margin: 4px 0 0; font-size: 11px; color: #cbd5e1;">Este email fue enviado a {{ email }}. Si no esperabas este mensaje, puedes ignorarlo.</p>
         </td></tr>
       </table>
@@ -40,10 +40,10 @@ function ctaButton(text: string, url: string): string {
 export const EmailTemplates = {
   welcomeRegistration(name: string): { subject: string; html: string } {
     return {
-      subject: 'Bienvenido/a a martaDesigns',
+      subject: 'Bienvenido/a a Marta Subliarte',
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Bienvenido/a a martaDesigns. Estamos encantados de tenerte.</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Bienvenido/a a Marta Subliarte. Estamos encantados de tenerte.</p>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Explora nuestro catálogo y descubre piezas únicas diseñadas con amor.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Explorar Catálogo', 'https://marta-web-seven.vercel.app')}
@@ -57,10 +57,10 @@ export const EmailTemplates = {
     link: string,
   ): { subject: string; html: string } {
     return {
-      subject: 'Confirma tu cuenta en martaDesigns',
+      subject: 'Confirma tu cuenta en Marta Subliarte',
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">¡Casi listo, ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Gracias por registrarte en martaDesigns. Para empezar a usar tu cuenta, por favor confirma tu dirección de correo electrónico haciendo clic en el siguiente botón:</p>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Gracias por registrarte en Marta Subliarte. Para empezar a usar tu cuenta, por favor confirma tu dirección de correo electrónico haciendo clic en el siguiente botón:</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Confirmar Mi Cuenta', link)}
         </div>
@@ -277,7 +277,7 @@ export const EmailTemplates = {
 
   budgetRejected(): { subject: string; html: string } {
     return {
-      subject: 'Nos vemos la próxima — martaDesigns',
+      subject: 'Nos vemos la próxima — Marta Subliarte',
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Entendemos tu decisión</h2>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Has rechazado el presupuesto. No te preocupes — <strong>seguimos disponibles para volver a presupuestarte</strong> cuando lo necesites.</p>

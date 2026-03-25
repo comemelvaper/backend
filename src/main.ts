@@ -54,9 +54,9 @@ async function bootstrap(): Promise<void> {
 
   // 5. Documentación Interactiva (Swagger)
   const config = new DocumentBuilder()
-    .setTitle('martaDesigns API')
+    .setTitle('Marta Subliarte API')
     .setDescription(
-      'Ecosistema Backend para martaDesigns - Gestión de E-commerce y Presupuestos',
+      'Ecosistema Backend para Marta Subliarte - Gestión de E-commerce y Presupuestos',
     )
     .setVersion('1.0')
     .addBearerAuth()

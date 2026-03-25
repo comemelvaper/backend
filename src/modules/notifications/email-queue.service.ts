@@ -64,7 +64,7 @@ export class EmailQueueService {
     for (const email of emails) {
       try {
         const { error: sendError } = await this.resend.emails.send({
-          from: 'martaDesigns <hola@martadesigns.com>',
+          from: 'Marta Subliarte <martasubliarte@martasubliarte.com>',
           to: [email.to_email],
           subject: email.subject,
           html: email.html,

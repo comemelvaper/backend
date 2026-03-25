@@ -1,7 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { EmailQueueService } from './email-queue.service';
 import { EmailTemplates } from './email-templates';
 import { AiAgentService } from '../ai-agent/ai-agent.service';
+import { SiteConfigService } from '../site-config/site-config.service';
 
 @Injectable()
 export class NotificationsService {
@@ -10,7 +15,18 @@ export class NotificationsService {
   constructor(
     private readonly emailQueue: EmailQueueService,
     private readonly aiAgent: AiAgentService,
+    private readonly siteConfig: SiteConfigService,
   ) {}
+
+  private async getAdminEmail(): Promise<string> {
+    const email = await this.siteConfig.getConfig('admin_email');
+    if (!email) {
+      throw new InternalServerErrorException(
+        'admin_email not found in site_config',
+      );
+    }
+    return email;
+  }
 
   async sendWelcomeRegistration(email: string, name: string): Promise<void> {
     const { subject, html } = EmailTemplates.welcomeRegistration(name);
@@ -54,7 +70,7 @@ export class NotificationsService {
   }
 
   async sendAdminNewRequest(clientName: string, pdfUrl: string): Promise<void> {
-    const adminEmail = 'admin@marta.com';
+    const adminEmail = await this.getAdminEmail();
     const { subject, html } = EmailTemplates.adminNewRequest(
       clientName,
       pdfUrl,
@@ -152,10 +168,11 @@ export class NotificationsService {
   }
 
   async sendAdminNotification(message: string): Promise<void> {
+    const adminEmail = await this.getAdminEmail();
     const { subject, html } = EmailTemplates.adminNotification(
       'Aviso del Sistema',
       message,
     );
-    await this.emailQueue.enqueue('admin@marta.com', subject, html);
+    await this.emailQueue.enqueue(adminEmail, subject, html);
   }
 }

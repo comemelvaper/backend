@@ -115,8 +115,8 @@ export class CouponsService {
   }
 
   async create(createCouponDto: CreateCouponDto): Promise<DbCoupon> {
-    const client = this.supabaseService.getClient();
-    const { data, error } = await client
+    const admin = this.supabaseService.getAdminClient();
+    const { data, error } = await admin
       .from('coupons')
       .insert(createCouponDto)
       .select(
@@ -132,8 +132,8 @@ export class CouponsService {
     id: string,
     updateCouponDto: UpdateCouponDto,
   ): Promise<DbCoupon> {
-    const client = this.supabaseService.getClient();
-    const { data, error } = await client
+    const admin = this.supabaseService.getAdminClient();
+    const { data, error } = await admin
       .from('coupons')
       .update(updateCouponDto)
       .eq('id', id)
@@ -152,8 +152,8 @@ export class CouponsService {
   }
 
   async remove(id: string): Promise<void> {
-    const client = this.supabaseService.getClient();
-    const { error } = await client.from('coupons').delete().eq('id', id);
+    const admin = this.supabaseService.getAdminClient();
+    const { error } = await admin.from('coupons').delete().eq('id', id);
 
     if (error) throw new InternalServerErrorException(error.message);
   }

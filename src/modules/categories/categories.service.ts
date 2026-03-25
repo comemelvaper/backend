@@ -18,6 +18,9 @@ const CATEGORY_COLUMNS =
 export class CategoriesService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
+  private readonly UUID_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   async findAll(): Promise<Category[]> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
@@ -28,12 +31,13 @@ export class CategoriesService {
     return data as Category[];
   }
 
-  async findOne(slug: string): Promise<Category> {
+  async findOne(slugOrId: string): Promise<Category> {
     const client = this.supabaseService.getClient();
+    const isUuid = this.UUID_RE.test(slugOrId);
     const { data, error } = await client
       .from('categories')
       .select(CATEGORY_COLUMNS)
-      .eq('slug', slug)
+      .eq(isUuid ? 'id' : 'slug', slugOrId)
       .single();
     if (error) throw new InternalServerErrorException(error.message);
     return data as Category;
@@ -51,8 +55,8 @@ export class CategoriesService {
       .replace(/\s+/g, '-')
       .replace(/[^a-z0-9-]/g, '');
 
-    const client = this.supabaseService.getClient();
-    const { data, error } = await client
+    const admin = this.supabaseService.getAdminClient();
+    const { data, error } = await admin
       .from('categories')
       .insert({
         name: name.trim(),
@@ -76,7 +80,7 @@ export class CategoriesService {
       >
     >,
   ): Promise<Category> {
-    const client = this.supabaseService.getClient();
+    const admin = this.supabaseService.getAdminClient();
     const dataToUpdate: Partial<Category> = { ...updateData };
 
     if (updateData.name) {
@@ -87,7 +91,7 @@ export class CategoriesService {
         .replace(/[^a-z0-9-]/g, '');
     }
 
-    const { data, error } = await client
+    const { data, error } = await admin
       .from('categories')
       .update(dataToUpdate)
       .eq('id', id)
@@ -98,8 +102,8 @@ export class CategoriesService {
   }
 
   async remove(slug: string): Promise<void> {
-    const client = this.supabaseService.getClient();
-    const { error } = await client.from('categories').delete().eq('slug', slug);
+    const admin = this.supabaseService.getAdminClient();
+    const { error } = await admin.from('categories').delete().eq('slug', slug);
     if (error) throw new InternalServerErrorException(error.message);
   }
 }

@@ -69,6 +69,7 @@ export function sanitizeProduct(product: DbProduct): SanitizedProduct {
   const { stock, ...safe } = product;
   return {
     ...safe,
+    images: Array.isArray(safe.images) ? safe.images : [],
     inStock: typeof stock === 'number' ? stock > 0 : true,
   };
 }

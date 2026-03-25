@@ -71,6 +71,7 @@ export interface DbDesignProposal {
 export interface DbProduct {
   id: string;
   name: string;
+  slug: string;
   description: string;
   price: number;
   category: string;

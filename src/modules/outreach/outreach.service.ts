@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { Subject } from 'rxjs';
 import Anthropic from '@anthropic-ai/sdk';
 import { Resend } from 'resend';
@@ -131,10 +132,10 @@ export class OutreachService {
         },
       ) => ({
         campaignId,
-        level: row.level,
-        message: row.message,
+        level: row.level as CampaignLogEvent['level'],
+        message: row.message as string,
         companyName: row.outreach_companies?.name,
-        timestamp: row.created_at,
+        timestamp: row.created_at as string,
       }),
     );
   }
@@ -297,6 +298,198 @@ export class OutreachService {
 
     stream.complete();
     this.logStreams.delete(campaignId);
+  }
+
+  // ─── Daily scraping cron ──────────────────────────────────────────────────
+
+  private readonly SCRAPE_QUERIES = [
+    'empresa serigrafía textil personalización España email contacto',
+    'empresa sublimación textil personalización España proveedor',
+    'regalos corporativos personalizados España empresa contacto',
+    'empresa bordado textil personalización uniforme España',
+    'merchandising personalizado empresa España contacto email',
+    'impresión textil digital empresa España presupuesto',
+    'personalización camisetas tazas empresa España contacto',
+    'empresa regalos publicitarios España email directorio',
+  ];
+
+  @Cron('0 3 * * *')
+  async dailyScrape(): Promise<void> {
+    const braveKey = this.config.get<string>('BRAVE_SEARCH_API_KEY', '');
+    if (!braveKey) {
+      this.logger.warn('BRAVE_SEARCH_API_KEY not set — skipping daily scrape');
+      return;
+    }
+
+    const start = new Date(new Date().getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((Date.now() - start.getTime()) / 86400000);
+    const idx = (dayOfYear * 2) % this.SCRAPE_QUERIES.length;
+    const todayQueries = [
+      this.SCRAPE_QUERIES[idx],
+      this.SCRAPE_QUERIES[(idx + 1) % this.SCRAPE_QUERIES.length],
+    ];
+
+    this.logger.log(`Daily scrape — queries: ${todayQueries.join(' | ')}`);
+    let totalNew = 0;
+
+    for (const query of todayQueries) {
+      try {
+        const added = await this.scrapeQuery(query, braveKey);
+        totalNew += added;
+      } catch (err: unknown) {
+        this.logger.error(
+          `Scrape query failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      }
+    }
+
+    this.logger.log(`Daily scrape complete — ${totalNew} new companies added`);
+  }
+
+  private async scrapeQuery(query: string, braveKey: string): Promise<number> {
+    const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=5&country=ES&search_lang=es`;
+    const res = await fetch(url, {
+      headers: { 'X-Subscription-Token': braveKey, Accept: 'application/json' },
+    });
+
+    if (!res.ok) {
+      this.logger.warn(`Brave API error ${res.status} for query: ${query}`);
+      return 0;
+    }
+
+    const json = (await res.json()) as {
+      web?: { results?: { url: string; title: string; description: string }[] };
+    };
+    const results = json.web?.results ?? [];
+
+    let added = 0;
+    for (const result of results) {
+      try {
+        const company = await this.extractCompanyFromUrl(
+          result.url,
+          result.title,
+          result.description,
+        );
+        if (!company) continue;
+
+        const isDuplicate = await this.isDuplicateCompany(
+          company.name,
+          company.email,
+        );
+        if (isDuplicate) continue;
+
+        await this.supabase
+          .getAdminClient()
+          .from('outreach_companies')
+          .insert({ ...company, status: 'pending' });
+
+        added++;
+        this.logger.log(
+          `Scraped new company: ${company.name} (${company.email ?? 'no email'})`,
+        );
+      } catch {
+        // silently skip failed individual extractions
+      }
+    }
+
+    return added;
+  }
+
+  private async extractCompanyFromUrl(
+    url: string,
+    title: string,
+    snippet: string,
+  ): Promise<Omit<
+    OutreachCompany,
+    'id' | 'status' | 'notes' | 'created_at'
+  > | null> {
+    let pageContent = '';
+    try {
+      const pageRes = await fetch(url, {
+        signal: AbortSignal.timeout(8000),
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; bot)' },
+      });
+      if (pageRes.ok) {
+        const html = await pageRes.text();
+        // Extract only visible text to keep context window small
+        pageContent = html
+          .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .slice(0, 3000);
+      }
+    } catch {
+      pageContent = `${title}. ${snippet}`;
+    }
+
+    const prompt = `Eres un extractor de datos de empresas españolas del sector de personalización textil y regalos.
+
+Analiza el siguiente contenido de la web "${url}" y extrae los datos de contacto de la empresa.
+
+Título: ${title}
+Snippet: ${snippet}
+Contenido: ${pageContent}
+
+Devuelve EXACTAMENTE este JSON (sin markdown, sin explicaciones):
+{
+  "name": "nombre oficial de la empresa",
+  "email": "email de contacto o null",
+  "phone": "teléfono con prefijo +34 o null",
+  "website": "${url}",
+  "city": "ciudad o null",
+  "province": "provincia o null",
+  "sector": "sector en 2-4 palabras (ej: serigrafía textil) o null",
+  "description": "descripción breve en 1 frase o null"
+}
+
+REGLAS:
+- Si no hay email claro, devuelve null para email (no inventes emails)
+- Si el contenido no corresponde a una empresa española de personalización textil/regalos, devuelve null (sin JSON)
+- Solo empresas B2B o B2C del sector`;
+
+    const message = await this.anthropic.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 300,
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    const text = message.content[0];
+    if (text.type !== 'text' || text.text.trim() === 'null') return null;
+
+    try {
+      const jsonStr = text.text.match(/\{[\s\S]+\}/)?.[0];
+      if (!jsonStr) return null;
+      return JSON.parse(jsonStr) as Omit<
+        OutreachCompany,
+        'id' | 'status' | 'notes' | 'created_at'
+      >;
+    } catch {
+      return null;
+    }
+  }
+
+  private async isDuplicateCompany(
+    name: string,
+    email: string | null,
+  ): Promise<boolean> {
+    const admin = this.supabase.getAdminClient();
+
+    if (email) {
+      const { data } = await admin
+        .from('outreach_companies')
+        .select('id')
+        .eq('email', email)
+        .limit(1);
+      if (data?.length) return true;
+    }
+
+    const { data } = await admin
+      .from('outreach_companies')
+      .select('id')
+      .ilike('name', name)
+      .limit(1);
+    return !!data?.length;
   }
 
   // ─── AI email generation ──────────────────────────────────────────────────

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { EmailQueueService } from './email-queue.service';
 import { EmailTemplates } from './email-templates';
-import { AiAgentService } from '../ai-agent/ai-agent.service';
+// import { AiAgentService } from '../ai-agent/ai-agent.service';
 import { SiteConfigService } from '../site-config/site-config.service';
 
 @Injectable()
@@ -14,7 +14,7 @@ export class NotificationsService {
 
   constructor(
     private readonly emailQueue: EmailQueueService,
-    private readonly aiAgent: AiAgentService,
+    // private readonly aiAgent: AiAgentService,
     private readonly siteConfig: SiteConfigService,
   ) {}
 
@@ -103,12 +103,12 @@ export class NotificationsService {
     await this.emailQueue.enqueue(email, subject, html);
 
     // Notificación proactiva por WhatsApp si el usuario tiene teléfono
-    if (phone) {
-      await this.aiAgent.sendProactiveMessage(
-        phone,
-        `¡Buenas, loco! Te aviso que ya tenés listo el presupuesto para "${title}". Miralo acá: ${pdfUrl}. Cualquier duda, chiflame.`,
-      );
-    }
+    // if (phone) {
+    //   await this.aiAgent.sendProactiveMessage(
+    //     phone,
+    //     `¡Buenas, loco! Te aviso que ya tenés listo el presupuesto para "${title}". Miralo acá: ${pdfUrl}. Cualquier duda, chiflame.`,
+    //   );
+    // }
   }
 
   async sendOrderConfirmation(
@@ -127,12 +127,12 @@ export class NotificationsService {
     );
     await this.emailQueue.enqueue(email, subject, html);
 
-    if (phone) {
-      await this.aiAgent.sendProactiveMessage(
-        phone,
-        `¡Dale que va! Recibimos tu pedido #${orderId} por ${total} EUR. Ya nos ponemos manos a la obra.`,
-      );
-    }
+    // if (phone) {
+    //   await this.aiAgent.sendProactiveMessage(
+    //     phone,
+    //     `¡Dale que va! Recibimos tu pedido #${orderId} por ${total} EUR. Ya nos ponemos manos a la obra.`,
+    //   );
+    // }
   }
 
   async sendOrderReady(

@@ -14,21 +14,28 @@ interface RawBodyRequest {
 @Controller('webhook')
 export class WebhookController {
   private readonly logger = new Logger(WebhookController.name);
-  private stripe: Stripe;
+  private stripe: Stripe | null;
   private webhookSecret: string;
 
   constructor(
     private readonly configService: ConfigService,
     private readonly ordersService: OrdersService,
   ) {
-    this.stripe = new Stripe(
-      this.configService.get<string>('STRIPE_SECRET_KEY', ''),
-      { apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion },
-    );
+    const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY');
+    this.stripe = stripeKey
+      ? new Stripe(stripeKey, {
+          apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion,
+        })
+      : null;
     this.webhookSecret = this.configService.get<string>(
       'STRIPE_WEBHOOK_SECRET',
       '',
     );
+    if (!this.stripe) {
+      this.logger.warn(
+        'STRIPE_SECRET_KEY not set — webhook endpoint is disabled',
+      );
+    }
   }
 
   @Post('stripe')
@@ -36,6 +43,11 @@ export class WebhookController {
   async handleStripeWebhook(
     @Req() req: RawBodyRequest,
   ): Promise<{ received: boolean }> {
+    if (!this.stripe) {
+      this.logger.warn('Webhook received but Stripe is not configured');
+      return { received: false };
+    }
+
     const sig = req.headers['stripe-signature'] as string;
     const rawBody = req.rawBody;
 

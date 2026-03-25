@@ -37,7 +37,7 @@ interface OrderItemWithDetails {
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
-  private stripe: Stripe;
+  private stripe: Stripe | null;
 
   private readonly VALID_TRANSITIONS: Record<string, string[]> = {
     pending: ['paid', 'cancelled'],
@@ -52,12 +52,17 @@ export class OrdersService {
     private readonly auditService: AuditService,
     private readonly notificationsService: NotificationsService,
   ) {
-    this.stripe = new Stripe(
-      this.configService.get<string>('STRIPE_SECRET_KEY', ''),
-      {
-        apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion,
-      },
-    );
+    const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY');
+    this.stripe = stripeKey
+      ? new Stripe(stripeKey, {
+          apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion,
+        })
+      : null;
+    if (!this.stripe) {
+      this.logger.warn(
+        'STRIPE_SECRET_KEY not set — payment features are disabled',
+      );
+    }
   }
 
   /**
@@ -68,6 +73,11 @@ export class OrdersService {
     orderId: string,
     userId: string,
   ): Promise<string> {
+    if (!this.stripe) {
+      throw new InternalServerErrorException(
+        'El servicio de pagos no está configurado',
+      );
+    }
     const client = this.supabaseService.getClient();
 
     // 1. Verify order exists and belongs to user

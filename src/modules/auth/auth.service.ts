@@ -147,7 +147,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         email: dto.email,
         password: dto.password, // Requerido para el tipo 'signup'
         options: {
-          redirectTo: 'https://marta-web-seven.vercel.app/profile',
+          redirectTo: 'https://martasubliarte.com',
         },
       });
 
@@ -369,7 +369,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         type: 'magiclink',
         email,
         options: {
-          redirectTo: 'https://marta-web-seven.vercel.app/profile',
+          redirectTo: 'https://martasubliarte.com',
         },
       });
 

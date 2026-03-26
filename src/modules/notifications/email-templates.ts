@@ -24,7 +24,7 @@ function baseTemplate(content: string): string {
             <a href="https://wa.me/34676791445?text=Hola%20Marta,%20vengo%20de%20un%20email" style="display: inline-block; padding: 10px 20px; background: #25D366; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">Contactar por WhatsApp</a>
           </div>
           <p style="margin: 0; font-size: 12px; color: #94a3b8;">Marta Subliarte - Hecho con amor</p>
-          <p style="margin: 4px 0 0; font-size: 11px; color: #cbd5e1;">Este email fue enviado a {{ email }}. Si no esperabas este mensaje, puedes ignorarlo.</p>
+          <p style="margin: 4px 0 0; font-size: 11px; color: #cbd5e1;">Si no esperabas este mensaje, puedes ignorarlo.</p>
         </td></tr>
       </table>
     </td></tr>
@@ -46,7 +46,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Bienvenido/a a Marta Subliarte. Estamos encantados de tenerte.</p>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Explora nuestro catálogo y descubre piezas únicas diseñadas con amor.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Explorar Catálogo', 'https://marta-web-seven.vercel.app')}
+          ${ctaButton('Explorar Catálogo', 'https://martasubliarte.com')}
         </div>
       `),
     };
@@ -81,7 +81,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Hemos recibido tu solicitud de presupuesto para <strong>"${title}"</strong>.</p>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Estamos revisando los detalles y pronto recibirás una propuesta personalizada.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+          ${ctaButton('Ver Mi Perfil', 'https://martasubliarte.com/profile')}
         </div>
       `),
     };
@@ -141,7 +141,7 @@ export const EmailTemplates = {
           </tr>
         </table>
         <div style="text-align: center; margin: 24px 0;">
-          ${ctaButton('Ver Mi Pedido', 'https://marta-web-seven.vercel.app/profile')}
+          ${ctaButton('Ver Mi Pedido', 'https://martasubliarte.com/profile')}
         </div>
       `),
     };
@@ -163,7 +163,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya está en camino.</p>
         ${trackingHtml}
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ver Mi Pedido', 'https://marta-web-seven.vercel.app/profile')}
+          ${ctaButton('Ver Mi Pedido', 'https://martasubliarte.com/profile')}
         </div>
       `),
     };
@@ -180,7 +180,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ha sido entregado.</p>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Esperamos que disfrutes tu compra. Si tienes algún problema, no dudes en contactarnos.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+          ${ctaButton('Ver Mi Perfil', 'https://martasubliarte.com/profile')}
         </div>
       `),
     };
@@ -193,7 +193,7 @@ export const EmailTemplates = {
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> está terminado y listo para ser enviado.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ver Mi Pedido', 'https://marta-web-seven.vercel.app/profile')}
+          ${ctaButton('Ver Mi Pedido', 'https://martasubliarte.com/profile')}
         </div>
       `),
     };
@@ -209,7 +209,7 @@ export const EmailTemplates = {
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Notificación de Admin</h2>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">${message}</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ir al Panel de Admin', 'https://marta-web-seven.vercel.app/admin')}
+          ${ctaButton('Ir al Panel de Admin', 'https://martasubliarte.com/admin')}
         </div>
       `),
     };
@@ -233,7 +233,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Será revisado en <strong>24-48 horas</strong> y recibirás una propuesta personalizada en breve.</p>
         ${pdfSection}
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+          ${ctaButton('Ver Mi Perfil', 'https://martasubliarte.com/profile')}
         </div>
       `),
     };
@@ -255,7 +255,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;"><strong>${clientName}</strong> ha enviado una nueva solicitud de presupuesto.</p>
         ${pdfSection}
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Gestionar en Panel Admin', 'https://marta-web-seven.vercel.app/admin')}
+          ${ctaButton('Gestionar en Panel Admin', 'https://martasubliarte.com/admin')}
         </div>
       `),
     };
@@ -269,7 +269,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Has aceptado tu presupuesto. Tu pedido está ahora <strong>en preparación</strong>.</p>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Te avisaremos en cuanto esté listo. Si tienes dudas, no dudes en contactarnos por WhatsApp.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ver Mi Perfil', 'https://marta-web-seven.vercel.app/profile')}
+          ${ctaButton('Ver Mi Perfil', 'https://martasubliarte.com/profile')}
         </div>
       `),
     };
@@ -317,7 +317,7 @@ export const EmailTemplates = {
         </div>
         <p style="font-size: 15px; line-height: 1.6; color: #64748b; text-align: center;">Usá el código al finalizar tu compra.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ir a la tienda', 'https://marta-web-seven.vercel.app')}
+          ${ctaButton('Ir a la tienda', 'https://martasubliarte.com')}
         </div>
       `),
     };

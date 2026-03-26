@@ -1,5 +1,26 @@
-import { IsEmail, IsNotEmpty, IsString, Length } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, IsString, Length, IsOptional, ValidateNested, IsArray } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class DesignPreferencesDto {
+  @IsOptional()
+  @IsString()
+  style?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  materials?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  colors?: string[];
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
 
 export class RegisterDto {
   @ApiProperty({
@@ -31,4 +52,10 @@ export class RegisterDto {
   @IsString()
   @IsNotEmpty({ message: 'El teléfono es obligatorio' })
   phone: string;
+
+  @ApiPropertyOptional({ description: 'Preferencias de diseño (opcional)' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DesignPreferencesDto)
+  design_preferences?: DesignPreferencesDto;
 }

@@ -128,6 +128,17 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       throw new InternalServerErrorException('No se pudo crear el usuario');
     }
 
+    if (dto.design_preferences) {
+      const { error: profileError } = await adminClient
+        .from('profiles')
+        .update({ design_preferences: dto.design_preferences })
+        .eq('id', userData.user.id);
+      
+      if (profileError) {
+        this.logger.warn(`Failed to save initial design preferences for ${userData.user.id}: ${profileError.message}`);
+      }
+    }
+
     // 2. Generar el link de confirmación oficial
     const { data: linkData, error: linkError } =
       await adminClient.auth.admin.generateLink({

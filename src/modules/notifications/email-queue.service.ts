@@ -27,8 +27,8 @@ export class EmailQueueService {
    * Enqueue an email for reliable delivery.
    */
   async enqueue(toEmail: string, subject: string, html: string): Promise<void> {
-    const client = this.supabaseService.getClient();
-    const { error } = await client.from('email_queue').insert({
+    const adminClient = this.supabaseService.getAdminClient();
+    const { error } = await adminClient.from('email_queue').insert({
       to_email: toEmail,
       subject,
       html,
@@ -46,10 +46,10 @@ export class EmailQueueService {
    */
   @Cron('*/5 * * * *')
   async processQueue(): Promise<void> {
-    const client = this.supabaseService.getClient();
+    const adminClient = this.supabaseService.getAdminClient();
 
     // Fetch pending and retryable emails
-    const { data: emails, error } = await client
+    const { data: emails, error } = await adminClient
       .from('email_queue')
       .select('*')
       .in('status', ['pending', 'failed'])
@@ -72,7 +72,7 @@ export class EmailQueueService {
 
         if (sendError) throw new Error(sendError.message);
 
-        await client
+        await adminClient
           .from('email_queue')
           .update({ status: 'sent', sent_at: new Date().toISOString() })
           .eq('id', email.id);
@@ -84,7 +84,7 @@ export class EmailQueueService {
           Date.now() + retryCount * 60000,
         ).toISOString();
 
-        await client
+        await adminClient
           .from('email_queue')
           .update({
             status: 'failed',

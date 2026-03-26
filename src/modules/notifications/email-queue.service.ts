@@ -85,7 +85,8 @@ export class EmailQueueService {
         const backoffMs = Math.pow(5, retryCount) * 60 * 1000;
         const nextRetry = new Date(Date.now() + backoffMs).toISOString();
 
-        const newStatus = retryCount >= this.MAX_RETRIES ? 'dead_letter' : 'failed';
+        const newStatus =
+          retryCount >= this.MAX_RETRIES ? 'dead_letter' : 'failed';
 
         await adminClient
           .from('email_queue')

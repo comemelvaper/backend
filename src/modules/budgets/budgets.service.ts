@@ -499,7 +499,12 @@ export class BudgetsService {
         .then((pdfUrl) =>
           Promise.all([
             this.notificationsService
-              .sendBudgetRequestConfirmation(clientEmail, clientName, title, pdfUrl)
+              .sendBudgetRequestConfirmation(
+                clientEmail,
+                clientName,
+                title,
+                pdfUrl,
+              )
               .catch((err: Error) =>
                 this.logger.error(`Error enviando auto-reply: ${err.message}`),
               ),
@@ -562,12 +567,16 @@ export class BudgetsService {
                 pdfUrl,
               )
               .catch((err: Error) =>
-                this.logger.error(`Error enviando email a guest: ${err.message}`),
+                this.logger.error(
+                  `Error enviando email a guest: ${err.message}`,
+                ),
               ),
             this.notificationsService
               .sendAdminNewRequest(dto.guestName, pdfUrl || '')
               .catch((err: Error) =>
-                this.logger.error(`Error enviando aviso admin (guest): ${err.message}`),
+                this.logger.error(
+                  `Error enviando aviso admin (guest): ${err.message}`,
+                ),
               ),
           ]),
         )
@@ -614,7 +623,9 @@ export class BudgetsService {
             );
           }
 
-          const { data } = client.storage.from('budgets').getPublicUrl(filePath);
+          const { data } = client.storage
+            .from('budgets')
+            .getPublicUrl(filePath);
           return data.publicUrl;
         }),
       );
@@ -622,7 +633,9 @@ export class BudgetsService {
       return urls;
     } catch (err) {
       if (err instanceof InternalServerErrorException) throw err;
-      throw new InternalServerErrorException('Error al subir las imágenes de referencia');
+      throw new InternalServerErrorException(
+        'Error al subir las imágenes de referencia',
+      );
     }
   }
 }

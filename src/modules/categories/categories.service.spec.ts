@@ -43,7 +43,10 @@ describe('CategoriesService', () => {
         CategoriesService,
         {
           provide: SupabaseService,
-          useValue: { getClient: () => mockChain, getAdminClient: () => mockChain },
+          useValue: {
+            getClient: () => mockChain,
+            getAdminClient: () => mockChain,
+          },
         },
       ],
     }).compile();

@@ -10,7 +10,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Resend } from 'resend';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { ImportCompaniesDto, LaunchCampaignDto } from './dto/outreach.dto';
+import type { OutreachFilterDto } from './dto/outreach-filter.dto';
 
 export interface OutreachCompany {
   id: string;
@@ -67,15 +69,45 @@ export class OutreachService {
 
   // ─── Companies ───────────────────────────────────────────────────────────
 
-  async getCompanies(): Promise<OutreachCompany[]> {
-    const { data, error } = await this.supabase
+  async getCompanies(
+    filter: OutreachFilterDto = {},
+  ): Promise<PaginatedResponse<OutreachCompany>> {
+    const page = filter.page ?? 1;
+    const limit = filter.limit ?? 20;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    let query = this.supabase
       .getAdminClient()
       .from('outreach_companies')
-      .select('*')
-      .order('created_at', { ascending: false });
+      .select(
+        'id, name, email, phone, website, city, province, sector, description, status, notes, created_at',
+        { count: 'exact' },
+      );
+
+    if (filter.status) {
+      query = query.eq('status', filter.status);
+    }
+
+    if (filter.search) {
+      query = query.or(
+        `name.ilike.%${filter.search}%,email.ilike.%${filter.search}%,sector.ilike.%${filter.search}%`,
+      );
+    }
+
+    const { data, error, count } = await query
+      .order(filter.sortBy ?? 'created_at', {
+        ascending: filter.sortOrder === 'asc',
+      })
+      .range(from, to);
 
     if (error) throw new InternalServerErrorException(error.message);
-    return (data ?? []) as OutreachCompany[];
+
+    const total = count ?? 0;
+    return {
+      data: (data ?? []) as OutreachCompany[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async importCompanies(
@@ -105,15 +137,33 @@ export class OutreachService {
 
   // ─── Campaigns ───────────────────────────────────────────────────────────
 
-  async getCampaigns(): Promise<OutreachCampaign[]> {
-    const { data, error } = await this.supabase
+  async getCampaigns(
+    filter: OutreachFilterDto = {},
+  ): Promise<PaginatedResponse<OutreachCampaign>> {
+    const page = filter.page ?? 1;
+    const limit = filter.limit ?? 20;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const { data, error, count } = await this.supabase
       .getAdminClient()
       .from('outreach_campaigns')
-      .select('*')
-      .order('created_at', { ascending: false });
+      .select(
+        'id, name, subject, status, total_companies, sent_count, failed_count, started_at, completed_at, created_at',
+        { count: 'exact' },
+      )
+      .order(filter.sortBy ?? 'created_at', {
+        ascending: filter.sortOrder === 'asc',
+      })
+      .range(from, to);
 
     if (error) throw new InternalServerErrorException(error.message);
-    return (data ?? []) as OutreachCampaign[];
+
+    const total = count ?? 0;
+    return {
+      data: (data ?? []) as OutreachCampaign[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async getCampaignLogs(campaignId: string): Promise<CampaignLogEvent[]> {
@@ -303,6 +353,7 @@ export class OutreachService {
   // ─── Daily scraping cron ──────────────────────────────────────────────────
 
   private readonly SCRAPE_QUERIES = [
+    // Original 8
     'empresa serigrafía textil personalización España email contacto',
     'empresa sublimación textil personalización España proveedor',
     'regalos corporativos personalizados España empresa contacto',
@@ -310,7 +361,16 @@ export class OutreachService {
     'merchandising personalizado empresa España contacto email',
     'impresión textil digital empresa España presupuesto',
     'personalización camisetas tazas empresa España contacto',
-    'empresa regalos publicitarios España email directorio',
+    'impresión regalos publicitarios España email directorio',
+    // New 8
+    'tienda regalos personalizados online España contacto proveedor',
+    'empresa impresión digital textil Barcelona Madrid Valencia',
+    'personalización camisetas corporativas empresa España proveedor',
+    'taller serigrafía bordado personalización uniforme laboral España',
+    'agencia merchandising regalos empresa España email',
+    'imprenta digital camisetas tazas bolsas España contacto',
+    'empresa fabricación regalos promocionales España directorio',
+    'sublimación digital tazas camisetas empresa proveedor España contacto',
   ];
 
   @Cron('0 3 * * *')

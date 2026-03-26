@@ -5,17 +5,20 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   Res,
   HttpCode,
   HttpStatus,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
   OutreachService,
-  OutreachCompany,
   OutreachCampaign,
+  OutreachCompany,
   CampaignLogEvent,
 } from './outreach.service';
 import {
@@ -23,6 +26,8 @@ import {
   LaunchCampaignDto,
   CreateCompanyDto,
 } from './dto/outreach.dto';
+import { OutreachFilterDto } from './dto/outreach-filter.dto';
+import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 
 @ApiTags('Outreach')
@@ -34,9 +39,12 @@ export class OutreachController {
   // ─── Companies ─────────────────────────────────────────────────────────
 
   @Get('companies')
-  @ApiOperation({ summary: 'Listar empresas de outreach' })
-  async getCompanies(): Promise<OutreachCompany[]> {
-    return this.outreach.getCompanies();
+  @ApiOperation({ summary: 'Listar empresas de outreach (paginado)' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async getCompanies(
+    @Query() filter: OutreachFilterDto,
+  ): Promise<PaginatedResponse<OutreachCompany>> {
+    return this.outreach.getCompanies(filter);
   }
 
   @Post('companies/import')
@@ -67,9 +75,12 @@ export class OutreachController {
   // ─── Campaigns ─────────────────────────────────────────────────────────
 
   @Get('campaigns')
-  @ApiOperation({ summary: 'Listar campañas' })
-  async getCampaigns(): Promise<OutreachCampaign[]> {
-    return this.outreach.getCampaigns();
+  @ApiOperation({ summary: 'Listar campañas (paginado)' })
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async getCampaigns(
+    @Query() filter: OutreachFilterDto,
+  ): Promise<PaginatedResponse<OutreachCampaign>> {
+    return this.outreach.getCampaigns(filter);
   }
 
   @Post('campaigns')

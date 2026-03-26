@@ -317,7 +317,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   async forgotPassword(email: string): Promise<{ message: string }> {
     const client = this.supabaseService.getClient();
     const { error } = await client.auth.resetPasswordForEmail(email, {
-      redirectTo: 'https://marta-web-seven.vercel.app/reset-password',
+      redirectTo: 'https://martasubliarte.com/reset-password',
     });
     // Always return success to prevent email enumeration
     if (error) this.logger.warn(`Forgot password error: ${error.message}`);

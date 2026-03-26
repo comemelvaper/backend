@@ -63,8 +63,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const err = exception as { message: string };
       // Postgres / Supabase specific errors
       if (err.message.includes('violates foreign key constraint')) {
-        if (err.message.includes('fk_products_category'))
+        if (err.message.includes('fk_products_category')) {
+          if (err.message.includes('update or delete on table'))
+            return 'No se puede eliminar esta categoría porque tiene productos asociados. Reasigná o eliminá los productos primero.';
           return 'La categoría especificada no existe.';
+        }
         if (err.message.includes('product_id'))
           return 'El producto referenciado no existe.';
         return 'Error de integridad: un recurso relacionado no fue encontrado.';

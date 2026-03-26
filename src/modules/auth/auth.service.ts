@@ -100,12 +100,13 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
    */
   async signUp(dto: RegisterDto): Promise<SignUpResult> {
     const client = this.supabaseService.getClient();
+    const adminClient = this.supabaseService.getAdminClient();
 
     this.logger.log(`Iniciando registro para: ${dto.email}`);
 
     // 1. Crear el usuario manualmente
     const { data: userData, error: createError } =
-      await client.auth.admin.createUser({
+      await adminClient.auth.admin.createUser({
         email: dto.email,
         password: dto.password,
         email_confirm: false,
@@ -129,7 +130,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
     // 2. Generar el link de confirmación oficial
     const { data: linkData, error: linkError } =
-      await client.auth.admin.generateLink({
+      await adminClient.auth.admin.generateLink({
         type: 'signup',
         email: dto.email,
         password: dto.password, // Requerido para el tipo 'signup'
@@ -350,8 +351,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     // 2. Generar el link de verificación oficial vía Admin API.
     // Se usa 'magiclink' porque 'signup' requiere password (que no se almacena en backend).
     // Al hacer click, Supabase confirma el email y autentica al usuario directamente.
+    const adminClient = this.supabaseService.getAdminClient();
     const { data: linkData, error: linkError } =
-      await client.auth.admin.generateLink({
+      await adminClient.auth.admin.generateLink({
         type: 'magiclink',
         email,
         options: {
@@ -407,8 +409,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
    * El secreto NO se persiste hasta que el usuario lo verifica.
    */
   async generate2FASecret(userId: string): Promise<Setup2FAResult> {
-    const client = this.supabaseService.getClient();
-    const { data: user } = await client.auth.admin.getUserById(userId);
+    const adminClient = this.supabaseService.getAdminClient();
+    const { data: user } = await adminClient.auth.admin.getUserById(userId);
     const email = user?.user?.email || 'user';
 
     const secret = authenticator.generateSecret();

@@ -17,7 +17,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .order('created_at', { ascending: false });
     if (error) throw new InternalServerErrorException(error.message);
@@ -36,7 +36,7 @@ export class ProductsService {
     let query = client
       .from('products')
       .select(
-        'id, name, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
         { count: 'exact' },
       );
 
@@ -73,7 +73,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .eq('id', id)
       .single();
@@ -86,7 +86,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .eq('slug', slug)
       .limit(1)
@@ -109,7 +109,7 @@ export class ProductsService {
       .from('products')
       .insert(product)
       .select(
-        'id, name, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .single();
     if (error) throw new InternalServerErrorException(error.message);
@@ -126,7 +126,7 @@ export class ProductsService {
       .update(product)
       .eq('id', id)
       .select(
-        'id, name, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .single();
     if (error) throw new InternalServerErrorException(error.message);

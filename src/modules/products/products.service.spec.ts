@@ -16,13 +16,33 @@ describe('ProductsService', () => {
       .mockResolvedValue({ data: [{ id: '1', name: 'Test' }], error: null }),
   };
 
+  const mockAdminClient = {
+    from: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    insert: jest.fn().mockReturnThis(),
+    update: jest.fn().mockReturnThis(),
+    delete: jest.fn().mockReturnThis(),
+    eq: jest.fn().mockReturnThis(),
+    single: jest
+      .fn()
+      .mockResolvedValue({
+        data: { id: '1', name: 'Test Product', slug: 'test-product' },
+        error: null,
+      }),
+  };
+
+  const mockSupabaseService = {
+    getClient: jest.fn().mockReturnValue(mockSupabaseClient),
+    getAdminClient: jest.fn().mockReturnValue(mockAdminClient),
+  };
+
   async function setup(): Promise<void> {
     module = await Test.createTestingModule({
       providers: [
         ProductsService,
         {
           provide: SupabaseService,
-          useValue: { getClient: () => mockSupabaseClient },
+          useValue: mockSupabaseService,
         },
       ],
     }).compile();
@@ -34,7 +54,21 @@ describe('ProductsService', () => {
     await module.close();
   }
 
-  beforeEach(() => setup());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAdminClient.from.mockReturnThis();
+    mockAdminClient.select.mockReturnThis();
+    mockAdminClient.insert.mockReturnThis();
+    mockAdminClient.update.mockReturnThis();
+    mockAdminClient.delete.mockReturnThis();
+    mockAdminClient.eq.mockReturnThis();
+    mockAdminClient.single.mockResolvedValue({
+      data: { id: '1', name: 'Test Product', slug: 'test-product' },
+      error: null,
+    });
+    mockSupabaseService.getAdminClient.mockReturnValue(mockAdminClient);
+    return setup();
+  });
   afterEach(() => teardown());
 
   it('should be defined', (): void => {
@@ -46,5 +80,40 @@ describe('ProductsService', () => {
     expect(result).toBeDefined();
     expect(Array.isArray(result)).toBe(true);
     expect(result[0].name).toBe('Test');
+  });
+
+  it('create() calls getAdminClient() not getClient()', async (): Promise<void> => {
+    await service.create({ name: 'New Product', slug: 'new-product' });
+
+    expect(mockSupabaseService.getAdminClient).toHaveBeenCalled();
+    expect(mockSupabaseService.getClient).not.toHaveBeenCalled();
+  });
+
+  it('create() generates slug from name when slug not provided', async (): Promise<void> => {
+    let capturedPayload: Record<string, unknown> | null = null;
+
+    mockAdminClient.insert.mockImplementation((payload: Record<string, unknown>) => {
+      capturedPayload = payload;
+      return mockAdminClient;
+    });
+
+    await service.create({ name: 'My Cool Product' });
+
+    expect(capturedPayload).not.toBeNull();
+    expect((capturedPayload as Record<string, unknown>)['slug']).toBe('my-cool-product');
+  });
+
+  it('create() preserves explicit slug when provided', async (): Promise<void> => {
+    let capturedPayload: Record<string, unknown> | null = null;
+
+    mockAdminClient.insert.mockImplementation((payload: Record<string, unknown>) => {
+      capturedPayload = payload;
+      return mockAdminClient;
+    });
+
+    await service.create({ name: 'My Cool Product', slug: 'custom-slug' });
+
+    expect(capturedPayload).not.toBeNull();
+    expect((capturedPayload as Record<string, unknown>)['slug']).toBe('custom-slug');
   });
 });

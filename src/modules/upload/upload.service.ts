@@ -6,7 +6,7 @@ export class UploadService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
   async uploadClientFile(file: Express.Multer.File): Promise<string> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const ext = file.originalname.split('.').pop();
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
     const path = `client-designs/${fileName}`;
@@ -28,7 +28,7 @@ export class UploadService {
   }
 
   async uploadBudgetFile(file: Express.Multer.File): Promise<string> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const ext = file.originalname.split('.').pop();
     const fileName = `manual_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
     const path = `finalized/${fileName}`;

@@ -136,7 +136,7 @@ export class AdminService {
    * Actualiza la configuración global del sitio.
    */
   async updateSiteConfig(key: string, value: string): Promise<void> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { error } = await client
       .from('site_config')
       .update({

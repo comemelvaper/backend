@@ -14,7 +14,7 @@ export class AuditService {
     oldData?: Record<string, unknown>,
     newData?: Record<string, unknown>,
   ): Promise<void> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { error } = await client.from('audit_logs').insert({
       user_id: userId,

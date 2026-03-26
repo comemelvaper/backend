@@ -94,7 +94,11 @@ export class ProductsService {
    * Crea un nuevo producto.
    */
   async create(product: Partial<DbProduct>): Promise<DbProduct> {
-    const client = this.supabaseService.getClient();
+    // If no slug provided, generate from name
+    if (!product.slug && product.name) {
+      product.slug = this.generateSlug(product.name);
+    }
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('products')
       .insert(product)
@@ -110,7 +114,7 @@ export class ProductsService {
    * Actualiza un producto existente.
    */
   async update(id: string, product: Partial<DbProduct>): Promise<DbProduct> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('products')
       .update(product)
@@ -127,8 +131,16 @@ export class ProductsService {
    * Elimina un producto.
    */
   async remove(id: string): Promise<void> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { error } = await client.from('products').delete().eq('id', id);
     if (error) throw new InternalServerErrorException(error.message);
+  }
+
+  private generateSlug(name: string): string {
+    return name
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
   }
 }

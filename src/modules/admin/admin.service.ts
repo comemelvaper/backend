@@ -5,10 +5,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { CouponsService } from '../coupons/coupons.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { SendCouponBulkDto } from './dto/send-coupon-bulk.dto';
 import type {
   DbProfile,
   DbOrder,
   DbDesignProposal,
+  CustomerWithStatus,
 } from '../../common/interfaces/database.interfaces';
 import type {
   PaginationDto,
@@ -35,7 +39,11 @@ interface CustomerHistoryResponse {
 export class AdminService {
   private readonly logger = new Logger(AdminService.name);
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly couponsService: CouponsService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   /**
    * Elimina un usuario de auth + su perfil en cascada.
@@ -106,30 +114,87 @@ export class AdminService {
 
   async getAllCustomersPaginated(
     pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbProfile>> {
-    const client = this.supabaseService.getClient();
+  ): Promise<PaginatedResponse<CustomerWithStatus>> {
+    const adminClient = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
-    const from = (page - 1) * limit;
-    const to = from + limit - 1;
 
-    const { count } = await client
-      .from('profiles')
-      .select('*', { count: 'exact', head: true });
+    const { data: authData, error: authError } =
+      await adminClient.auth.admin.listUsers({ page, perPage: limit });
 
-    const { data, error } = await client
+    if (authError) throw new InternalServerErrorException(authError.message);
+
+    const userIds = authData.users.map((u) => u.id);
+
+    const { data: profiles, error: profilesError } = await adminClient
       .from('profiles')
       .select('*')
-      .order('full_name', { ascending: true })
-      .range(from, to);
+      .in('id', userIds.length > 0 ? userIds : ['none']);
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (profilesError)
+      throw new InternalServerErrorException(profilesError.message);
 
-    const total = count ?? 0;
+    const profileMap = new Map<string, DbProfile>(
+      ((profiles ?? []) as DbProfile[]).map((p) => [p.id, p]),
+    );
+
+    const customers: CustomerWithStatus[] = authData.users.map((authUser) => {
+      const profile = profileMap.get(authUser.id);
+      return {
+        id: authUser.id,
+        email: authUser.email ?? '',
+        full_name: profile?.full_name ?? null,
+        phone: profile?.phone ?? '',
+        address: profile?.address ?? null,
+        role: profile?.role ?? 'user',
+        two_factor_enabled: profile?.two_factor_enabled ?? false,
+        created_at: authUser.created_at,
+        updated_at: profile?.updated_at ?? authUser.created_at,
+        email_confirmed: authUser.email_confirmed_at !== null,
+      };
+    });
+
+    const total = (authData as { total?: number }).total ?? customers.length;
     return {
-      data: (data ?? []) as DbProfile[],
+      data: customers,
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  async sendCouponBulk(
+    dto: SendCouponBulkDto,
+  ): Promise<{ sent: number; failed: number }> {
+    const coupon = await this.couponsService.findOne(dto.couponId);
+    const adminClient = this.supabaseService.getAdminClient();
+
+    const results = await Promise.allSettled(
+      dto.userIds.map(async (userId) => {
+        const { data: authUser, error } =
+          await adminClient.auth.admin.getUserById(userId);
+        if (error || !authUser.user?.email) throw new Error('User not found');
+
+        const { data: profiles } = await adminClient
+          .from('profiles')
+          .select('full_name')
+          .eq('id', userId)
+          .single();
+
+        const name =
+          (profiles as { full_name: string | null } | null)?.full_name ??
+          'Cliente';
+        await this.notificationsService.sendCouponGift(
+          authUser.user.email,
+          name,
+          coupon,
+        );
+      }),
+    );
+
+    const sent = results.filter((r) => r.status === 'fulfilled').length;
+    const failed = results.filter((r) => r.status === 'rejected').length;
+
+    this.logger.log(`sendCouponBulk: sent=${sent}, failed=${failed}`);
+    return { sent, failed };
   }
 
   /**

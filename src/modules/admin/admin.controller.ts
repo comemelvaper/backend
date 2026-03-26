@@ -27,7 +27,11 @@ import {
   PaginationDto,
   PaginatedResponse,
 } from '../../common/dto/pagination.dto';
-import { DbProfile } from '../../common/interfaces/database.interfaces';
+import {
+  DbProfile,
+  CustomerWithStatus,
+} from '../../common/interfaces/database.interfaces';
+import { SendCouponBulkDto } from './dto/send-coupon-bulk.dto';
 import {
   SanitizedOrder,
   SanitizedBudget,
@@ -61,8 +65,17 @@ export class AdminController {
   @ApiResponse({ status: 200, description: 'Lista de clientes' })
   async getAllCustomers(
     @Query() pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbProfile>> {
+  ): Promise<PaginatedResponse<CustomerWithStatus>> {
     return this.adminService.getAllCustomersPaginated(pagination);
+  }
+
+  @Post('customers/send-coupon')
+  @ApiOperation({ summary: 'Enviar cupón a múltiples clientes' })
+  @ApiResponse({ status: 200, description: 'Cupón enviado' })
+  async sendCouponBulk(
+    @Body() dto: SendCouponBulkDto,
+  ): Promise<{ sent: number; failed: number }> {
+    return this.adminService.sendCouponBulk(dto);
   }
 
   /**

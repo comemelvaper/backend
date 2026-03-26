@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsService } from './products.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -23,12 +22,10 @@ describe('ProductsService', () => {
     update: jest.fn().mockReturnThis(),
     delete: jest.fn().mockReturnThis(),
     eq: jest.fn().mockReturnThis(),
-    single: jest
-      .fn()
-      .mockResolvedValue({
-        data: { id: '1', name: 'Test Product', slug: 'test-product' },
-        error: null,
-      }),
+    single: jest.fn().mockResolvedValue({
+      data: { id: '1', name: 'Test Product', slug: 'test-product' },
+      error: null,
+    }),
   };
 
   const mockSupabaseService = {
@@ -92,28 +89,36 @@ describe('ProductsService', () => {
   it('create() generates slug from name when slug not provided', async (): Promise<void> => {
     let capturedPayload: Record<string, unknown> | null = null;
 
-    mockAdminClient.insert.mockImplementation((payload: Record<string, unknown>) => {
-      capturedPayload = payload;
-      return mockAdminClient;
-    });
+    mockAdminClient.insert.mockImplementation(
+      (payload: Record<string, unknown>) => {
+        capturedPayload = payload;
+        return mockAdminClient;
+      },
+    );
 
     await service.create({ name: 'My Cool Product' });
 
     expect(capturedPayload).not.toBeNull();
-    expect((capturedPayload as Record<string, unknown>)['slug']).toBe('my-cool-product');
+    expect(
+      (capturedPayload as unknown as Record<string, unknown>)['slug'],
+    ).toBe('my-cool-product');
   });
 
   it('create() preserves explicit slug when provided', async (): Promise<void> => {
     let capturedPayload: Record<string, unknown> | null = null;
 
-    mockAdminClient.insert.mockImplementation((payload: Record<string, unknown>) => {
-      capturedPayload = payload;
-      return mockAdminClient;
-    });
+    mockAdminClient.insert.mockImplementation(
+      (payload: Record<string, unknown>) => {
+        capturedPayload = payload;
+        return mockAdminClient;
+      },
+    );
 
     await service.create({ name: 'My Cool Product', slug: 'custom-slug' });
 
     expect(capturedPayload).not.toBeNull();
-    expect((capturedPayload as Record<string, unknown>)['slug']).toBe('custom-slug');
+    expect(
+      (capturedPayload as unknown as Record<string, unknown>)['slug'],
+    ).toBe('custom-slug');
   });
 });

@@ -18,6 +18,13 @@ export interface DbProfile {
   updated_at: string;
 }
 
+export interface CustomerWithStatus extends Omit<
+  DbProfile,
+  'totp_secret' | 'backup_codes'
+> {
+  email_confirmed: boolean;
+}
+
 export interface DbOrder {
   id: string;
   user_id: string;

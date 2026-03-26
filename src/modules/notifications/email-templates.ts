@@ -288,4 +288,38 @@ export const EmailTemplates = {
       `),
     };
   },
+
+  couponGift(
+    name: string,
+    code: string,
+    discountType: 'percentage' | 'fixed',
+    discountValue: number,
+    expiryDate?: string | null,
+  ): { subject: string; html: string } {
+    const discountText =
+      discountType === 'percentage'
+        ? `${discountValue}% de descuento`
+        : `${discountValue}€ de descuento`;
+
+    const expiryLine = expiryDate
+      ? `<p style="font-size: 14px; color: #64748b; margin: 8px 0 0;">Válido hasta: ${new Date(expiryDate).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</p>`
+      : '';
+
+    return {
+      subject: `¡Tenemos un regalo para ti, ${name}!`,
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">¡Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Como agradecimiento especial, te enviamos este cupón exclusivo:</p>
+        <div style="text-align: center; margin: 32px 0; padding: 24px; border: 2px dashed ${BRAND_COLOR}; border-radius: 12px; background: #f8fafc;">
+          <p style="font-size: 32px; font-weight: 900; letter-spacing: 4px; color: ${BRAND_COLOR}; margin: 0;">${code}</p>
+          <p style="font-size: 18px; font-weight: 700; color: #334155; margin: 8px 0 0;"><strong>${discountText}</strong></p>
+          ${expiryLine}
+        </div>
+        <p style="font-size: 15px; line-height: 1.6; color: #64748b; text-align: center;">Usá el código al finalizar tu compra.</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ir a la tienda', 'https://marta-web-seven.vercel.app')}
+        </div>
+      `),
+    };
+  },
 };

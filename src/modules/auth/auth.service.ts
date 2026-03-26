@@ -99,7 +99,6 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
    * 3. Envía un email personalizado desde el Backend con ese link.
    */
   async signUp(dto: RegisterDto): Promise<SignUpResult> {
-    const client = this.supabaseService.getClient();
     const adminClient = this.supabaseService.getAdminClient();
 
     this.logger.log(`Iniciando registro para: ${dto.email}`);
@@ -133,9 +132,11 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         .from('profiles')
         .update({ design_preferences: dto.design_preferences })
         .eq('id', userData.user.id);
-      
+
       if (profileError) {
-        this.logger.warn(`Failed to save initial design preferences for ${userData.user.id}: ${profileError.message}`);
+        this.logger.warn(
+          `Failed to save initial design preferences for ${userData.user.id}: ${profileError.message}`,
+        );
       }
     }
 

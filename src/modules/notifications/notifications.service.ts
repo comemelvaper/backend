@@ -7,6 +7,7 @@ import { EmailQueueService } from './email-queue.service';
 import { EmailTemplates } from './email-templates';
 // import { AiAgentService } from '../ai-agent/ai-agent.service';
 import { SiteConfigService } from '../site-config/site-config.service';
+import type { DbCoupon } from '../../common/interfaces/database.interfaces';
 
 @Injectable()
 export class NotificationsService {
@@ -168,6 +169,21 @@ export class NotificationsService {
     orderId: string,
   ): Promise<void> {
     const { subject, html } = EmailTemplates.orderDelivered(name, orderId);
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
+  async sendCouponGift(
+    email: string,
+    name: string,
+    coupon: DbCoupon,
+  ): Promise<void> {
+    const { subject, html } = EmailTemplates.couponGift(
+      name,
+      coupon.code,
+      coupon.discount_type,
+      coupon.discount_value,
+      coupon.expiry_date,
+    );
     await this.emailQueue.enqueue(email, subject, html);
   }
 

@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
@@ -85,8 +89,10 @@ export class ProductsService {
         'id, name, description, price, category, images, stock, created_at, updated_at',
       )
       .eq('slug', slug)
-      .single();
+      .limit(1)
+      .maybeSingle();
     if (error) throw new InternalServerErrorException(error.message);
+    if (!data) throw new NotFoundException(`Producto no encontrado: ${slug}`);
     return data as DbProduct;
   }
 

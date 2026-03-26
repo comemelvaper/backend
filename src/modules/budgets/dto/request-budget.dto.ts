@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsArray,
   IsIn,
+  MinLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -45,10 +46,11 @@ export class RequestBudgetDto {
   @IsString()
   designPreferences?: string;
 
-  @ApiPropertyOptional({ description: 'Teléfono de contacto (opcional)' })
-  @IsOptional()
+  @ApiProperty({ description: 'Teléfono de contacto' })
+  @IsNotEmpty({ message: 'El teléfono es obligatorio' })
   @IsString()
-  phone?: string;
+  @MinLength(7, { message: 'El teléfono debe tener al menos 7 caracteres' })
+  phone: string;
 
   @ApiPropertyOptional({
     description: 'URLs de imágenes de referencia subidas previamente',

@@ -222,7 +222,7 @@ export class BudgetsService {
     }
 
     await this.auditService.log(
-      'admin',
+      null,
       'budget_updated',
       'design_proposals',
       id,
@@ -289,7 +289,7 @@ export class BudgetsService {
       );
 
     await this.auditService.log(
-      'admin',
+      null,
       'budget_finalized',
       'design_proposals',
       proposalId,
@@ -493,28 +493,29 @@ export class BudgetsService {
     const clientEmail = typedProposal.profiles?.email || '';
     const clientName = typedProposal.profiles?.full_name || 'Cliente';
 
-    let pdfUrl: string | undefined;
-    try {
-      pdfUrl = await this.generateRequestPdf(typedProposal, {});
-    } catch (err: unknown) {
-      this.logger.error(
-        `Error generando PDF de solicitud: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-
-    // Notificamos al cliente
-    this.notificationsService
-      .sendBudgetRequestConfirmation(clientEmail, clientName, title, pdfUrl)
-      .catch((err: Error) =>
-        this.logger.error(`Error enviando auto-reply: ${err.message}`),
-      );
-
-    // Notificamos al admin
-    this.notificationsService
-      .sendAdminNewRequest(clientName, pdfUrl || '')
-      .catch((err: Error) =>
-        this.logger.error(`Error enviando aviso admin: ${err.message}`),
-      );
+    // Fire-and-forget — return immediately after save
+    setImmediate(() => {
+      this.generateRequestPdf(typedProposal, {})
+        .then((pdfUrl) =>
+          Promise.all([
+            this.notificationsService
+              .sendBudgetRequestConfirmation(clientEmail, clientName, title, pdfUrl)
+              .catch((err: Error) =>
+                this.logger.error(`Error enviando auto-reply: ${err.message}`),
+              ),
+            this.notificationsService
+              .sendAdminNewRequest(clientName, pdfUrl || '')
+              .catch((err: Error) =>
+                this.logger.error(`Error enviando aviso admin: ${err.message}`),
+              ),
+          ]),
+        )
+        .catch((err: unknown) =>
+          this.logger.error(
+            `Background PDF/email failed: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+    });
 
     return sanitizeBudget(data as unknown as DbDesignProposal);
   }
@@ -548,36 +549,37 @@ export class BudgetsService {
 
     const typedProposal = data as unknown as ProposalWithProfile;
 
-    let pdfUrl: string | undefined;
-    try {
-      pdfUrl = await this.generateRequestPdf(typedProposal, {});
-    } catch (err: unknown) {
-      this.logger.error(
-        `Error generando PDF de solicitud guest: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-
-    // Email de confirmación al guest
-    this.notificationsService
-      .sendBudgetRequestConfirmation(
-        dto.guestEmail,
-        dto.guestName,
-        dto.title,
-        pdfUrl,
-      )
-      .catch((err: Error) =>
-        this.logger.error(`Error enviando email a guest: ${err.message}`),
-      );
-
-    // Notificación al admin
-    this.notificationsService
-      .sendAdminNewRequest(dto.guestName, pdfUrl || '')
-      .catch((err: Error) =>
-        this.logger.error(`Error enviando aviso admin (guest): ${err.message}`),
-      );
+    // Fire-and-forget — return immediately after save
+    setImmediate(() => {
+      this.generateRequestPdf(typedProposal, {})
+        .then((pdfUrl) =>
+          Promise.all([
+            this.notificationsService
+              .sendBudgetRequestConfirmation(
+                dto.guestEmail,
+                dto.guestName,
+                dto.title,
+                pdfUrl,
+              )
+              .catch((err: Error) =>
+                this.logger.error(`Error enviando email a guest: ${err.message}`),
+              ),
+            this.notificationsService
+              .sendAdminNewRequest(dto.guestName, pdfUrl || '')
+              .catch((err: Error) =>
+                this.logger.error(`Error enviando aviso admin (guest): ${err.message}`),
+              ),
+          ]),
+        )
+        .catch((err: unknown) =>
+          this.logger.error(
+            `Background PDF/email failed (guest): ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+    });
 
     await this.auditService.log(
-      'guest',
+      null,
       'guest_proposal_created',
       'design_proposals',
       typedProposal.id,
@@ -588,33 +590,39 @@ export class BudgetsService {
 
   async uploadQuoteImages(files: Express.Multer.File[]): Promise<string[]> {
     const client = this.supabaseService.getClient();
-    const urls: string[] = [];
 
-    for (const file of files) {
-      const ext = file.originalname.split('.').pop();
-      const fileName = `quote-ref_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
-      const filePath = `quote-images/${fileName}`;
+    try {
+      const urls = await Promise.all(
+        files.map(async (file) => {
+          const ext = file.originalname.split('.').pop();
+          const fileName = `quote-ref_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
+          const filePath = `quote-images/${fileName}`;
 
-      const { error } = await client.storage
-        .from('budgets')
-        .upload(filePath, file.buffer, {
-          contentType: file.mimetype,
-          upsert: false,
-        });
+          const { error } = await client.storage
+            .from('budgets')
+            .upload(filePath, file.buffer, {
+              contentType: file.mimetype,
+              upsert: false,
+            });
 
-      if (error) {
-        this.logger.error(
-          `Error subiendo imagen de referencia: ${error.message}`,
-        );
-        throw new InternalServerErrorException(
-          `Error al subir imagen: ${error.message}`,
-        );
-      }
+          if (error) {
+            this.logger.error(
+              `Error subiendo imagen de referencia: ${error.message}`,
+            );
+            throw new InternalServerErrorException(
+              `Error al subir imagen: ${error.message}`,
+            );
+          }
 
-      const { data } = client.storage.from('budgets').getPublicUrl(filePath);
-      urls.push(data.publicUrl);
+          const { data } = client.storage.from('budgets').getPublicUrl(filePath);
+          return data.publicUrl;
+        }),
+      );
+
+      return urls;
+    } catch (err) {
+      if (err instanceof InternalServerErrorException) throw err;
+      throw new InternalServerErrorException('Error al subir las imágenes de referencia');
     }
-
-    return urls;
   }
 }

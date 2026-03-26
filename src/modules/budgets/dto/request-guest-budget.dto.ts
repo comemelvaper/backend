@@ -5,6 +5,7 @@ import {
   IsEmail,
   IsArray,
   IsIn,
+  MinLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -20,10 +21,11 @@ export class RequestGuestBudgetDto {
   @IsEmail({}, { message: 'El email debe ser válido' })
   guestEmail: string;
 
-  @ApiPropertyOptional({ description: 'Teléfono de contacto (opcional)' })
-  @IsOptional()
+  @ApiProperty({ description: 'Teléfono de contacto' })
+  @IsNotEmpty({ message: 'El teléfono es obligatorio' })
   @IsString()
-  phone?: string;
+  @MinLength(7, { message: 'El teléfono debe tener al menos 7 caracteres' })
+  phone: string;
 
   @ApiProperty({ description: 'Título del presupuesto' })
   @IsString()

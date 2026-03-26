@@ -49,4 +49,27 @@ export class UploadService {
     const { data } = client.storage.from('budgets').getPublicUrl(path);
     return data.publicUrl;
   }
+
+  async uploadGuestFile(file: Express.Multer.File): Promise<string> {
+    const client = this.supabaseService.getAdminClient();
+    const ext = file.originalname.split('.').pop();
+    const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
+    const path = `guest-designs/${fileName}`;
+
+    const { error } = await client.storage
+      .from('client-designs')
+      .upload(path, file.buffer, {
+        contentType: file.mimetype,
+        upsert: false,
+      });
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Error al subir archivo de invitado: ${error.message}`,
+      );
+    }
+
+    const { data } = client.storage.from('client-designs').getPublicUrl(path);
+    return data.publicUrl;
+  }
 }

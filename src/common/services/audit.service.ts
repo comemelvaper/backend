@@ -7,13 +7,20 @@ export class AuditService {
 
   constructor(private readonly supabaseService: SupabaseService) {}
   async log(
-    userId: string,
+    userId: string | null | undefined,
     action: string,
     entity: string,
     entityId: string,
     oldData?: Record<string, unknown>,
     newData?: Record<string, unknown>,
   ): Promise<void> {
+    // UUID v4 validation
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!userId || !uuidRegex.test(userId)) {
+      this.logger?.debug?.(`AuditService: skipping log for invalid userId: ${userId}`);
+      return;
+    }
+
     const client = this.supabaseService.getAdminClient();
 
     const { error } = await client.from('audit_logs').insert({

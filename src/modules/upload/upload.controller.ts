@@ -35,4 +35,19 @@ export class UploadController {
     const path = await this.uploadService.uploadClientFile(file);
     return { path };
   }
+
+  @Post('guest')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a guest design file (no auth required)' })
+  @ApiResponse({
+    status: 201,
+    description: 'File uploaded, returns public URL',
+  })
+  async uploadGuestFile(
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<{ url: string }> {
+    const url = await this.uploadService.uploadGuestFile(file);
+    return { url };
+  }
 }

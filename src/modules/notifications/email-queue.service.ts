@@ -7,6 +7,7 @@ import { Resend } from 'resend';
 @Injectable()
 export class EmailQueueService {
   private readonly logger = new Logger(EmailQueueService.name);
+  private readonly MAX_RETRIES = 5;
   private resend: Resend | null = null;
 
   constructor(
@@ -54,7 +55,7 @@ export class EmailQueueService {
       .select('*')
       .in('status', ['pending', 'failed'])
       .lte('next_retry_at', new Date().toISOString())
-      .lt('retry_count', 3)
+      .lt('retry_count', this.MAX_RETRIES)
       .order('created_at', { ascending: true })
       .limit(10);
 
@@ -64,7 +65,7 @@ export class EmailQueueService {
     for (const email of emails) {
       try {
         const { error: sendError } = await this.resend.emails.send({
-          from: 'Marta Subliarte <martasubliarte@martasubliarte.com>',
+          from: 'Marta Subliarte <no-reply@martasubliarte.com>',
           to: [email.to_email],
           subject: email.subject,
           html: email.html,
@@ -80,23 +81,31 @@ export class EmailQueueService {
         this.logger.log(`Email sent to ${email.to_email}: ${email.subject}`);
       } catch (err) {
         const retryCount = (email.retry_count ?? 0) + 1;
-        const nextRetry = new Date(
-          Date.now() + retryCount * 60000,
-        ).toISOString();
+        const errMsg = err instanceof Error ? err.message : 'Unknown error';
+        const backoffMs = Math.pow(5, retryCount) * 60 * 1000;
+        const nextRetry = new Date(Date.now() + backoffMs).toISOString();
+
+        const newStatus = retryCount >= this.MAX_RETRIES ? 'dead_letter' : 'failed';
 
         await adminClient
           .from('email_queue')
           .update({
-            status: 'failed',
+            status: newStatus,
             retry_count: retryCount,
-            error: err instanceof Error ? err.message : 'Unknown error',
+            error: errMsg,
             next_retry_at: nextRetry,
           })
           .eq('id', email.id);
 
-        this.logger.warn(
-          `Email to ${email.to_email} failed (attempt ${retryCount}): ${err instanceof Error ? err.message : 'Unknown'}`,
-        );
+        if (newStatus === 'dead_letter') {
+          this.logger.error(
+            `Email to ${email.to_email} moved to dead_letter after ${retryCount} attempts: ${errMsg}`,
+          );
+        } else {
+          this.logger.warn(
+            `Email to ${email.to_email} failed (attempt ${retryCount}/${this.MAX_RETRIES}): ${errMsg}`,
+          );
+        }
       }
     }
   }

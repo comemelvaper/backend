@@ -29,17 +29,31 @@ async function bootstrap(): Promise<void> {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.stripe.com'],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:', 'https:'],
+          imgSrc: [
+            "'self'",
+            'data:',
+            'https://vjmkwntjiqfenexmkmnw.supabase.co',
+            'https://*.supabase.co',
+          ],
           connectSrc: [
             "'self'",
-            'https://*.supabase.co',
             'https://api.stripe.com',
+            'https://*.supabase.co',
+            'https://vjmkwntjiqfenexmkmnw.supabase.co',
           ],
+          frameSrc: ["'none'"],
+          objectSrc: ["'none'"],
         },
       },
-      crossOriginEmbedderPolicy: false, // needed for external images
+      crossOriginEmbedderPolicy: false, // needed for Supabase storage
+      hsts: {
+        maxAge: 31536000,
+        includeSubDomains: true,
+      },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      // X-Powered-By is removed by Helmet by default (hidePoweredBy: true)
     }),
   );
   app.use(cookieParser());

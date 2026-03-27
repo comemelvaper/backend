@@ -3,6 +3,8 @@ import {
   UnauthorizedException,
   InternalServerErrorException,
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Logger,
   OnModuleInit,
   OnModuleDestroy,
@@ -68,6 +70,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     { userId: string; accessToken: string; expiresAt: number }
   >();
 
+  // In-memory login attempt tracker (anti-brute-force)
+  private readonly loginAttempts = new Map<
+    string,
+    { count: number; lastAttempt: number }
+  >();
+  private readonly MAX_LOGIN_ATTEMPTS = 3;
+  private readonly LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
@@ -90,6 +100,39 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (this.cleanupInterval) {
       clearInterval(this.cleanupInterval);
     }
+  }
+
+  private checkLoginAttempts(email: string): void {
+    const now = Date.now();
+    const record = this.loginAttempts.get(email);
+
+    if (record) {
+      // Reset after lockout period has expired
+      if (now - record.lastAttempt > this.LOCKOUT_MS) {
+        this.loginAttempts.delete(email);
+        return;
+      }
+      if (record.count >= this.MAX_LOGIN_ATTEMPTS) {
+        throw new HttpException(
+          'Demasiados intentos fallidos. Esperá 15 minutos antes de volver a intentarlo.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+  }
+
+  private recordFailedAttempt(email: string): void {
+    const now = Date.now();
+    const existing = this.loginAttempts.get(email);
+    const record = existing ?? { count: 0, lastAttempt: now };
+    this.loginAttempts.set(email, {
+      count: record.count + 1,
+      lastAttempt: now,
+    });
+  }
+
+  private clearLoginAttempts(email: string): void {
+    this.loginAttempts.delete(email);
   }
 
   /**
@@ -189,6 +232,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
    * Si el usuario tiene 2FA habilitado, devuelve un token temporal en lugar de la sesión completa.
    */
   async signIn(email: string, password: string): Promise<AuthResult> {
+    // Check rate limit before attempting auth
+    this.checkLoginAttempts(email);
+
     const client = this.supabaseService.getClient();
     const { data, error } = await client.auth.signInWithPassword({
       email,
@@ -198,13 +244,16 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (error) {
       this.logger.warn(`Login failed for ${email}: ${error.message}`);
       if (error.message.includes('Email not confirmed')) {
+        this.recordFailedAttempt(email);
         throw new UnauthorizedException(
           'Error en el acceso. Por favor, verifica el estado de tu cuenta o tus credenciales.',
         );
       }
       if (error.message.includes('Invalid login credentials')) {
+        this.recordFailedAttempt(email);
         throw new UnauthorizedException('Email o credenciales inválidas');
       }
+      this.recordFailedAttempt(email);
       throw new UnauthorizedException(
         'Error en la operación. Intenta de nuevo más tarde.',
       );
@@ -213,6 +262,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (!data.user || !data.session) {
       throw new UnauthorizedException('No se pudo iniciar sesión');
     }
+
+    // Successful auth — clear any prior failed attempts
+    this.clearLoginAttempts(email);
 
     const profile = await this.getUserProfile(data.user.id);
 

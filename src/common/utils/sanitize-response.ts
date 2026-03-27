@@ -9,10 +9,7 @@ import {
  */
 
 export type SanitizedOrder = Omit<DbOrder, 'payment_intent_id' | 'user_id'>;
-export type SanitizedBudget = Omit<
-  DbDesignProposal,
-  'user_id' | 'design_file_url'
-> & {
+export type SanitizedBudget = Omit<DbDesignProposal, 'user_id'> & {
   profile?: { full_name: string | null; email: string };
 };
 export interface SanitizedProduct extends Omit<DbProduct, 'stock'> {
@@ -35,9 +32,9 @@ export function sanitizeBudget(
       | { full_name: string | null; email: string };
   },
 ): SanitizedBudget {
-  const { user_id: _1, design_file_url: _2, profiles, ...safe } = budget;
+  const { user_id: _1, profiles, ...safe } = budget;
 
-  const sanitized: SanitizedBudget = { ...safe };
+  const sanitized: SanitizedBudget = { ...safe } as unknown as SanitizedBudget;
 
   if (profiles) {
     if (Array.isArray(profiles) && profiles.length > 0) {

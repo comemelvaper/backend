@@ -522,7 +522,7 @@ export class BudgetsService {
     const { data, error } = await client
       .from('design_proposals')
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(full_name, email)',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, created_at, updated_at, profiles(full_name, email)',
       )
       .order(pagination.sortBy ?? 'created_at', {
         ascending: pagination.sortOrder === 'asc',

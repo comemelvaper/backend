@@ -171,7 +171,12 @@ export class AdminService {
       dto.userIds.map(async (userId) => {
         const { data: authUser, error } =
           await adminClient.auth.admin.getUserById(userId);
-        if (error || !authUser.user?.email) throw new Error('User not found');
+        if (error || !authUser.user?.email) {
+          this.logger.warn(
+            `sendCouponBulk: skipping userId ${userId} — no email found`,
+          );
+          throw new Error(`User ${userId} has no email`);
+        }
 
         const { data: profiles } = await adminClient
           .from('profiles')

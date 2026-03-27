@@ -27,6 +27,11 @@ interface BudgetFinalizeResponse {
   url: string;
 }
 
+interface PdfResult {
+  url: string;
+  buffer: Uint8Array;
+}
+
 interface BudgetDetails {
   adminNotes?: string;
   items?: {
@@ -62,13 +67,14 @@ export class BudgetsService {
     proposal: ProposalWithProfile,
     details: BudgetDetails,
   ): Promise<string> {
-    return this.generateBudgetPdf(proposal, details);
+    const { url } = await this.generateBudgetPdf(proposal, details);
+    return url;
   }
 
   private async generateBudgetPdf(
     proposal: ProposalWithProfile,
     details: BudgetDetails,
-  ): Promise<string> {
+  ): Promise<PdfResult> {
     const client = this.supabaseService.getClient();
     const doc = new jsPDF();
 
@@ -129,13 +135,14 @@ export class BudgetsService {
     doc.setFont('helvetica', 'bold');
     doc.text(`Precio Final: ${finalPrice.toFixed(2)} EUR`, 20, currentY + 10);
 
-    const pdfBuffer = doc.output('arraybuffer');
+    const pdfArrayBuffer = doc.output('arraybuffer');
+    const buffer = new Uint8Array(pdfArrayBuffer);
     const fileName = `budget_${proposal.id}_${Date.now()}.pdf`;
     const filePath = `finalized/${fileName}`;
 
     const { error: uploadError } = await client.storage
       .from('budgets')
-      .upload(filePath, pdfBuffer, {
+      .upload(filePath, buffer, {
         contentType: 'application/pdf',
         upsert: true,
       });
@@ -146,14 +153,14 @@ export class BudgetsService {
     }
 
     const { data } = client.storage.from('budgets').getPublicUrl(filePath);
-    return data.publicUrl;
+    return { url: data.publicUrl, buffer };
   }
 
   async updateBudgetAdmin(
     id: string,
     dto: UpdateBudgetDto,
   ): Promise<SanitizedBudget> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: proposal, error: fetchError } = await client
       .from('design_proposals')
@@ -186,12 +193,15 @@ export class BudgetsService {
       dto.items !== undefined;
 
     let publicUrl = typedProposal.budget_url;
+    let pdfBuffer: Uint8Array | undefined;
 
     if (shouldRegeneratePdf) {
-      publicUrl = await this.generateBudgetPdf(typedProposal, {
+      const pdfResult = await this.generateBudgetPdf(typedProposal, {
         ...currentDetails,
         ...dto,
       });
+      publicUrl = pdfResult.url;
+      pdfBuffer = pdfResult.buffer;
       updateData.budget_url = publicUrl;
       updateData.admin_pdf_url = publicUrl;
       updateData.client_pdf_url = publicUrl;
@@ -215,7 +225,13 @@ export class BudgetsService {
       const name = typedProposal.profiles?.full_name || 'Cliente';
 
       await this.notificationsService
-        .sendBudgetFinalized(email, name, typedProposal.title, publicUrl || '')
+        .sendBudgetFinalized(
+          email,
+          name,
+          typedProposal.title,
+          publicUrl || '',
+          pdfBuffer,
+        )
         .catch((err: Error) =>
           this.logger.error(`Fallo al notificar cliente: ${err.message}`),
         );
@@ -237,7 +253,7 @@ export class BudgetsService {
     proposalId: string,
     dto: FinalizeBudgetDto & { budgetUrl?: string },
   ): Promise<BudgetFinalizeResponse> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: proposal, error: dbError } = await client
       .from('design_proposals')
@@ -251,9 +267,12 @@ export class BudgetsService {
     const typedProposal = proposal as unknown as ProposalWithProfile;
 
     let publicUrl = dto.budgetUrl;
+    let pdfBuffer: Uint8Array | undefined;
 
     if (!publicUrl) {
-      publicUrl = await this.generateBudgetPdf(typedProposal, dto);
+      const pdfResult = await this.generateBudgetPdf(typedProposal, dto);
+      publicUrl = pdfResult.url;
+      pdfBuffer = pdfResult.buffer;
     }
 
     const { error: updateError } = await client
@@ -275,7 +294,13 @@ export class BudgetsService {
     const name = typedProposal.profiles?.full_name || 'Cliente';
 
     this.notificationsService
-      .sendBudgetFinalized(email, name, typedProposal.title, publicUrl || '')
+      .sendBudgetFinalized(
+        email,
+        name,
+        typedProposal.title,
+        publicUrl || '',
+        pdfBuffer,
+      )
       .catch((err: Error) =>
         this.logger.error(`Fallo al notificar cliente: ${err.message}`),
       );

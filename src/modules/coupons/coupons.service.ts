@@ -102,7 +102,7 @@ export class CouponsService {
       .select(
         'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
       )
-      .eq('code', code)
+      .ilike('code', code)
       .single();
 
     if (error) {

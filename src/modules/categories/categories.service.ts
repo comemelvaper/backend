@@ -1,4 +1,9 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 export interface Category {
@@ -67,7 +72,12 @@ export class CategoriesService {
       })
       .select(CATEGORY_COLUMNS)
       .single();
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      if (error.code === '23505') {
+        throw new ConflictException('Ya existe una categoría con ese nombre.');
+      }
+      throw new InternalServerErrorException(error.message);
+    }
     return data as Category;
   }
 
@@ -104,6 +114,13 @@ export class CategoriesService {
   async remove(slug: string): Promise<void> {
     const admin = this.supabaseService.getAdminClient();
     const { error } = await admin.from('categories').delete().eq('slug', slug);
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      if (error.code === '23503') {
+        throw new BadRequestException(
+          'Esta categoría tiene productos asociados. Reasigná o eliminá los productos antes de borrar la categoría.',
+        );
+      }
+      throw new InternalServerErrorException(error.message);
+    }
   }
 }

@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EmailQueueService } from './email-queue.service';
 import { EmailTemplates } from './email-templates';
 // import { AiAgentService } from '../ai-agent/ai-agent.service';
@@ -19,14 +15,9 @@ export class NotificationsService {
     private readonly siteConfig: SiteConfigService,
   ) {}
 
-  private async getAdminEmail(): Promise<string> {
+  private async getAdminEmail(): Promise<string | null> {
     const email = await this.siteConfig.getConfig('admin_email');
-    if (!email) {
-      throw new InternalServerErrorException(
-        'admin_email not found in site_config',
-      );
-    }
-    return email;
+    return email || null;
   }
 
   async sendWelcomeRegistration(email: string, name: string): Promise<void> {
@@ -72,6 +63,12 @@ export class NotificationsService {
 
   async sendAdminNewRequest(clientName: string, pdfUrl: string): Promise<void> {
     const adminEmail = await this.getAdminEmail();
+    if (!adminEmail) {
+      this.logger.warn(
+        'sendAdminNewRequest: admin_email not configured in site_config — skipping',
+      );
+      return;
+    }
     const { subject, html } = EmailTemplates.adminNewRequest(
       clientName,
       pdfUrl,
@@ -94,6 +91,7 @@ export class NotificationsService {
     clientName: string,
     title: string,
     pdfUrl: string,
+    pdfBuffer?: Uint8Array,
     // phone?: string,
   ): Promise<void> {
     const { subject, html } = EmailTemplates.budgetReady(
@@ -101,7 +99,18 @@ export class NotificationsService {
       title,
       pdfUrl,
     );
-    await this.emailQueue.enqueue(email, subject, html);
+
+    if (pdfBuffer) {
+      const safeTitle = title.replace(/[^a-z0-9\-_]/gi, '-');
+      await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
+        {
+          filename: `presupuesto-${safeTitle}.pdf`,
+          content: Buffer.from(pdfBuffer),
+        },
+      ]);
+    } else {
+      await this.emailQueue.enqueue(email, subject, html);
+    }
 
     /*
     // Notificación proactiva por WhatsApp si el usuario tiene teléfono
@@ -189,6 +198,12 @@ export class NotificationsService {
 
   async sendAdminNotification(message: string): Promise<void> {
     const adminEmail = await this.getAdminEmail();
+    if (!adminEmail) {
+      this.logger.warn(
+        'sendAdminNotification: admin_email not configured in site_config — skipping',
+      );
+      return;
+    }
     const { subject, html } = EmailTemplates.adminNotification(
       'Aviso del Sistema',
       message,

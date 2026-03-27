@@ -94,16 +94,29 @@ export const EmailTemplates = {
     name: string,
     title: string,
     pdfUrl: string,
+    acceptUrl?: string,
+    rejectUrl?: string,
   ): { subject: string; html: string } {
+    const actionButtons =
+      acceptUrl && rejectUrl
+        ? `
+        <p style="font-size: 15px; font-weight: 600; color: #334155; margin: 0 0 16px;">¿Qué querés hacer?</p>
+        <div style="margin-bottom: 32px;">
+          <a href="${acceptUrl}" style="display: inline-block; background: #16a34a; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px; margin-right: 12px; margin-bottom: 8px;">Acepto el presupuesto</a>
+          <a href="${rejectUrl}" style="display: inline-block; background: #ffffff; color: #dc2626; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px; border: 2px solid #dc2626; margin-bottom: 8px;">Rechazar</a>
+        </div>`
+        : `<p style="font-size: 14px; color: #64748b;">Puedes aceptar o rechazar esta propuesta desde tu perfil.</p>`;
+
     return {
       subject: `Tu presupuesto para "${title}" está listo`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Buenas noticias: tu presupuesto para <strong>"${title}"</strong> está listo.</p>
-        <div style="text-align: center; margin: 32px 0;">
+        <p style="font-size: 15px; line-height: 1.6; color: #334155;">Encontrarás todos los detalles en el PDF adjunto a este email.</p>
+        <div style="text-align: center; margin: 24px 0 32px;">
           ${ctaButton('Descargar Presupuesto PDF', pdfUrl)}
         </div>
-        <p style="font-size: 14px; color: #64748b;">Puedes aceptar o rechazar esta propuesta desde tu perfil.</p>
+        ${actionButtons}
       `),
     };
   },

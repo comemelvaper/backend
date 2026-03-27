@@ -92,12 +92,16 @@ export class NotificationsService {
     title: string,
     pdfUrl: string,
     pdfBuffer?: Uint8Array,
+    acceptUrl?: string,
+    rejectUrl?: string,
     // phone?: string,
   ): Promise<void> {
     const { subject, html } = EmailTemplates.budgetReady(
       clientName,
       title,
       pdfUrl,
+      acceptUrl,
+      rejectUrl,
     );
 
     if (pdfBuffer) {

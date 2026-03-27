@@ -2,8 +2,10 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -62,6 +64,62 @@ export class BudgetsService {
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
   ) {}
+
+  private generateBudgetToken(
+    proposalId: string,
+    action: 'accept' | 'reject',
+  ): string {
+    const secret =
+      process.env['BUDGET_TOKEN_SECRET'] ?? 'marta-budget-secret-2026';
+    const payload = `${proposalId}:${action}`;
+    return crypto.createHmac('sha256', secret).update(payload).digest('hex');
+  }
+
+  private validateBudgetToken(
+    proposalId: string,
+    action: string,
+    token: string,
+  ): boolean {
+    if (action !== 'accept' && action !== 'reject') return false;
+    const expected = this.generateBudgetToken(
+      proposalId,
+      action as 'accept' | 'reject',
+    );
+    try {
+      return crypto.timingSafeEqual(
+        Buffer.from(token, 'hex'),
+        Buffer.from(expected, 'hex'),
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async respondToBudget(
+    proposalId: string,
+    action: string,
+    token: string,
+  ): Promise<void> {
+    if (!this.validateBudgetToken(proposalId, action, token)) {
+      throw new BadRequestException('Token inválido o expirado');
+    }
+
+    const newStatus = action === 'accept' ? 'accepted' : 'rejected';
+    const client = this.supabaseService.getAdminClient();
+
+    const { error } = await client
+      .from('design_proposals')
+      .update({ status: newStatus })
+      .eq('id', proposalId);
+
+    if (error) throw new InternalServerErrorException(error.message);
+
+    this.notificationsService
+      .sendAdminNotification(
+        `El cliente ${action === 'accept' ? 'ACEPTÓ' : 'RECHAZÓ'} el presupuesto #${proposalId}.`,
+      )
+      .catch(() => {});
+  }
 
   private async generateRequestPdf(
     proposal: ProposalWithProfile,
@@ -293,6 +351,14 @@ export class BudgetsService {
     const email = typedProposal.profiles?.email || '';
     const name = typedProposal.profiles?.full_name || 'Cliente';
 
+    const backendUrl =
+      process.env['BACKEND_URL'] ??
+      'https://web-production-fdeae.up.railway.app';
+    const acceptToken = this.generateBudgetToken(proposalId, 'accept');
+    const rejectToken = this.generateBudgetToken(proposalId, 'reject');
+    const acceptUrl = `${backendUrl}/budgets/${proposalId}/respond?action=accept&token=${acceptToken}`;
+    const rejectUrl = `${backendUrl}/budgets/${proposalId}/respond?action=reject&token=${rejectToken}`;
+
     this.notificationsService
       .sendBudgetFinalized(
         email,
@@ -300,6 +366,8 @@ export class BudgetsService {
         typedProposal.title,
         publicUrl || '',
         pdfBuffer,
+        acceptUrl,
+        rejectUrl,
       )
       .catch((err: Error) =>
         this.logger.error(`Fallo al notificar cliente: ${err.message}`),

@@ -7,10 +7,12 @@ import {
   Body,
   Query,
   Req,
+  Res,
   UseGuards,
   UseInterceptors,
   UploadedFiles,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
@@ -137,6 +139,36 @@ export class BudgetsController {
     @Req() req: Request & { user: { id: string } },
   ): Promise<Record<string, unknown>> {
     return this.budgetsService.updateBudgetStatus(id, req.user.id, status);
+  }
+
+  /**
+   * Respuesta del cliente al presupuesto mediante enlace firmado (HMAC).
+   * GET /budgets/:id/respond?action=accept|reject&token=<hmac>
+   */
+  @Get(':id/respond')
+  @ApiOperation({
+    summary: 'Aceptar o rechazar presupuesto via enlace firmado',
+  })
+  @ApiResponse({
+    status: 302,
+    description: 'Redirige al frontend con el resultado',
+  })
+  async respondToBudget(
+    @Param('id') id: string,
+    @Query('action') action: string,
+    @Query('token') token: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const frontendUrl =
+      process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+    try {
+      await this.budgetsService.respondToBudget(id, action, token);
+      const message =
+        action === 'accept' ? 'presupuesto-aceptado' : 'presupuesto-rechazado';
+      res.redirect(`${frontendUrl}/presupuesto-confirmado?status=${message}`);
+    } catch {
+      res.redirect(`${frontendUrl}/presupuesto-confirmado?status=error`);
+    }
   }
 
   /**

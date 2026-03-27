@@ -147,7 +147,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         email: dto.email,
         password: dto.password, // Requerido para el tipo 'signup'
         options: {
-          redirectTo: 'https://martasubliarte.com',
+          redirectTo:
+            process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com',
         },
       });
 
@@ -317,7 +318,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   async forgotPassword(email: string): Promise<{ message: string }> {
     const client = this.supabaseService.getClient();
     const { error } = await client.auth.resetPasswordForEmail(email, {
-      redirectTo: 'https://martasubliarte.com/reset-password',
+      redirectTo: `${process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com'}/reset-password`,
     });
     // Always return success to prevent email enumeration
     if (error) this.logger.warn(`Forgot password error: ${error.message}`);
@@ -369,7 +370,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         type: 'magiclink',
         email,
         options: {
-          redirectTo: 'https://martasubliarte.com',
+          redirectTo:
+            process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com',
         },
       });
 

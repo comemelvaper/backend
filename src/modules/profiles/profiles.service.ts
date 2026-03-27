@@ -12,13 +12,20 @@ import {
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CreateProposalDto } from './dto/create-proposal.dto';
 
+export type SafeProfile = Omit<DbProfile, 'totp_secret' | 'backup_codes'>;
+
+function sanitizeProfile(profile: DbProfile): SafeProfile {
+  const { totp_secret: _totp, backup_codes: _bkp, ...safe } = profile;
+  return safe;
+}
+
 @Injectable()
 export class ProfilesService {
   private readonly logger = new Logger(ProfilesService.name);
 
   constructor(private readonly supabase: SupabaseService) {}
 
-  async getProfile(userId: string): Promise<DbProfile> {
+  async getProfile(userId: string): Promise<SafeProfile> {
     const { data, error } = await this.supabase
       .getClient()
       .from('profiles')
@@ -33,13 +40,13 @@ export class ProfilesService {
       throw new NotFoundException('Perfil no encontrado');
     }
 
-    return data;
+    return sanitizeProfile(data);
   }
 
   async updateProfile(
     userId: string,
     dto: UpdateProfileDto,
-  ): Promise<DbProfile> {
+  ): Promise<SafeProfile> {
     const { data, error } = await this.supabase
       .getClient()
       .from('profiles')
@@ -55,7 +62,7 @@ export class ProfilesService {
       throw new InternalServerErrorException('Error al actualizar el perfil');
     }
 
-    return data;
+    return sanitizeProfile(data);
   }
 
   async getProposals(userId: string): Promise<DbDesignProposal[]> {

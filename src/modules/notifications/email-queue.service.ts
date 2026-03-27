@@ -64,8 +64,11 @@ export class EmailQueueService {
 
     for (const email of emails) {
       try {
+        const fromEmail =
+          this.configService.get<string>('RESEND_FROM_EMAIL') ??
+          'no-reply@martasubliarte.com';
         const { error: sendError } = await this.resend.emails.send({
-          from: 'Marta Subliarte <no-reply@martasubliarte.com>',
+          from: `Marta Subliarte <${fromEmail}>`,
           to: [email.to_email],
           subject: email.subject,
           html: email.html,

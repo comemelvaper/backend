@@ -12,10 +12,8 @@ import { ProfilesService } from './profiles.service';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CreateProposalDto } from './dto/create-proposal.dto';
-import {
-  DbProfile,
-  DbDesignProposal,
-} from '../../common/interfaces/database.interfaces';
+import { DbDesignProposal } from '../../common/interfaces/database.interfaces';
+import { SafeProfile } from './profiles.service';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -33,7 +31,7 @@ export class ProfilesController {
   @Get('me')
   @ApiOperation({ summary: 'Obtener el perfil del usuario autenticado' })
   @ApiResponse({ status: 200, description: 'Perfil recuperado exitosamente' })
-  async getMyProfile(@Req() req: AuthenticatedRequest): Promise<DbProfile> {
+  async getMyProfile(@Req() req: AuthenticatedRequest): Promise<SafeProfile> {
     return this.profilesService.getProfile(req.user.id);
   }
 
@@ -43,7 +41,7 @@ export class ProfilesController {
   async updateMyProfile(
     @Req() req: AuthenticatedRequest,
     @Body() dto: UpdateProfileDto,
-  ): Promise<DbProfile> {
+  ): Promise<SafeProfile> {
     return this.profilesService.updateProfile(req.user.id, dto);
   }
 

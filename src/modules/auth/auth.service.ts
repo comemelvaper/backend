@@ -235,7 +235,23 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     // Check rate limit before attempting auth
     this.checkLoginAttempts(email);
 
+    const adminClient = this.supabaseService.getAdminClient();
     const client = this.supabaseService.getClient();
+
+    // Differentiate error (per user request, ignoring standard security practices)
+    const { data: profileData, error: profileError } = await client
+      .from('profiles')
+      .select('id')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (profileError) {
+      this.logger.error(`Error checking profile: ${profileError.message}`);
+    } else if (!profileData) {
+      this.recordFailedAttempt(email);
+      throw new UnauthorizedException('El correo electrónico no coincide');
+    }
+
     const { data, error } = await client.auth.signInWithPassword({
       email,
       password,
@@ -243,17 +259,19 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
     if (error) {
       this.logger.warn(`Login failed for ${email}: ${error.message}`);
+      this.recordFailedAttempt(email);
+
       if (error.message.includes('Email not confirmed')) {
-        this.recordFailedAttempt(email);
         throw new UnauthorizedException(
           'Error en el acceso. Por favor, verifica el estado de tu cuenta o tus credenciales.',
         );
       }
+
+      // If we are here and the error is Invalid credentials, it's definitely the password
       if (error.message.includes('Invalid login credentials')) {
-        this.recordFailedAttempt(email);
-        throw new UnauthorizedException('Email o credenciales inválidas');
+        throw new UnauthorizedException('La contraseña no coincide');
       }
-      this.recordFailedAttempt(email);
+
       throw new UnauthorizedException(
         'Error en la operación. Intenta de nuevo más tarde.',
       );

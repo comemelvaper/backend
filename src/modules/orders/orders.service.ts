@@ -370,10 +370,7 @@ export class OrdersService {
     const sanitizedOrder = sanitizeOrder(order as DbOrder);
     const sanitizedItems = (
       (items as unknown as OrderItemWithDetails[]) ?? []
-    ).map(
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      ({ products: _, ...item }) => item,
-    );
+    ).map(({ products: _, ...item }) => item);
     return {
       ...sanitizedOrder,
       items: sanitizedItems,

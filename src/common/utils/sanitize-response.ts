@@ -20,7 +20,6 @@ export interface SanitizedProduct extends Omit<DbProduct, 'stock'> {
 }
 
 export function sanitizeOrder(order: DbOrder): SanitizedOrder {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { payment_intent_id: _1, user_id: _2, ...safe } = order;
   return safe;
 }
@@ -36,7 +35,6 @@ export function sanitizeBudget(
       | { full_name: string | null; email: string };
   },
 ): SanitizedBudget {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { user_id: _1, design_file_url: _2, profiles, ...safe } = budget;
 
   const sanitized: SanitizedBudget = { ...safe };

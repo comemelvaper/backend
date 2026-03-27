@@ -43,6 +43,45 @@ export class EmailQueueService {
   }
 
   /**
+   * Send an email directly (bypassing the queue) with optional binary attachments.
+   * Use for critical one-time actions like budget finalization where attachments are needed.
+   */
+  async sendDirectWithAttachment(
+    toEmail: string,
+    subject: string,
+    html: string,
+    attachments: { filename: string; content: Buffer }[],
+  ): Promise<void> {
+    if (!this.resend) {
+      this.logger.warn(
+        `Resend not configured — skipping direct email to ${toEmail}`,
+      );
+      return;
+    }
+
+    const fromEmail =
+      this.configService.get<string>('RESEND_FROM_EMAIL') ??
+      'no-reply@martasubliarte.com';
+
+    const { error: sendError } = await this.resend.emails.send({
+      from: `Marta Subliarte <${fromEmail}>`,
+      to: [toEmail],
+      subject,
+      html,
+      attachments,
+    });
+
+    if (sendError) {
+      this.logger.error(
+        `Direct email to ${toEmail} failed: ${sendError.message}`,
+      );
+      throw new Error(sendError.message);
+    }
+
+    this.logger.log(`Direct email sent to ${toEmail}: ${subject}`);
+  }
+
+  /**
    * Process pending emails every 5 minutes.
    */
   @Cron('*/5 * * * *')

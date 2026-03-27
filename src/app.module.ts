@@ -19,6 +19,7 @@ import { ProfilesModule } from './modules/profiles/profiles.module';
 import { PromosModule } from './modules/promos/promos.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { OutreachModule } from './modules/outreach/outreach.module';
+import { SpecialEventsModule } from './modules/special-events/special-events.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
@@ -45,6 +46,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     ProfilesModule,
     PromosModule,
     OutreachModule,
+    SpecialEventsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -137,3 +137,16 @@ export interface DbPromo {
   active: boolean;
   created_at: string;
 }
+
+export interface DbSpecialEvent {
+  id: string;
+  event_type: 'boda' | 'bautizo' | 'comunion';
+  title: string;
+  description: string | null;
+  min_quantity: number;
+  discount_percentage: number;
+  photo_urls: string[];
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}

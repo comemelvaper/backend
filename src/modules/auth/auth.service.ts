@@ -239,7 +239,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const client = this.supabaseService.getClient();
 
     // Differentiate error (per user request, ignoring standard security practices)
-    const { data: profileData, error: profileError } = await client
+    const { data: profileData, error: profileError } = await adminClient
       .from('profiles')
       .select('id')
       .eq('email', email)

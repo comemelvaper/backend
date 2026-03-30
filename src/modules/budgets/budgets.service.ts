@@ -22,6 +22,7 @@ import {
   SanitizedBudget,
 } from '../../common/utils/sanitize-response';
 import { DbDesignProposal } from '../../common/interfaces/database.interfaces';
+import { PdfService } from '../pdf/pdf.service';
 import { jsPDF } from 'jspdf';
 
 interface BudgetFinalizeResponse {
@@ -63,6 +64,7 @@ export class BudgetsService {
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
+    private readonly pdfService: PdfService,
   ) {}
 
   private generateBudgetToken(
@@ -123,10 +125,53 @@ export class BudgetsService {
 
   private async generateRequestPdf(
     proposal: ProposalWithProfile,
-    details: BudgetDetails,
+    _details: BudgetDetails,
   ): Promise<string> {
-    const { url } = await this.generateBudgetPdf(proposal, details);
-    return url;
+    const client = this.supabaseService.getAdminClient();
+    const clientName =
+      proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
+    const clientEmail =
+      proposal.profiles?.email || proposal.guest_email || 'N/A';
+
+    // Use branded PDF service
+    const pdfBuffer = await this.pdfService.generateBudgetRequestPdf({
+      clientName,
+      clientEmail,
+      clientPhone: proposal.phone ?? undefined,
+      items: [proposal.title],
+      designNotes: proposal.description,
+      referenceNumber: proposal.id.slice(0, 8).toUpperCase(),
+      date: new Date().toLocaleDateString('es-ES'),
+    });
+
+    // Upload to storage
+    const filePath = `budget-pdfs/client/${proposal.id}.pdf`;
+    const { error: uploadError } = await client.storage
+      .from('budgets')
+      .upload(filePath, pdfBuffer, {
+        contentType: 'application/pdf',
+        upsert: true,
+      });
+
+    if (uploadError) {
+      this.logger.error(`PDF upload error: ${uploadError.message}`);
+      // Fallback to legacy PDF
+      const { url } = await this.generateBudgetPdf(proposal, _details);
+      return url;
+    }
+
+    const { data: urlData } = client.storage
+      .from('budgets')
+      .getPublicUrl(filePath);
+    const pdfUrl = urlData.publicUrl;
+
+    // Update client_pdf_url in DB
+    await client
+      .from('design_proposals')
+      .update({ client_pdf_url: pdfUrl })
+      .eq('id', proposal.id);
+
+    return pdfUrl;
   }
 
   private async generateBudgetPdf(
@@ -688,6 +733,134 @@ export class BudgetsService {
     );
 
     return sanitizeBudget(data as DbDesignProposal);
+  }
+
+  /**
+   * Admin responds to a budget request with itemized pricing.
+   * Generates branded PDF, uploads to storage, notifies client.
+   */
+  async adminRespondToBudget(
+    proposalId: string,
+    body: {
+      items: { name: string; quantity: number; unitPrice: number }[];
+      notes?: string;
+      totalPrice: number;
+      discount?: number;
+    },
+  ): Promise<{ message: string; pdfUrl: string }> {
+    const client = this.supabaseService.getAdminClient();
+
+    const { data: proposal, error: fetchError } = await client
+      .from('design_proposals')
+      .select(
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at, profiles(email, full_name)',
+      )
+      .eq('id', proposalId)
+      .single();
+
+    if (fetchError || !proposal) {
+      throw new NotFoundException('Presupuesto no encontrado');
+    }
+
+    const typedProposal = proposal as unknown as ProposalWithProfile;
+    const clientEmail =
+      typedProposal.profiles?.email || typedProposal.guest_email || '';
+    const clientName =
+      typedProposal.profiles?.full_name ||
+      typedProposal.guest_name ||
+      'Cliente';
+
+    // Generate branded budget response PDF
+    const pdfBuffer = await this.pdfService.generateBudgetResponsePdf({
+      clientName,
+      referenceNumber: proposalId.slice(0, 8).toUpperCase(),
+      items: body.items.map((i) => ({
+        name: i.name,
+        qty: i.quantity,
+        unitPrice: i.unitPrice,
+      })),
+      discount: body.discount,
+      totalPrice: body.totalPrice,
+      adminNotes: body.notes,
+      date: new Date().toLocaleDateString('es-ES'),
+    });
+
+    // Upload to storage
+    const filePath = `budget-pdfs/admin/${proposalId}.pdf`;
+    const { error: uploadError } = await client.storage
+      .from('budgets')
+      .upload(filePath, pdfBuffer, {
+        contentType: 'application/pdf',
+        upsert: true,
+      });
+
+    if (uploadError) {
+      this.logger.error(`PDF upload error: ${uploadError.message}`);
+      throw new InternalServerErrorException('Error al subir el PDF');
+    }
+
+    const { data: urlData } = client.storage
+      .from('budgets')
+      .getPublicUrl(filePath);
+    const pdfUrl = urlData.publicUrl;
+
+    // Update proposal in DB
+    const { error: updateError } = await client
+      .from('design_proposals')
+      .update({
+        admin_pdf_url: pdfUrl,
+        admin_notes: body.notes ?? null,
+        final_price: body.totalPrice,
+        status: 'prepared',
+        proposed_details: {
+          items: body.items,
+          discount: body.discount,
+          totalPrice: body.totalPrice,
+        },
+      })
+      .eq('id', proposalId);
+
+    if (updateError) {
+      throw new InternalServerErrorException(updateError.message);
+    }
+
+    // Generate budget token URLs for accept/reject
+    const backendUrl =
+      process.env['BACKEND_URL'] ??
+      'https://web-production-fdeae.up.railway.app';
+    const frontendUrl =
+      process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+    const acceptToken = this.generateBudgetToken(proposalId, 'accept');
+    const rejectToken = this.generateBudgetToken(proposalId, 'reject');
+    const acceptUrl = `${backendUrl}/budgets/${proposalId}/respond?action=accept&token=${acceptToken}`;
+    const rejectUrl = `${backendUrl}/budgets/${proposalId}/respond?action=reject&token=${rejectToken}`;
+    const profileLink = `${frontendUrl}/profile?tab=budgets&id=${proposalId}`;
+
+    // Send email to client with PDF attached
+    this.notificationsService
+      .sendBudgetFinalized(
+        clientEmail,
+        clientName,
+        typedProposal.title,
+        profileLink,
+        pdfBuffer,
+        acceptUrl,
+        rejectUrl,
+      )
+      .catch((err: Error) =>
+        this.logger.error(`Error notifying client: ${err.message}`),
+      );
+
+    await this.auditService.log(
+      null,
+      'budget_admin_response',
+      'design_proposals',
+      proposalId,
+      undefined,
+      { price: body.totalPrice, items: body.items.length },
+    );
+
+    return { message: 'Presupuesto enviado al cliente', pdfUrl };
   }
 
   async uploadQuoteImages(files: Express.Multer.File[]): Promise<string[]> {

@@ -3,6 +3,7 @@ import { BudgetsService } from './budgets.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../../common/services/audit.service';
+import { PdfService } from '../pdf/pdf.service';
 
 describe('BudgetsService', () => {
   let service: BudgetsService;
@@ -28,6 +29,14 @@ describe('BudgetsService', () => {
           provide: AuditService,
           useValue: {
             record: jest.fn(),
+          },
+        },
+        {
+          provide: PdfService,
+          useValue: {
+            generateBudgetRequestPdf: jest.fn(),
+            generateBudgetResponsePdf: jest.fn(),
+            generateOrderSummaryPdf: jest.fn(),
           },
         },
       ],

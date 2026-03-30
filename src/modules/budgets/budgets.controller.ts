@@ -113,6 +113,26 @@ export class BudgetsController {
     return this.budgetsService.updateBudgetAdmin(id, dto);
   }
 
+  /**
+   * Admin responds to a budget request with itemized pricing, generates PDF, notifies client.
+   */
+  @Post('admin-response/:proposalId')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Responder presupuesto con detalles y PDF (admin)' })
+  @ApiResponse({ status: 200, description: 'Presupuesto enviado al cliente' })
+  async adminRespondToBudget(
+    @Param('proposalId') proposalId: string,
+    @Body()
+    body: {
+      items: { name: string; quantity: number; unitPrice: number }[];
+      notes?: string;
+      totalPrice: number;
+      discount?: number;
+    },
+  ): Promise<{ message: string; pdfUrl: string }> {
+    return this.budgetsService.adminRespondToBudget(proposalId, body);
+  }
+
   @Post('admin-create')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({

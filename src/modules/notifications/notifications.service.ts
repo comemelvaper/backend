@@ -140,6 +140,29 @@ export class NotificationsService {
     */
   }
 
+  async sendOrderConfirmationWithPdf(
+    email: string,
+    name: string,
+    orderId: string,
+    total: number,
+    items: { name: string; quantity: number; price: number }[],
+    pdfBuffer: Buffer,
+  ): Promise<void> {
+    this.logger.log(
+      `Enviando confirmacion de pedido con PDF ${orderId} para: ${email}`,
+    );
+    const { subject, html } = EmailTemplates.orderConfirmation(
+      name,
+      orderId,
+      total,
+      items,
+    );
+    const safeId = orderId.slice(0, 8);
+    await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
+      { filename: `pedido-${safeId}.pdf`, content: pdfBuffer },
+    ]);
+  }
+
   async sendOrderConfirmation(
     email: string,
     name: string,

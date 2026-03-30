@@ -19,7 +19,7 @@ const SAFE_PROFILE_COLUMNS =
   'id, full_name, email, phone, address, role, two_factor_enabled, created_at, updated_at';
 
 const PROPOSAL_COLUMNS =
-  'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at';
+  'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, response_deadline, accepted_at, rejected_at, rejection_reason, created_at, updated_at';
 
 @Injectable()
 export class ProfilesService {

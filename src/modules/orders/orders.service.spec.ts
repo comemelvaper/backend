@@ -4,6 +4,7 @@ import { OrdersService } from './orders.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PdfService } from '../pdf/pdf.service';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -38,6 +39,12 @@ describe('OrdersService', () => {
           provide: NotificationsService,
           useValue: {
             send: jest.fn(),
+          },
+        },
+        {
+          provide: PdfService,
+          useValue: {
+            generateOrderSummaryPdf: jest.fn(),
           },
         },
       ],

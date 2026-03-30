@@ -76,7 +76,9 @@ async function bootstrap(): Promise<void> {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  if (process.env.NODE_ENV !== 'production') {
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   // 6. CORS Dinámico y Seguro
   const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || [
@@ -88,7 +90,7 @@ async function bootstrap(): Promise<void> {
       if (
         !origin ||
         allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app')
+        (origin.endsWith('.vercel.app') && origin.includes('marta-web'))
       ) {
         callback(null, true);
       } else {

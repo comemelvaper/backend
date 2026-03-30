@@ -43,6 +43,7 @@ export interface DbOrder {
     | 'cancelled';
   payment_intent_id?: string;
   tracking_number?: string;
+  invoice_pdf_url?: string;
   updated_at?: string;
   created_at: string;
 }
@@ -71,6 +72,10 @@ export interface DbDesignProposal {
   guest_email: string | null;
   guest_name: string | null;
   images_urls: string[] | null;
+  response_deadline: string | null;
+  accepted_at: string | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
   created_at: string;
   updated_at?: string;
 }
@@ -149,4 +154,40 @@ export interface DbSpecialEvent {
   active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface DbNewsletterSubscriber {
+  id: string;
+  email: string;
+  full_name: string | null;
+  user_id: string | null;
+  subscribed_at: string;
+  unsubscribed_at: string | null;
+  active: boolean;
+  source: string | null;
+}
+
+export interface DbNewsletterCampaign {
+  id: string;
+  subject: string;
+  html_content: string;
+  plain_text: string | null;
+  status: 'draft' | 'sending' | 'sent' | 'failed';
+  scheduled_at: string | null;
+  sent_at: string | null;
+  total_recipients: number;
+  total_sent: number;
+  total_failed: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbNewsletterSendLog {
+  id: string;
+  campaign_id: string;
+  subscriber_id: string;
+  status: 'sent' | 'failed' | 'pending';
+  sent_at: string | null;
+  error_message: string | null;
+  created_at: string;
 }

@@ -11,6 +11,7 @@ import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { DbOrder } from '../../common/interfaces/database.interfaces';
+import { PdfService } from '../pdf/pdf.service';
 import type {
   PaginationDto,
   PaginatedResponse,
@@ -51,6 +52,7 @@ export class OrdersService {
     private readonly supabaseService: SupabaseService,
     private readonly auditService: AuditService,
     private readonly notificationsService: NotificationsService,
+    private readonly pdfService: PdfService,
   ) {
     const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY');
     this.stripe = stripeKey
@@ -271,6 +273,65 @@ export class OrdersService {
       }),
     );
 
+    // Generate order summary PDF, upload, update order, and send email with PDF
+    setImmediate(() => {
+      this.pdfService
+        .generateOrderSummaryPdf({
+          clientName: order.full_name,
+          clientEmail: order.email,
+          orderNumber: order.id.slice(0, 8).toUpperCase(),
+          items: emailItems.map((i) => ({
+            name: i.name,
+            qty: i.quantity,
+            unitPrice: i.price / i.quantity,
+          })),
+          totalAmount: order.total_amount,
+          date: new Date().toLocaleDateString('es-ES'),
+        })
+        .then(async (pdfBuffer) => {
+          // Upload PDF to storage
+          const filePath = `order-pdfs/${order.id}.pdf`;
+          const { error: uploadError } = await client.storage
+            .from('budgets')
+            .upload(filePath, pdfBuffer, {
+              contentType: 'application/pdf',
+              upsert: true,
+            });
+
+          if (uploadError) {
+            this.logger.error(`Order PDF upload error: ${uploadError.message}`);
+            return;
+          }
+
+          const { data: urlData } = client.storage
+            .from('budgets')
+            .getPublicUrl(filePath);
+          const invoiceUrl = urlData.publicUrl;
+
+          // Update order with invoice URL
+          await client
+            .from('orders')
+            .update({ invoice_pdf_url: invoiceUrl })
+            .eq('id', order.id);
+
+          // Send confirmation email with PDF attached
+          await this.notificationsService.sendOrderConfirmationWithPdf(
+            order.email,
+            order.full_name,
+            order.id,
+            order.total_amount,
+            emailItems,
+            pdfBuffer,
+          );
+        })
+        .catch((e: unknown) =>
+          this.logger.error(
+            `Order PDF generation error: ${e instanceof Error ? e.message : String(e)}`,
+          ),
+        );
+    });
+
+    // Also send the standard email immediately (non-PDF version as fallback)
     this.notificationsService
       .sendOrderConfirmation(
         order.email,

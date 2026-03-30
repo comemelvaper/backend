@@ -4,6 +4,10 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
+  HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -12,8 +16,17 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import { UploadService } from './upload.service';
+
+const IMAGE_PIPE = new ParseFilePipe({
+  validators: [
+    new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }), // 5 MB
+    new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+  ],
+  errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+});
 
 @ApiTags('Upload')
 @Controller('upload')
@@ -30,13 +43,14 @@ export class UploadController {
     description: 'File uploaded, returns storage path',
   })
   async uploadClientFile(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
   ): Promise<{ path: string }> {
     const path = await this.uploadService.uploadClientFile(file);
     return { path };
   }
 
   @Post('guest')
+  @Throttle({ default: { ttl: 900000, limit: 5 } })
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload a guest design file (no auth required)' })
@@ -45,7 +59,7 @@ export class UploadController {
     description: 'File uploaded, returns public URL',
   })
   async uploadGuestFile(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
   ): Promise<{ url: string }> {
     const url = await this.uploadService.uploadGuestFile(file);
     return { url };

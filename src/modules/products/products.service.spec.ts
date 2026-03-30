@@ -22,6 +22,9 @@ describe('ProductsService', () => {
     update: jest.fn().mockReturnThis(),
     delete: jest.fn().mockReturnThis(),
     eq: jest.fn().mockReturnThis(),
+    order: jest
+      .fn()
+      .mockResolvedValue({ data: [{ id: '1', name: 'Test' }], error: null }),
     single: jest.fn().mockResolvedValue({
       data: { id: '1', name: 'Test Product', slug: 'test-product' },
       error: null,
@@ -59,6 +62,10 @@ describe('ProductsService', () => {
     mockAdminClient.update.mockReturnThis();
     mockAdminClient.delete.mockReturnThis();
     mockAdminClient.eq.mockReturnThis();
+    mockAdminClient.order.mockResolvedValue({
+      data: [{ id: '1', name: 'Test' }],
+      error: null,
+    });
     mockAdminClient.single.mockResolvedValue({
       data: { id: '1', name: 'Test Product', slug: 'test-product' },
       error: null,
@@ -79,11 +86,10 @@ describe('ProductsService', () => {
     expect(result[0].name).toBe('Test');
   });
 
-  it('create() calls getAdminClient() not getClient()', async (): Promise<void> => {
+  it('create() calls getAdminClient()', async (): Promise<void> => {
     await service.create({ name: 'New Product', slug: 'new-product' });
 
     expect(mockSupabaseService.getAdminClient).toHaveBeenCalled();
-    expect(mockSupabaseService.getClient).not.toHaveBeenCalled();
   });
 
   it('create() generates slug from name when slug not provided', async (): Promise<void> => {

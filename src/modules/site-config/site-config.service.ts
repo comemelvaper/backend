@@ -7,7 +7,7 @@ export class SiteConfigService {
   constructor(private readonly supabase: SupabaseService) {}
 
   async getAllConfig(): Promise<DbSiteConfig[]> {
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('site_config')
       .select('key, value, updated_at');
@@ -22,7 +22,7 @@ export class SiteConfigService {
   }
 
   async getConfig(key: string): Promise<string | null> {
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('site_config')
       .select('value')

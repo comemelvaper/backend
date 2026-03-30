@@ -14,7 +14,7 @@ export class ProductsService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
   async findAll(): Promise<DbProduct[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('products')
       .select(
@@ -28,7 +28,7 @@ export class ProductsService {
   async findAllPaginated(
     filter: ProductFilterDto,
   ): Promise<PaginatedResponse<DbProduct>> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const page = filter.page ?? 1;
     const limit = filter.limit ?? 20;
     const from = (page - 1) * limit;
@@ -70,7 +70,7 @@ export class ProductsService {
   }
 
   async findOne(id: string): Promise<DbProduct> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('products')
       .select(
@@ -85,7 +85,7 @@ export class ProductsService {
   }
 
   async findBySlug(slug: string): Promise<DbProduct> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('products')
       .select(

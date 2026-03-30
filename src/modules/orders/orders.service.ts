@@ -80,7 +80,7 @@ export class OrdersService {
         'El servicio de pagos no está configurado',
       );
     }
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     // 1. Verify order exists and belongs to user
     const { data: order, error: orderError } = await client
@@ -202,7 +202,7 @@ export class OrdersService {
   }
 
   async findByUserId(userId: string): Promise<SanitizedOrder[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('orders')
       .select(
@@ -369,7 +369,7 @@ export class OrdersService {
     userId: string,
     pagination: PaginationDto,
   ): Promise<PaginatedResponse<SanitizedOrder>> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
     const from = (page - 1) * limit;
@@ -408,7 +408,7 @@ export class OrdersService {
       items: Omit<OrderItemWithDetails, 'products'>[];
     }
   > {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: order, error } = await client
       .from('orders')
@@ -510,7 +510,7 @@ export class OrdersService {
     pagination: PaginationDto,
     status?: string,
   ): Promise<PaginatedResponse<SanitizedOrder>> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
     const from = (page - 1) * limit;

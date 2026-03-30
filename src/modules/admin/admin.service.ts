@@ -234,7 +234,7 @@ export class AdminService {
    * Obtiene la configuración global del sitio.
    */
   async getSiteConfig(key: string): Promise<string | null> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('site_config')
       .select('value')

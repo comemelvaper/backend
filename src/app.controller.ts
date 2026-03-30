@@ -31,7 +31,7 @@ export class AppController {
     let categoriesAvailable = false;
 
     try {
-      const client = this.supabaseService.getClient();
+      const client = this.supabaseService.getAdminClient();
       const { error: profileError } = await client
         .from('profiles')
         .select('id', { count: 'estimated', head: true })

@@ -349,7 +349,7 @@ export class AiAgentService {
   }
 
   private async toolSearchProducts(query: string): Promise<string> {
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('products')
       .select('name, slug, description, price, category, images')
@@ -380,7 +380,7 @@ export class AiAgentService {
   }
 
   private async toolGetCategories(): Promise<string> {
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
 
     const { data: categories, error } = await client
       .from('categories')
@@ -421,7 +421,7 @@ export class AiAgentService {
       });
     }
 
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
     const { data: order, error } = await client
       .from('orders')
       .select('id, status, total_amount, tracking_number, created_at')
@@ -478,7 +478,7 @@ export class AiAgentService {
   }
 
   private async toolGetActiveCoupons(): Promise<string> {
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
     const now = new Date().toISOString();
 
     const { data, error } = await client
@@ -515,7 +515,7 @@ export class AiAgentService {
   }
 
   private async toolGetSpecialEvents(): Promise<string> {
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('special_events')
       .select(
@@ -707,7 +707,7 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
   }
 
   async processWhatsAppMessage(message: string, from: string): Promise<string> {
-    const client = this.supabase.getClient();
+    const client = this.supabase.getAdminClient();
     const { data: profile } = await client
       .from('profiles')
       .select('id, full_name, email')

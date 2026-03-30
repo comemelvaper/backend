@@ -29,7 +29,7 @@ export class ProfilesService {
 
   async getProfile(userId: string): Promise<SafeProfile> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from('profiles')
       .select(SAFE_PROFILE_COLUMNS)
       .eq('id', userId)
@@ -71,7 +71,7 @@ export class ProfilesService {
 
   async getProposals(userId: string): Promise<DbDesignProposal[]> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from('design_proposals')
       .select(PROPOSAL_COLUMNS)
       .eq('user_id', userId)

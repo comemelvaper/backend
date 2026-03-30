@@ -323,7 +323,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
    * Obtiene el perfil del usuario desde la tabla pública.
    */
   async getUserProfile(userId: string): Promise<DbProfile> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('profiles')
       .select(
@@ -422,7 +422,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   }
 
   async resendVerification(email: string): Promise<{ message: string }> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     // 1. Recuperar el nombre del usuario desde el perfil
     const { data: profileData } = await client

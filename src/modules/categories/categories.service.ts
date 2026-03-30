@@ -28,7 +28,7 @@ export class CategoriesService {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   async findAll(): Promise<Category[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('categories')
       .select(CATEGORY_COLUMNS)
@@ -38,7 +38,7 @@ export class CategoriesService {
   }
 
   async findOne(slugOrId: string): Promise<Category> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const isUuid = this.UUID_RE.test(slugOrId);
     const { data, error } = await client
       .from('categories')

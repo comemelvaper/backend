@@ -20,7 +20,7 @@ export class SpecialEventsService {
    * Used by the public-facing page.
    */
   async getAllActive(): Promise<DbSpecialEvent[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('special_events')
       .select(SPECIAL_EVENT_COLUMNS)

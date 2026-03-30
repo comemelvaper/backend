@@ -178,7 +178,8 @@ export class AiAgentController {
       const { data, error } = await client.auth.getUser(token);
       if (error || !data.user) return undefined;
 
-      const { data: profile } = await client
+      const adminClient = this.supabaseService.getAdminClient();
+      const { data: profile } = await adminClient
         .from('profiles')
         .select('full_name, email, phone')
         .eq('id', data.user.id)

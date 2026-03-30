@@ -19,7 +19,7 @@ export class PromosService {
 
   async getActivePromos(): Promise<DbPromo[]> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from(this.TABLE)
       .select(PROMO_COLUMNS)
       .eq('active', true)
@@ -37,7 +37,7 @@ export class PromosService {
 
   async getAllPromos(): Promise<DbPromo[]> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from(this.TABLE)
       .select(PROMO_COLUMNS)
       .order('created_at', { ascending: false });

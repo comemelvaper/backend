@@ -29,7 +29,7 @@ export class InvoicesService {
     items: InvoiceItem[],
   ): Promise<string> {
     const doc = new jsPDF();
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     // 1. Cabecera Premium
     doc.setFontSize(22);

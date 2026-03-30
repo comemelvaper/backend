@@ -16,7 +16,7 @@ export class CouponsService {
    * Lista todos los cupones (Admin).
    */
   async findAll(): Promise<DbCoupon[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('coupons')
       .select(
@@ -32,7 +32,7 @@ export class CouponsService {
    * Obtiene cupones activos para el público.
    */
   async findActive(): Promise<DbCoupon[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const now = new Date().toISOString();
 
     const { data, error } = await client
@@ -56,7 +56,7 @@ export class CouponsService {
    * Obtiene cupones activos para una categoría.
    */
   async findByCategory(categoryId: string): Promise<DbCoupon[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const now = new Date().toISOString();
 
     const { data, error } = await client
@@ -77,7 +77,7 @@ export class CouponsService {
   }
 
   async findOne(id: string): Promise<DbCoupon> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('coupons')
       .select(
@@ -92,7 +92,7 @@ export class CouponsService {
   }
 
   async findByCode(code: string): Promise<DbCoupon> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('coupons')
       .select(

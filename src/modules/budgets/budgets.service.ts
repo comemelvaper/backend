@@ -178,7 +178,7 @@ export class BudgetsService {
     proposal: ProposalWithProfile,
     details: BudgetDetails,
   ): Promise<PdfResult> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const doc = new jsPDF();
 
     doc.setFont('helvetica', 'bold');
@@ -864,7 +864,7 @@ export class BudgetsService {
   }
 
   async uploadQuoteImages(files: Express.Multer.File[]): Promise<string[]> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     try {
       const urls = await Promise.all(

@@ -7,10 +7,12 @@ import {
   Query,
   Headers,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
 import { AiAgentService } from './ai-agent.service';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 
 interface ChatRequestBody {
   query: string;
@@ -37,9 +39,12 @@ interface WhatsAppEntry {
 @ApiTags('AiAgent')
 @Controller('ai-agent')
 export class AiAgentController {
+  private readonly logger = new Logger(AiAgentController.name);
+
   constructor(
     private readonly aiAgentService: AiAgentService,
     private readonly configService: ConfigService,
+    private readonly supabaseService: SupabaseService,
   ) {}
 
   @Post('chat')
@@ -114,13 +119,41 @@ export class AiAgentController {
   }
 
   private async extractUserContext(
-    _authHeader: string,
+    authHeader: string,
   ): Promise<
     { user: { id: string; full_name: string; email: string } } | undefined
   > {
-    // The auth interceptor already validates the token.
-    // For the chatbot, user context is optional — we don't block unauthenticated users.
-    // TODO: decode JWT to extract user info when auth middleware is available on this route
-    return undefined;
+    const token = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7)
+      : authHeader;
+
+    if (!token) return undefined;
+
+    try {
+      const client = this.supabaseService.getClient();
+      const { data, error } = await client.auth.getUser(token);
+      if (error || !data.user) return undefined;
+
+      const { data: profile } = await client
+        .from('profiles')
+        .select('full_name, email, phone')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
+      if (!profile) return undefined;
+
+      return {
+        user: {
+          id: data.user.id,
+          full_name: (profile as { full_name: string }).full_name ?? '',
+          email: (profile as { email: string }).email ?? data.user.email ?? '',
+        },
+      };
+    } catch (err) {
+      this.logger.warn(
+        `Failed to extract user context: ${err instanceof Error ? err.message : 'Unknown'}`,
+      );
+      return undefined;
+    }
   }
 }

@@ -8,6 +8,6 @@ import { SiteConfigModule } from '../site-config/site-config.module';
 @Module({
   imports: [/* AiAgentModule, */ SiteConfigModule],
   providers: [NotificationsService, EmailQueueService],
-  exports: [NotificationsService],
+  exports: [NotificationsService, EmailQueueService],
 })
 export class NotificationsModule {}

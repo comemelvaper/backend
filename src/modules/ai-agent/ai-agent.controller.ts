@@ -2,13 +2,37 @@ import {
   Controller,
   Post,
   Get,
+  Delete,
   Body,
   Query,
+  Headers,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AiAgentService } from './ai-agent.service';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+
+interface ChatRequestBody {
+  query: string;
+  sessionId: string;
+}
+
+interface ChatResponseBody {
+  answer: string;
+  suggestions: string[];
+  sessionId: string;
+}
+
+interface WhatsAppEntry {
+  changes?: Array<{
+    value?: {
+      messages?: Array<{
+        from: string;
+        text?: { body: string };
+      }>;
+    };
+  }>;
+}
 
 @ApiTags('AiAgent')
 @Controller('ai-agent')
@@ -18,15 +42,48 @@ export class AiAgentController {
     private readonly configService: ConfigService,
   ) {}
 
+  @Post('chat')
+  @ApiOperation({
+    summary: 'Enviar mensaje al chatbot con historial de conversacion',
+  })
+  async chat(
+    @Body() body: ChatRequestBody,
+    @Headers('authorization') authHeader?: string,
+  ): Promise<ChatResponseBody> {
+    // Extract user context from auth token if present
+    const userContext = authHeader
+      ? await this.extractUserContext(authHeader)
+      : undefined;
+
+    const result = await this.aiAgentService.chat(
+      body.sessionId,
+      body.query,
+      userContext,
+    );
+
+    return {
+      ...result,
+      sessionId: body.sessionId,
+    };
+  }
+
+  @Delete('chat')
+  @ApiOperation({ summary: 'Limpiar sesion de chat' })
+  clearSession(@Body('sessionId') sessionId: string): { status: string } {
+    this.aiAgentService.clearSession(sessionId);
+    return { status: 'ok' };
+  }
+
+  /** Legacy endpoint — kept for backwards compatibility */
   @Post('query')
-  @ApiOperation({ summary: 'Consultar dudas al Agente IA' })
+  @ApiOperation({ summary: 'Consultar dudas al Agente IA (legacy)' })
   async query(@Body('query') query: string): Promise<{ answer: string }> {
     const answer = await this.aiAgentService.getCatalogInsight(query);
     return { answer };
   }
 
   @Get('whatsapp')
-  @ApiOperation({ summary: 'Verificación del Webhook de WhatsApp' })
+  @ApiOperation({ summary: 'Verificacion del Webhook de WhatsApp' })
   verifyWebhook(
     @Query('hub.mode') mode: string,
     @Query('hub.verify_token') token: string,
@@ -36,16 +93,16 @@ export class AiAgentController {
     if (mode === 'subscribe' && token === verifyToken) {
       return challenge;
     }
-    throw new UnauthorizedException('Token de verificación inválido');
+    throw new UnauthorizedException('Token de verificacion invalido');
   }
 
   @Post('whatsapp')
   @ApiOperation({ summary: 'Manejo de mensajes entrantes de WhatsApp' })
   async handleWhatsApp(
-    @Body() body: Record<string, unknown>,
+    @Body() body: { entry?: WhatsAppEntry[] },
   ): Promise<{ status: string }> {
-    // Lógica simplificada para Meta API
-    const message = body.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+    const entry = body.entry?.[0];
+    const message = entry?.changes?.[0]?.value?.messages?.[0];
     if (message) {
       const from = message.from;
       const text = message.text?.body;
@@ -54,5 +111,16 @@ export class AiAgentController {
       }
     }
     return { status: 'ok' };
+  }
+
+  private async extractUserContext(
+    _authHeader: string,
+  ): Promise<
+    { user: { id: string; full_name: string; email: string } } | undefined
+  > {
+    // The auth interceptor already validates the token.
+    // For the chatbot, user context is optional — we don't block unauthenticated users.
+    // TODO: decode JWT to extract user info when auth middleware is available on this route
+    return undefined;
   }
 }

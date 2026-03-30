@@ -7,16 +7,20 @@ import {
   Query,
   Headers,
   UnauthorizedException,
+  ForbiddenException,
   Logger,
+  Req,
 } from '@nestjs/common';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { AiAgentService } from './ai-agent.service';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { ChatDto } from './dto/chat.dto';
 
-interface ChatRequestBody {
-  query: string;
-  sessionId: string;
+interface WhatsAppRawBodyRequest {
+  rawBody?: Buffer;
 }
 
 interface ChatResponseBody {
@@ -48,11 +52,12 @@ export class AiAgentController {
   ) {}
 
   @Post('chat')
+  @Throttle({ short: { ttl: 60000, limit: 15 } })
   @ApiOperation({
     summary: 'Enviar mensaje al chatbot con historial de conversacion',
   })
   async chat(
-    @Body() body: ChatRequestBody,
+    @Body() body: ChatDto,
     @Headers('authorization') authHeader?: string,
   ): Promise<ChatResponseBody> {
     // Extract user context from auth token if present
@@ -81,6 +86,7 @@ export class AiAgentController {
 
   /** Legacy endpoint — kept for backwards compatibility */
   @Post('query')
+  @Throttle({ short: { ttl: 60000, limit: 10 } })
   @ApiOperation({ summary: 'Consultar dudas al Agente IA (legacy)' })
   async query(@Body('query') query: string): Promise<{ answer: string }> {
     const answer = await this.aiAgentService.getCatalogInsight(query);
@@ -102,10 +108,15 @@ export class AiAgentController {
   }
 
   @Post('whatsapp')
+  @Throttle({ short: { ttl: 60000, limit: 30 } })
   @ApiOperation({ summary: 'Manejo de mensajes entrantes de WhatsApp' })
   async handleWhatsApp(
+    @Headers('x-hub-signature-256') signature: string | undefined,
     @Body() body: { entry?: WhatsAppEntry[] },
+    @Req() req: WhatsAppRawBodyRequest,
   ): Promise<{ status: string }> {
+    this.verifyWhatsAppSignature(signature, req.rawBody);
+
     const entry = body.entry?.[0];
     const message = entry?.changes?.[0]?.value?.messages?.[0];
     if (message) {
@@ -116,6 +127,39 @@ export class AiAgentController {
       }
     }
     return { status: 'ok' };
+  }
+
+  private verifyWhatsAppSignature(
+    signature: string | undefined,
+    rawBody: Buffer | undefined,
+  ): void {
+    const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET');
+
+    if (!appSecret) {
+      this.logger.warn(
+        'WHATSAPP_APP_SECRET not set — skipping signature verification (dev mode)',
+      );
+      return;
+    }
+
+    if (!signature || !rawBody) {
+      throw new ForbiddenException(
+        'Missing WhatsApp webhook signature or body',
+      );
+    }
+
+    const expectedSignature =
+      'sha256=' + createHmac('sha256', appSecret).update(rawBody).digest('hex');
+
+    const sigBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expectedSignature);
+
+    if (
+      sigBuffer.length !== expectedBuffer.length ||
+      !timingSafeEqual(sigBuffer, expectedBuffer)
+    ) {
+      throw new ForbiddenException('Invalid WhatsApp webhook signature');
+    }
   }
 
   private async extractUserContext(

@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { NewsletterService } from './newsletter.service';
 import { SubscribeDto, UnsubscribeDto } from './dto/subscribe.dto';
 import { CreateCampaignDto, UpdateCampaignDto } from './dto/campaign.dto';
@@ -31,6 +32,7 @@ export class NewsletterController {
    * Subscribe to newsletter (public, no auth required).
    */
   @Post('subscribe')
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
   @ApiOperation({ summary: 'Suscribirse al newsletter (publico)' })
   @ApiResponse({ status: 201, description: 'Suscripcion confirmada' })
   async subscribe(@Body() dto: SubscribeDto): Promise<{ message: string }> {
@@ -41,6 +43,7 @@ export class NewsletterController {
    * Unsubscribe from newsletter (public, no auth required).
    */
   @Post('unsubscribe')
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
   @ApiOperation({ summary: 'Desuscribirse del newsletter (publico)' })
   @ApiResponse({ status: 200, description: 'Desuscripcion confirmada' })
   async unsubscribe(@Body() dto: UnsubscribeDto): Promise<{ message: string }> {

@@ -25,6 +25,7 @@ import { RequestBudgetDto } from './dto/request-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
 import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
+import { CreateAdminProposalDto } from './dto/create-admin-proposal.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import {
   PaginationDto,
@@ -140,7 +141,7 @@ export class BudgetsController {
   })
   @ApiResponse({ status: 201, description: 'Presupuesto iniciado' })
   async createAdminProposal(
-    @Body() dto: { email: string; title: string; description: string },
+    @Body() dto: CreateAdminProposalDto,
   ): Promise<Record<string, unknown>> {
     return this.budgetsService.createAdminProposal(
       dto.email,

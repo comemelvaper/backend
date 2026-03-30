@@ -299,7 +299,7 @@ export const EmailTemplates = {
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Has rechazado el presupuesto. No te preocupes — <strong>seguimos disponibles para volver a presupuestarte</strong> cuando lo necesites.</p>
         <p style="font-size: 16px; line-height: 1.6; color: #334155;">Si quieres ajustar algo o tienes preguntas, escríbenos por WhatsApp.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Contactar por WhatsApp', 'https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20quiero%20revisar%20el%20presupuesto')}
+          ${ctaButton('Contactar por WhatsApp', `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20quiero%20revisar%20el%20presupuesto`)}
         </div>
       `),
     };

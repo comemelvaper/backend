@@ -69,12 +69,14 @@ export class AdminService {
    * Diseñado para alta carga mediante queries optimizadas.
    */
   async getCustomerHistory(search: string): Promise<CustomerHistoryResponse> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     // 1. Buscar el perfil por email o nombre
     const { data: profiles, error: pError } = await client
       .from('profiles')
-      .select('*')
+      .select(
+        'id, full_name, email, phone, address, role, two_factor_enabled, created_at, updated_at',
+      )
       .or(`email.ilike.%${search}%,full_name.ilike.%${search}%`);
 
     if (pError) throw new InternalServerErrorException(pError.message);
@@ -87,12 +89,16 @@ export class AdminService {
     const [ordersRes, budgetsRes] = await Promise.all([
       client
         .from('orders')
-        .select('*')
+        .select(
+          'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+        )
         .eq('user_id', customer.id)
         .order('created_at', { ascending: false }),
       client
         .from('design_proposals')
-        .select('*')
+        .select(
+          'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at',
+        )
         .eq('user_id', customer.id)
         .order('created_at', { ascending: false }),
     ]);
@@ -128,7 +134,9 @@ export class AdminService {
 
     const { data: profiles, error: profilesError } = await adminClient
       .from('profiles')
-      .select('*')
+      .select(
+        'id, full_name, email, phone, address, role, two_factor_enabled, created_at, updated_at',
+      )
       .in('id', userIds.length > 0 ? userIds : ['none']);
 
     if (profilesError)
@@ -246,7 +254,7 @@ export class AdminService {
    * Sube una imagen al bucket de productos usando el rol de administrador.
    */
   async uploadImage(file: Express.Multer.File): Promise<string> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${file.originalname.split('.').pop()}`;
     const path = `products/${fileName}`;
 

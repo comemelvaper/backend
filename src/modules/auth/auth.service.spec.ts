@@ -20,6 +20,7 @@ interface MockSupabaseClient {
 
 interface MockSupabase {
   getClient: jest.Mock<MockSupabaseClient>;
+  getAdminClient: jest.Mock<MockSupabaseClient>;
 }
 
 describe('AuthService', () => {
@@ -29,19 +30,40 @@ describe('AuthService', () => {
   let module: TestingModule;
 
   beforeEach(async () => {
-    // ... (mock setups)
-    supabase = {
-      getClient: jest.fn().mockReturnValue({
-        auth: {
-          signInWithPassword: jest.fn(),
-          signUp: jest.fn(),
-          getUser: jest.fn(),
+    const mockClient = {
+      auth: {
+        signInWithPassword: jest.fn(),
+        signUp: jest.fn(),
+        getUser: jest.fn(),
+      },
+      from: jest.fn().mockReturnThis(),
+      insert: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      single: jest.fn(),
+      maybeSingle: jest.fn(),
+      eq: jest.fn().mockReturnThis(),
+    } as unknown;
+
+    const mockAdminClient = {
+      auth: {
+        admin: {
+          createUser: jest.fn(),
+          generateLink: jest.fn(),
+          getUserById: jest.fn(),
         },
-        from: jest.fn().mockReturnThis(),
-        insert: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        single: jest.fn(),
-      } as unknown),
+      },
+      from: jest.fn().mockReturnThis(),
+      insert: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      single: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+      eq: jest.fn().mockReturnThis(),
+      update: jest.fn().mockReturnThis(),
+    } as unknown;
+
+    supabase = {
+      getClient: jest.fn().mockReturnValue(mockClient),
+      getAdminClient: jest.fn().mockReturnValue(mockAdminClient),
     };
 
     notifications = {
@@ -69,10 +91,19 @@ describe('AuthService', () => {
   });
 
   it('should throw UnauthorizedException on invalid credentials', async () => {
-    supabase.getClient().auth.signInWithPassword.mockResolvedValue({
-      data: {},
-      error: { message: 'Invalid' },
+    // signIn first checks profile via adminClient, then authenticates via client
+    // Mock adminClient.from('profiles').select().eq().maybeSingle() to return no profile
+    const adminClient = supabase.getAdminClient();
+    (adminClient as MockSupabaseClient).from.mockReturnThis();
+    (adminClient as unknown as { select: jest.Mock }).select.mockReturnThis();
+    (adminClient as unknown as { eq: jest.Mock }).eq.mockReturnThis();
+    (
+      adminClient as unknown as { maybeSingle: jest.Mock }
+    ).maybeSingle.mockResolvedValue({
+      data: null,
+      error: null,
     });
+
     await expect(service.signIn('a@b.com', '123')).rejects.toThrow(
       UnauthorizedException,
     );

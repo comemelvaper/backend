@@ -1,11 +1,14 @@
 import {
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
   Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbPromo } from '../../common/interfaces/database.interfaces';
 import { CreatePromoDto, UpdatePromoDto } from './dto/promo.dto';
+
+const PROMO_COLUMNS = 'id, coupon_code, text_es, text_en, active, created_at';
 
 @Injectable()
 export class PromosService {
@@ -18,7 +21,7 @@ export class PromosService {
     const { data, error } = await this.supabase
       .getClient()
       .from(this.TABLE)
-      .select('*')
+      .select(PROMO_COLUMNS)
       .eq('active', true)
       .order('created_at', { ascending: false });
 
@@ -29,14 +32,14 @@ export class PromosService {
       );
     }
 
-    return data || [];
+    return (data ?? []) as DbPromo[];
   }
 
   async getAllPromos(): Promise<DbPromo[]> {
     const { data, error } = await this.supabase
       .getClient()
       .from(this.TABLE)
-      .select('*')
+      .select(PROMO_COLUMNS)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -46,18 +49,18 @@ export class PromosService {
       );
     }
 
-    return data || [];
+    return (data ?? []) as DbPromo[];
   }
 
   async createPromo(dto: CreatePromoDto): Promise<DbPromo> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from(this.TABLE)
       .insert({
         ...dto,
         active: dto.active ?? true,
       })
-      .select()
+      .select(PROMO_COLUMNS)
       .single();
 
     if (error) {
@@ -65,17 +68,17 @@ export class PromosService {
       throw new InternalServerErrorException('Error al crear la promoción');
     }
 
-    return data;
+    return data as DbPromo;
   }
 
   async updatePromo(id: string, dto: UpdatePromoDto): Promise<DbPromo> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from(this.TABLE)
       .update(dto)
       .eq('id', id)
-      .select()
-      .single();
+      .select(PROMO_COLUMNS)
+      .maybeSingle();
 
     if (error) {
       this.logger.error(`Error updating promo ${id}: ${error.message}`);
@@ -84,12 +87,13 @@ export class PromosService {
       );
     }
 
-    return data;
+    if (!data) throw new NotFoundException(`Promoción no encontrada: ${id}`);
+    return data as DbPromo;
   }
 
   async deletePromo(id: string): Promise<void> {
     const { error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from(this.TABLE)
       .delete()
       .eq('id', id);

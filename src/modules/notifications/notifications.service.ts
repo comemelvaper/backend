@@ -55,7 +55,9 @@ export class NotificationsService {
     budgetTitle: string,
     pdfUrl?: string,
   ): Promise<void> {
-    this.logger.log(`Encolando email de confirmación de solicitud para: ${email}`);
+    this.logger.log(
+      `Encolando email de confirmación de solicitud para: ${email}`,
+    );
     const { subject, html } = EmailTemplates.budgetRequestConfirmation(
       clientName,
       budgetTitle,
@@ -72,7 +74,9 @@ export class NotificationsService {
       );
       return;
     }
-    this.logger.log(`Encolando aviso admin para nuevo presupuesto: ${adminEmail}`);
+    this.logger.log(
+      `Encolando aviso admin para nuevo presupuesto: ${adminEmail}`,
+    );
     const { subject, html } = EmailTemplates.adminNewRequest(
       clientName,
       pdfUrl,
@@ -144,7 +148,9 @@ export class NotificationsService {
     items: { name: string; quantity: number; price: number }[],
     // phone?: string,
   ): Promise<void> {
-    this.logger.log(`Encolando confirmación de pedido ${orderId} para: ${email}`);
+    this.logger.log(
+      `Encolando confirmación de pedido ${orderId} para: ${email}`,
+    );
     const { subject, html } = EmailTemplates.orderConfirmation(
       name,
       orderId,
@@ -168,7 +174,9 @@ export class NotificationsService {
     name: string,
     orderId: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido listo ${orderId} para: ${email}`);
+    this.logger.log(
+      `Encolando aviso de pedido listo ${orderId} para: ${email}`,
+    );
     const { subject, html } = EmailTemplates.orderReady(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -179,7 +187,9 @@ export class NotificationsService {
     orderId: string,
     trackingNumber?: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido enviado ${orderId} para: ${email}`);
+    this.logger.log(
+      `Encolando aviso de pedido enviado ${orderId} para: ${email}`,
+    );
     const { subject, html } = EmailTemplates.orderShipped(
       name,
       orderId,
@@ -193,7 +203,9 @@ export class NotificationsService {
     name: string,
     orderId: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido entregado ${orderId} para: ${email}`);
+    this.logger.log(
+      `Encolando aviso de pedido entregado ${orderId} para: ${email}`,
+    );
     const { subject, html } = EmailTemplates.orderDelivered(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -222,7 +234,9 @@ export class NotificationsService {
       );
       return;
     }
-    this.logger.log(`Encolando notificación administrativa para: ${adminEmail}`);
+    this.logger.log(
+      `Encolando notificación administrativa para: ${adminEmail}`,
+    );
     const { subject, html } = EmailTemplates.adminNotification(
       'Aviso del Sistema',
       message,

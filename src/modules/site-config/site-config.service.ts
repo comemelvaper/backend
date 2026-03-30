@@ -8,7 +8,9 @@ export class SiteConfigService {
 
   async getAllConfig(): Promise<DbSiteConfig[]> {
     const client = this.supabase.getClient();
-    const { data, error } = await client.from('site_config').select('*');
+    const { data, error } = await client
+      .from('site_config')
+      .select('key, value, updated_at');
 
     if (error) {
       throw new InternalServerErrorException(

@@ -20,6 +20,7 @@ describe('CategoriesService', () => {
     eq: jest.fn().mockReturnThis(),
     order: jest.fn().mockReturnThis(),
     single: jest.fn().mockReturnThis(),
+    maybeSingle: jest.fn().mockReturnThis(),
     insert: jest.fn().mockReturnThis(),
     delete: jest.fn().mockReturnThis(),
     update: jest.fn().mockReturnThis(),
@@ -32,6 +33,10 @@ describe('CategoriesService', () => {
       error: null,
     });
     mockChain.single.mockResolvedValue({
+      data: mockCreatedCategory,
+      error: null,
+    });
+    mockChain.maybeSingle.mockResolvedValue({
       data: mockCreatedCategory,
       error: null,
     });

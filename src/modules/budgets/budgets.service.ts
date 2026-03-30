@@ -401,7 +401,7 @@ export class BudgetsService {
     title: string,
     description: string,
   ): Promise<SanitizedBudget> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: users } = await client.rpc('get_user_by_email', {
       email_input: email,
@@ -444,7 +444,7 @@ export class BudgetsService {
     userId: string,
     status: 'accepted' | 'rejected',
   ): Promise<{ message: string }> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: proposal, error: fetchError } = await client
       .from('design_proposals')
@@ -509,7 +509,7 @@ export class BudgetsService {
   async findAllPaginated(
     pagination: PaginationDto,
   ): Promise<PaginatedResponse<SanitizedBudget>> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
     const from = (page - 1) * limit;
@@ -549,7 +549,7 @@ export class BudgetsService {
     imagesUrls?: string[],
     designPreference?: string,
   ): Promise<SanitizedBudget> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const insertData: Partial<DbDesignProposal> & { product_id?: string } = {
       user_id: userId,
@@ -621,7 +621,7 @@ export class BudgetsService {
   async createGuestProposal(
     dto: RequestGuestBudgetDto,
   ): Promise<SanitizedBudget> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const insertData: Partial<DbDesignProposal> = {
       user_id: null,

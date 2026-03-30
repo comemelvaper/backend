@@ -84,14 +84,10 @@ export class CouponsService {
         'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
       )
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
-    if (error) {
-      if (error.code === 'PGRST116') {
-        throw new NotFoundException(`Coupon with ID ${id} not found`);
-      }
-      throw new InternalServerErrorException(error.message);
-    }
+    if (error) throw new InternalServerErrorException(error.message);
+    if (!data) throw new NotFoundException(`Cupón no encontrado: ${id}`);
     return data as DbCoupon;
   }
 
@@ -103,14 +99,11 @@ export class CouponsService {
         'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
       )
       .ilike('code', code)
-      .single();
+      .maybeSingle();
 
-    if (error) {
-      if (error.code === 'PGRST116') {
-        throw new NotFoundException(`Coupon with code ${code} not found`);
-      }
-      throw new InternalServerErrorException(error.message);
-    }
+    if (error) throw new InternalServerErrorException(error.message);
+    if (!data)
+      throw new NotFoundException(`Cupón no encontrado con código: ${code}`);
     return data as DbCoupon;
   }
 
@@ -140,14 +133,10 @@ export class CouponsService {
       .select(
         'id, code, discount_type, discount_value, type, category_id, min_quantity, min_order_amount, expiry_date, max_uses, current_uses, active, created_at',
       )
-      .single();
+      .maybeSingle();
 
-    if (error) {
-      if (error.code === 'PGRST116') {
-        throw new NotFoundException(`Coupon with ID ${id} not found`);
-      }
-      throw new InternalServerErrorException(error.message);
-    }
+    if (error) throw new InternalServerErrorException(error.message);
+    if (!data) throw new NotFoundException(`Cupón no encontrado: ${id}`);
     return data as DbCoupon;
   }
 

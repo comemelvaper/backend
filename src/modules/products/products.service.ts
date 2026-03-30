@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
@@ -76,8 +77,10 @@ export class ProductsService {
         'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .eq('id', id)
-      .single();
+      .maybeSingle();
     if (error) throw new InternalServerErrorException(error.message);
+    if (!data)
+      throw new NotFoundException(`No se encontró el producto con ID: ${id}`);
     return data as DbProduct;
   }
 
@@ -100,8 +103,11 @@ export class ProductsService {
    * Crea un nuevo producto.
    */
   async create(product: Partial<DbProduct>): Promise<DbProduct> {
+    if (!product.name) {
+      throw new BadRequestException('El nombre del producto es obligatorio');
+    }
     // If no slug provided, generate from name
-    if (!product.slug && product.name) {
+    if (!product.slug) {
       product.slug = this.generateSlug(product.name);
     }
     const client = this.supabaseService.getAdminClient();
@@ -112,7 +118,14 @@ export class ProductsService {
         'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .single();
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      if (error.code === '23505') {
+        throw new BadRequestException(
+          'Ya existe un producto con ese nombre o slug',
+        );
+      }
+      throw new InternalServerErrorException(error.message);
+    }
     return data as DbProduct;
   }
 
@@ -128,8 +141,10 @@ export class ProductsService {
       .select(
         'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
-      .single();
+      .maybeSingle();
     if (error) throw new InternalServerErrorException(error.message);
+    if (!data)
+      throw new NotFoundException(`No se encontró el producto con ID: ${id}`);
     return data as DbProduct;
   }
 

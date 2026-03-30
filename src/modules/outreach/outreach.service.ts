@@ -170,24 +170,33 @@ export class OutreachService {
     const { data, error } = await this.supabase
       .getAdminClient()
       .from('outreach_campaign_logs')
-      .select('*, outreach_companies(name)')
+      .select(
+        'id, campaign_id, company_id, level, message, created_at, outreach_companies(name)',
+      )
       .eq('campaign_id', campaignId)
       .order('created_at', { ascending: true });
 
     if (error) throw new InternalServerErrorException(error.message);
-    return (data ?? []).map(
-      (
-        row: Record<string, unknown> & {
-          outreach_companies?: { name: string } | null;
-        },
-      ) => ({
-        campaignId,
-        level: row.level as CampaignLogEvent['level'],
-        message: row.message as string,
-        companyName: row.outreach_companies?.name,
-        timestamp: row.created_at as string,
-      }),
-    );
+
+    interface CampaignLogRow {
+      id: string;
+      campaign_id: string;
+      company_id: string | null;
+      level: string;
+      message: string;
+      created_at: string;
+      outreach_companies: { name: string }[] | { name: string } | null;
+    }
+
+    return ((data ?? []) as unknown as CampaignLogRow[]).map((row) => ({
+      campaignId,
+      level: row.level as CampaignLogEvent['level'],
+      message: row.message,
+      companyName: Array.isArray(row.outreach_companies)
+        ? row.outreach_companies[0]?.name
+        : row.outreach_companies?.name,
+      timestamp: row.created_at,
+    }));
   }
 
   // ─── SSE stream ──────────────────────────────────────────────────────────
@@ -206,7 +215,9 @@ export class OutreachService {
     let query = this.supabase
       .getAdminClient()
       .from('outreach_companies')
-      .select('*')
+      .select(
+        'id, name, email, phone, website, city, province, sector, description, status, notes, created_at',
+      )
       .not('email', 'is', null)
       .eq('status', 'pending');
 
@@ -236,7 +247,9 @@ export class OutreachService {
         total_companies: targets.length,
         started_at: new Date().toISOString(),
       })
-      .select()
+      .select(
+        'id, name, subject, status, total_companies, sent_count, failed_count, started_at, completed_at, created_at',
+      )
       .single();
 
     if (campaignErr)

@@ -134,7 +134,7 @@ export class OrdersService {
     dto: CreateOrderDto,
     userId: string,
   ): Promise<SanitizedOrder> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     // 1. Fetch real prices from database
     const productIds = dto.items.map((i) => i.productId);
@@ -218,7 +218,7 @@ export class OrdersService {
    * Idempotent: checks current status before updating.
    */
   async handlePaymentSuccess(paymentIntentId: string): Promise<void> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: order, error } = await client
       .from('orders')
@@ -283,7 +283,7 @@ export class OrdersService {
   }
 
   async handlePaymentFailure(paymentIntentId: string): Promise<void> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: order, error } = await client
       .from('orders')
@@ -382,7 +382,7 @@ export class OrdersService {
     newStatus: string,
     trackingNumber?: string,
   ): Promise<SanitizedOrder> {
-    const client = this.supabaseService.getClient();
+    const client = this.supabaseService.getAdminClient();
 
     const { data: order, error } = await client
       .from('orders')

@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
@@ -43,8 +44,10 @@ export class CategoriesService {
       .from('categories')
       .select(CATEGORY_COLUMNS)
       .eq(isUuid ? 'id' : 'slug', slugOrId)
-      .single();
+      .maybeSingle();
     if (error) throw new InternalServerErrorException(error.message);
+    if (!data)
+      throw new NotFoundException(`Categoría no encontrada: ${slugOrId}`);
     return data as Category;
   }
 
@@ -106,8 +109,9 @@ export class CategoriesService {
       .update(dataToUpdate)
       .eq('id', id)
       .select(CATEGORY_COLUMNS)
-      .single();
+      .maybeSingle();
     if (error) throw new InternalServerErrorException(error.message);
+    if (!data) throw new NotFoundException(`Categoría no encontrada: ${id}`);
     return data as Category;
   }
 

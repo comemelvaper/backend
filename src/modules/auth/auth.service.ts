@@ -326,7 +326,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const client = this.supabaseService.getClient();
     const { data, error } = await client
       .from('profiles')
-      .select('*')
+      .select(
+        'id, full_name, email, phone, address, role, two_factor_enabled, totp_secret, backup_codes, created_at, updated_at',
+      )
       .eq('id', userId)
       .maybeSingle();
 
@@ -529,9 +531,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       crypto.createHash('sha256').update(code).digest('hex'),
     );
 
-    // Persist to database
-    const client = this.supabaseService.getClient();
-    const { error } = await client
+    // Persist to database — admin client for write operations
+    const adminClient = this.supabaseService.getAdminClient();
+    const { error } = await adminClient
       .from('profiles')
       .update({
         totp_secret: secret,
@@ -590,12 +592,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
       if (codeIndex !== -1) {
         isValid = true;
-        // Remove used backup code
+        // Remove used backup code — admin client for write operations
         const updatedCodes = [...profile.backup_codes];
         updatedCodes.splice(codeIndex, 1);
 
-        const client = this.supabaseService.getClient();
-        await client
+        const adminClient = this.supabaseService.getAdminClient();
+        await adminClient
           .from('profiles')
           .update({ backup_codes: updatedCodes })
           .eq('id', userId);
@@ -646,8 +648,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       throw new UnauthorizedException('Código TOTP inválido');
     }
 
-    const client = this.supabaseService.getClient();
-    const { error } = await client
+    const adminClient = this.supabaseService.getAdminClient();
+    const { error } = await adminClient
       .from('profiles')
       .update({
         totp_secret: null,

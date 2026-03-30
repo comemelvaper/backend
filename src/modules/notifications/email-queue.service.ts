@@ -91,7 +91,9 @@ export class EmailQueueService {
   @Cron('*/5 * * * *')
   async processQueue(): Promise<void> {
     if (!this.resend) {
-      this.logger.warn('EmailQueue: Resend not configured, skipping queue processing');
+      this.logger.warn(
+        'EmailQueue: Resend not configured, skipping queue processing',
+      );
       return;
     }
 
@@ -100,7 +102,9 @@ export class EmailQueueService {
     // Fetch pending and retryable emails
     const { data: emails, error } = await adminClient
       .from('email_queue')
-      .select('*')
+      .select(
+        'id, to_email, subject, html, status, retry_count, next_retry_at, created_at',
+      )
       .in('status', ['pending', 'failed'])
       .lte('next_retry_at', new Date().toISOString())
       .lt('retry_count', this.MAX_RETRIES)
@@ -126,20 +130,24 @@ export class EmailQueueService {
         // This prevents race conditions if multiple instances run simultaneously
         const { data: lock, error: lockError } = await adminClient
           .from('email_queue')
-          .update({ 
+          .update({
             status: 'processing',
             retry_count: (email.retry_count ?? 0) + 1, // Increment early to prevent infinite loops on crash
-            error: null // Clear previous error
+            error: null, // Clear previous error
           })
           .match({ id: email.id, status: email.status }) // Match original status
           .select();
 
         if (lockError || !lock || lock.length === 0) {
-          this.logger.warn(`EmailQueue: Could not lock email ${email.id}, likely already processing`);
+          this.logger.warn(
+            `EmailQueue: Could not lock email ${email.id}, likely already processing`,
+          );
           continue;
         }
 
-        this.logger.log(`EmailQueue: Sending email ${email.id} to ${email.to_email}: ${email.subject}`);
+        this.logger.log(
+          `EmailQueue: Sending email ${email.id} to ${email.to_email}: ${email.subject}`,
+        );
 
         const { error: sendError } = await this.resend.emails.send({
           from: `Marta Subliarte <${fromEmail}>`,
@@ -149,24 +157,34 @@ export class EmailQueueService {
         });
 
         if (sendError) {
-          this.logger.error(`EmailQueue: Resend error for ${email.id}: ${sendError.message}`);
+          this.logger.error(
+            `EmailQueue: Resend error for ${email.id}: ${sendError.message}`,
+          );
           throw new Error(sendError.message);
         }
 
         const { error: finalError } = await adminClient
           .from('email_queue')
-          .update({ status: 'sent', sent_at: new Date().toISOString(), error: null })
+          .update({
+            status: 'sent',
+            sent_at: new Date().toISOString(),
+            error: null,
+          })
           .eq('id', email.id);
 
         if (finalError) {
-          this.logger.error(`EmailQueue: Failed to mark email ${email.id} as sent: ${finalError.message}`);
+          this.logger.error(
+            `EmailQueue: Failed to mark email ${email.id} as sent: ${finalError.message}`,
+          );
         } else {
-          this.logger.log(`EmailQueue: Sent successfully to ${email.to_email}: ${email.subject}`);
+          this.logger.log(
+            `EmailQueue: Sent successfully to ${email.to_email}: ${email.subject}`,
+          );
         }
       } catch (err) {
         const retryCount = (email.retry_count ?? 0) + 1;
         const errMsg = err instanceof Error ? err.message : 'Unknown error';
-        const backoffMs = Math.pow(5, retryCount) * 60 * 1000;
+        const backoffMs = Math.pow(2, retryCount) * 60 * 1000; // 2m, 4m, 8m, 16m, 32m
         const nextRetry = new Date(Date.now() + backoffMs).toISOString();
 
         const newStatus =

@@ -14,10 +14,12 @@ import { CreateProposalDto } from './dto/create-proposal.dto';
 
 export type SafeProfile = Omit<DbProfile, 'totp_secret' | 'backup_codes'>;
 
-function sanitizeProfile(profile: DbProfile): SafeProfile {
-  const { totp_secret: _totp, backup_codes: _bkp, ...safe } = profile;
-  return safe;
-}
+/** Explicit columns for profile queries — never expose totp_secret or backup_codes */
+const SAFE_PROFILE_COLUMNS =
+  'id, full_name, email, phone, address, role, two_factor_enabled, created_at, updated_at';
+
+const PROPOSAL_COLUMNS =
+  'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at';
 
 @Injectable()
 export class ProfilesService {
@@ -29,7 +31,7 @@ export class ProfilesService {
     const { data, error } = await this.supabase
       .getClient()
       .from('profiles')
-      .select('*')
+      .select(SAFE_PROFILE_COLUMNS)
       .eq('id', userId)
       .single();
 
@@ -40,7 +42,8 @@ export class ProfilesService {
       throw new NotFoundException('Perfil no encontrado');
     }
 
-    return sanitizeProfile(data);
+    // Data already excludes totp_secret/backup_codes via explicit columns
+    return data as unknown as SafeProfile;
   }
 
   async updateProfile(
@@ -48,11 +51,11 @@ export class ProfilesService {
     dto: UpdateProfileDto,
   ): Promise<SafeProfile> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from('profiles')
       .update(dto)
       .eq('id', userId)
-      .select()
+      .select(SAFE_PROFILE_COLUMNS)
       .single();
 
     if (error) {
@@ -62,14 +65,15 @@ export class ProfilesService {
       throw new InternalServerErrorException('Error al actualizar el perfil');
     }
 
-    return sanitizeProfile(data);
+    // Data already excludes totp_secret/backup_codes via explicit columns
+    return data as unknown as SafeProfile;
   }
 
   async getProposals(userId: string): Promise<DbDesignProposal[]> {
     const { data, error } = await this.supabase
       .getClient()
       .from('design_proposals')
-      .select('*')
+      .select(PROPOSAL_COLUMNS)
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
@@ -90,14 +94,14 @@ export class ProfilesService {
     dto: CreateProposalDto,
   ): Promise<DbDesignProposal> {
     const { data, error } = await this.supabase
-      .getClient()
+      .getAdminClient()
       .from('design_proposals')
       .insert({
         ...dto,
         user_id: userId,
         status: 'requested',
       })
-      .select()
+      .select(PROPOSAL_COLUMNS)
       .single();
 
     if (error) {

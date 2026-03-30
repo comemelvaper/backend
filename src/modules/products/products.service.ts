@@ -21,7 +21,11 @@ export class ProductsService {
         'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .order('created_at', { ascending: false });
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al cargar los productos. Intentá de nuevo.',
+      );
+    }
     return data as DbProduct[];
   }
 
@@ -60,7 +64,11 @@ export class ProductsService {
       })
       .range(from, to);
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al cargar los productos. Intentá de nuevo.',
+      );
+    }
 
     const total = count ?? 0;
     return {
@@ -78,9 +86,15 @@ export class ProductsService {
       )
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al buscar el producto. Intentá de nuevo.',
+      );
+    }
     if (!data)
-      throw new NotFoundException(`No se encontró el producto con ID: ${id}`);
+      throw new NotFoundException(
+        'El producto que buscás no existe o fue eliminado',
+      );
     return data as DbProduct;
   }
 
@@ -94,8 +108,15 @@ export class ProductsService {
       .eq('slug', slug)
       .limit(1)
       .maybeSingle();
-    if (error) throw new InternalServerErrorException(error.message);
-    if (!data) throw new NotFoundException(`Producto no encontrado: ${slug}`);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al buscar el producto. Intentá de nuevo.',
+      );
+    }
+    if (!data)
+      throw new NotFoundException(
+        'El producto que buscás no existe o fue eliminado',
+      );
     return data as DbProduct;
   }
 
@@ -121,10 +142,12 @@ export class ProductsService {
     if (error) {
       if (error.code === '23505') {
         throw new BadRequestException(
-          'Ya existe un producto con ese nombre o slug',
+          'Ya existe un producto con un nombre similar. Usá un nombre diferente.',
         );
       }
-      throw new InternalServerErrorException(error.message);
+      throw new InternalServerErrorException(
+        'Error al crear el producto. Intentá de nuevo.',
+      );
     }
     return data as DbProduct;
   }
@@ -142,9 +165,15 @@ export class ProductsService {
         'id, name, slug, description, price, category, images, stock, created_at, updated_at',
       )
       .maybeSingle();
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al actualizar el producto. Intentá de nuevo.',
+      );
+    }
     if (!data)
-      throw new NotFoundException(`No se encontró el producto con ID: ${id}`);
+      throw new NotFoundException(
+        'El producto que buscás no existe o fue eliminado',
+      );
     return data as DbProduct;
   }
 
@@ -154,7 +183,11 @@ export class ProductsService {
   async remove(id: string): Promise<void> {
     const client = this.supabaseService.getAdminClient();
     const { error } = await client.from('products').delete().eq('id', id);
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al eliminar el producto. Intentá de nuevo.',
+      );
+    }
   }
 
   private generateSlug(name: string): string {

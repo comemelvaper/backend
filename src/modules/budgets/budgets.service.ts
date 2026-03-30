@@ -103,7 +103,9 @@ export class BudgetsService {
     token: string,
   ): Promise<void> {
     if (!this.validateBudgetToken(proposalId, action, token)) {
-      throw new BadRequestException('Token inválido o expirado');
+      throw new BadRequestException(
+        'El enlace de respuesta es inválido o ya fue utilizado.',
+      );
     }
 
     const newStatus = action === 'accept' ? 'accepted' : 'rejected';
@@ -114,7 +116,12 @@ export class BudgetsService {
       .update({ status: newStatus })
       .eq('id', proposalId);
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Error updating budget status: ${error.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo procesar tu respuesta al presupuesto. Intentá de nuevo.',
+      );
+    }
 
     this.notificationsService
       .sendAdminNotification(
@@ -274,7 +281,7 @@ export class BudgetsService {
       .single();
 
     if (fetchError || !proposal) {
-      throw new NotFoundException('Presupuesto no encontrado');
+      throw new NotFoundException('No se encontró el presupuesto solicitado');
     }
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
@@ -320,7 +327,10 @@ export class BudgetsService {
       .single();
 
     if (updateError) {
-      throw new InternalServerErrorException(updateError.message);
+      this.logger.error(`Error updating budget: ${updateError.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo actualizar el presupuesto. Intentá de nuevo.',
+      );
     }
 
     if (shouldRegeneratePdf || dto.status) {
@@ -366,7 +376,10 @@ export class BudgetsService {
       .eq('id', proposalId)
       .single();
 
-    if (dbError) throw new InternalServerErrorException(dbError.message);
+    if (dbError || !proposal) {
+      if (dbError) this.logger.error(`Error fetching budget: ${dbError.message}`);
+      throw new NotFoundException('No se encontró el presupuesto solicitado');
+    }
     const typedProposal = proposal as unknown as ProposalWithProfile;
 
     let publicUrl = dto.budgetUrl;
@@ -390,8 +403,12 @@ export class BudgetsService {
       })
       .eq('id', proposalId);
 
-    if (updateError)
-      throw new InternalServerErrorException(updateError.message);
+    if (updateError) {
+      this.logger.error(`Error finalizing budget: ${updateError.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo finalizar el presupuesto. Intentá de nuevo.',
+      );
+    }
 
     const email = typedProposal.profiles?.email || '';
     const name = typedProposal.profiles?.full_name || 'Cliente';
@@ -463,7 +480,9 @@ export class BudgetsService {
     }
 
     if (!userId)
-      throw new NotFoundException('Cliente no encontrado con ese email');
+      throw new NotFoundException(
+        'No se encontró un cliente con ese email. Verificá que esté registrado.',
+      );
 
     const insertData: Partial<DbDesignProposal> = {
       user_id: userId,
@@ -480,7 +499,12 @@ export class BudgetsService {
       )
       .single();
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Error creating admin proposal: ${error.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo crear el presupuesto. Intentá de nuevo.',
+      );
+    }
     return sanitizeBudget(data as DbDesignProposal);
   }
 
@@ -501,15 +525,19 @@ export class BudgetsService {
       .single();
 
     if (fetchError || !proposal)
-      throw new NotFoundException('Presupuesto no encontrado');
+      throw new NotFoundException('No se encontró el presupuesto solicitado');
 
     const { error: updateError } = await client
       .from('design_proposals')
       .update({ status })
       .eq('id', proposalId);
 
-    if (updateError)
-      throw new InternalServerErrorException(updateError.message);
+    if (updateError) {
+      this.logger.error(`Error updating budget status: ${updateError.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo actualizar el estado del presupuesto. Intentá de nuevo.',
+      );
+    }
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
     const clientEmail =
@@ -548,7 +576,16 @@ export class BudgetsService {
       proposalId,
     );
 
-    return { message: `Presupuesto ${status}` };
+    const statusMessages: Record<string, string> = {
+      accepted:
+        '¡Presupuesto aceptado! Marta se pondrá en contacto con vos pronto.',
+      rejected:
+        'Presupuesto rechazado. Estamos disponibles para cualquier consulta.',
+    };
+    return {
+      message:
+        statusMessages[status] ?? `Estado del presupuesto actualizado a ${status}`,
+    };
   }
 
   async findAllPaginated(
@@ -574,7 +611,12 @@ export class BudgetsService {
       })
       .range(from, to);
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Error listing budgets: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al cargar los presupuestos. Intentá de nuevo.',
+      );
+    }
 
     const total = count ?? 0;
     return {
@@ -625,7 +667,12 @@ export class BudgetsService {
       )
       .single();
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Error creating proposal: ${error.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo enviar tu solicitud de presupuesto. Intentá de nuevo.',
+      );
+    }
 
     const typedProposal = data as unknown as ProposalWithProfile;
     const clientEmail = typedProposal.profiles?.email || '';
@@ -688,7 +735,12 @@ export class BudgetsService {
       )
       .single();
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Error creating guest proposal: ${error.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo enviar tu solicitud de presupuesto. Intentá de nuevo.',
+      );
+    }
 
     const typedProposal = data as unknown as ProposalWithProfile;
 
@@ -759,7 +811,7 @@ export class BudgetsService {
       .single();
 
     if (fetchError || !proposal) {
-      throw new NotFoundException('Presupuesto no encontrado');
+      throw new NotFoundException('No se encontró el presupuesto solicitado');
     }
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
@@ -796,7 +848,9 @@ export class BudgetsService {
 
     if (uploadError) {
       this.logger.error(`PDF upload error: ${uploadError.message}`);
-      throw new InternalServerErrorException('Error al subir el PDF');
+      throw new InternalServerErrorException(
+        'Error al subir el archivo PDF. Intentá de nuevo.',
+      );
     }
 
     const { data: urlData } = client.storage
@@ -821,7 +875,12 @@ export class BudgetsService {
       .eq('id', proposalId);
 
     if (updateError) {
-      throw new InternalServerErrorException(updateError.message);
+      this.logger.error(
+        `Error updating proposal after admin response: ${updateError.message}`,
+      );
+      throw new InternalServerErrorException(
+        'No se pudo guardar la respuesta del presupuesto. Intentá de nuevo.',
+      );
     }
 
     // Generate budget token URLs for accept/reject
@@ -885,7 +944,7 @@ export class BudgetsService {
               `Error subiendo imagen de referencia: ${error.message}`,
             );
             throw new InternalServerErrorException(
-              `Error al subir imagen: ${error.message}`,
+              'Error al subir la imagen. Verificá que sea un archivo válido e intentá de nuevo.',
             );
           }
 

@@ -9,13 +9,15 @@ import {
 import type { Request, Response } from 'express';
 
 interface HttpExceptionResponse {
-  message?: string;
+  message?: string | string[];
+  statusCode?: number;
+  error?: string;
 }
 
 /**
  * @filter AllExceptionsFilter
- * @description Asegura que el servidor NUNCA se caiga y devuelva errores legibles.
- * Implementación de 10 en Robustez.
+ * @description Asegura que el servidor NUNCA se caiga y devuelva errores legibles en español.
+ * NUNCA expone stack traces ni detalles internos en producción.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -31,16 +33,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    const message =
+    const rawResponse =
       exception instanceof HttpException
         ? exception.getResponse()
         : 'Internal Server Error';
 
     this.logger.error(
-      `Status: ${status} Error: ${JSON.stringify(message)} Path: ${request.url}`,
+      `Status: ${status} Error: ${JSON.stringify(rawResponse)} Path: ${request.url}`,
     );
 
-    const errorMessage = this.getHumanMessage(exception, message);
+    const errorMessage = this.getHumanMessage(exception, rawResponse, status);
 
     response.status(status).json({
       success: false,
@@ -52,16 +54,30 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
   }
 
-  private getHumanMessage(exception: unknown, defaultMessage: unknown): string {
+  private getHumanMessage(
+    exception: unknown,
+    defaultMessage: unknown,
+    status: number,
+  ): string {
+    // Handle ValidationPipe array messages (class-validator)
+    if (typeof defaultMessage === 'object' && defaultMessage !== null) {
+      const resp = defaultMessage as HttpExceptionResponse;
+      if (Array.isArray(resp.message) && resp.message.length > 0) {
+        return resp.message[0];
+      }
+      if (typeof resp.message === 'string' && resp.message) {
+        return resp.message;
+      }
+    }
+
     const msg =
       typeof defaultMessage === 'string'
         ? defaultMessage
-        : (defaultMessage as HttpExceptionResponse).message ||
-          'Error interno del servidor';
+        : this.getStatusFallback(status);
 
     if (exception && typeof exception === 'object' && 'message' in exception) {
       const err = exception as { message: string };
-      // Postgres / Supabase specific errors
+      // Postgres / Supabase specific errors — intercept raw DB messages
       if (err.message.includes('violates foreign key constraint')) {
         if (err.message.includes('fk_products_category')) {
           if (err.message.includes('update or delete on table'))
@@ -77,9 +93,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         err.message.includes('duplicate key value violates unique constraint')
       ) {
         if (err.message.includes('slug'))
-          return 'Ya existe un elemento con ese identificador (slug).';
+          return 'Ya existe un producto con un nombre similar. Usá un nombre diferente.';
         if (err.message.includes('email'))
           return 'Este correo electrónico ya está registrado.';
+        if (err.message.includes('code'))
+          return 'Ya existe un cupón con ese código.';
         return 'Ya existe un registro con estos datos.';
       }
 
@@ -88,11 +106,61 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
 
       if (err.message.includes('read-only transaction')) {
-        return 'El sistema está en modo lectura temporalmente. Intente de nuevo en unos minutos.';
+        return 'El sistema está en modo lectura temporalmente. Intentá de nuevo en unos minutos.';
+      }
+
+      // Never leak raw Postgres/Supabase error messages to the client
+      if (
+        err.message.includes('PGRST') ||
+        err.message.includes('PostgrestError') ||
+        err.message.includes('relation ') ||
+        err.message.includes('column ')
+      ) {
+        this.logger.error(`Suppressed raw DB error: ${err.message}`);
+        return 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.';
       }
     }
 
+    // For 500 errors, never return raw technical messages
+    if (status === HttpStatus.INTERNAL_SERVER_ERROR && this.looksInternal(msg)) {
+      return 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.';
+    }
+
     return msg;
+  }
+
+  /** Detect messages that look like internal/technical errors */
+  private looksInternal(msg: string): boolean {
+    const patterns = [
+      'error.message',
+      'TypeError',
+      'Cannot read',
+      'undefined',
+      'ECONNREFUSED',
+      'ETIMEDOUT',
+      'Internal Server Error',
+      'fetch failed',
+    ];
+    return patterns.some((p) => msg.includes(p));
+  }
+
+  /** User-friendly fallback messages by HTTP status */
+  private getStatusFallback(status: number): string {
+    const fallbacks: Record<number, string> = {
+      400: 'Los datos enviados no son válidos. Revisá el formulario e intentá de nuevo.',
+      401: 'Tu sesión expiró. Iniciá sesión de nuevo.',
+      403: 'No tenés permiso para realizar esta acción.',
+      404: 'El recurso solicitado no fue encontrado.',
+      409: 'Ya existe un registro con estos datos.',
+      413: 'El archivo es demasiado grande. Máximo 5MB.',
+      422: 'Los datos enviados no son válidos. Revisá el formulario e intentá de nuevo.',
+      429: 'Demasiados intentos. Esperá unos minutos antes de volver a intentar.',
+      500: 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.',
+    };
+    return (
+      fallbacks[status] ||
+      'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.'
+    );
   }
 
   private getErrorCode(status: number): string {
@@ -102,6 +170,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       403: 'FORBIDDEN',
       404: 'NOT_FOUND',
       409: 'CONFLICT',
+      413: 'PAYLOAD_TOO_LARGE',
+      422: 'VALIDATION_ERROR',
       429: 'TOO_MANY_REQUESTS',
       500: 'INTERNAL_ERROR',
     };

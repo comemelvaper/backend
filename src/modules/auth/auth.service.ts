@@ -114,7 +114,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       }
       if (record.count >= this.MAX_LOGIN_ATTEMPTS) {
         throw new HttpException(
-          'Demasiados intentos fallidos. Esperá 15 minutos antes de volver a intentarlo.',
+          'Cuenta bloqueada por seguridad. Intentá de nuevo en 15 minutos.',
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
@@ -163,7 +163,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(
         `Error creando usuario en Auth: ${createError.message}`,
       );
-      throw new UnauthorizedException(createError.message);
+      if (createError.message.includes('already been registered') || createError.message.includes('already exists')) {
+        throw new BadRequestException(
+          'Ya existe una cuenta con ese email. Iniciá sesión o recuperá tu contraseña.',
+        );
+      }
+      throw new BadRequestException(
+        'No se pudo crear la cuenta. Verificá los datos e intentá de nuevo.',
+      );
     }
 
     if (!userData.user) {
@@ -249,7 +256,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(`Error checking profile: ${profileError.message}`);
     } else if (!profileData) {
       this.recordFailedAttempt(email);
-      throw new UnauthorizedException('El correo electrónico no coincide');
+      throw new UnauthorizedException(
+        'No existe una cuenta con ese email',
+      );
     }
 
     const { data, error } = await client.auth.signInWithPassword({
@@ -263,17 +272,17 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
       if (error.message.includes('Email not confirmed')) {
         throw new UnauthorizedException(
-          'Error en el acceso. Por favor, verifica el estado de tu cuenta o tus credenciales.',
+          'Tu email no está verificado. Revisá tu bandeja de entrada y hacé click en el enlace de confirmación.',
         );
       }
 
       // If we are here and the error is Invalid credentials, it's definitely the password
       if (error.message.includes('Invalid login credentials')) {
-        throw new UnauthorizedException('La contraseña no coincide');
+        throw new UnauthorizedException('La contraseña es incorrecta');
       }
 
       throw new UnauthorizedException(
-        'Error en la operación. Intenta de nuevo más tarde.',
+        'Error al iniciar sesión. Intentá de nuevo más tarde.',
       );
     }
 
@@ -372,7 +381,10 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   async validateSession(token: string): Promise<ValidateSessionResult> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client.auth.getUser(token);
-    if (error || !data.user) throw new UnauthorizedException('Sesión expirada');
+    if (error || !data.user)
+      throw new UnauthorizedException(
+        'Tu sesión expiró. Iniciá sesión de nuevo.',
+      );
 
     const profile = await this.getUserProfile(data.user.id);
     return {
@@ -411,7 +423,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       type: 'recovery',
     });
     if (verifyError)
-      throw new UnauthorizedException('Token inválido o expirado');
+      throw new UnauthorizedException(
+        'El enlace de recuperación es inválido o ya expiró. Solicitá uno nuevo.',
+      );
 
     const { error } = await client.auth.updateUser({ password: newPassword });
     if (error)
@@ -481,9 +495,11 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       const { data: userData } = await client.auth.getUser(currentToken);
       if (!userData.user)
         throw new UnauthorizedException(
-          'Sesión expirada, inicia sesión de nuevo',
+          'Tu sesión expiró. Iniciá sesión de nuevo.',
         );
-      throw new UnauthorizedException('No se pudo refrescar la sesión');
+      throw new UnauthorizedException(
+        'No se pudo refrescar la sesión. Iniciá sesión de nuevo.',
+      );
     }
     return { access_token: data.session.access_token };
   }
@@ -563,7 +579,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (!stored || stored.expiresAt < Date.now()) {
       this.tempTokenStore.delete(tempToken);
       throw new UnauthorizedException(
-        'Token temporal expirado. Iniciá sesión de nuevo.',
+        'La sesión de verificación expiró. Iniciá sesión de nuevo.',
       );
     }
 
@@ -605,7 +621,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (!isValid) {
-      throw new UnauthorizedException('Código 2FA inválido');
+      throw new UnauthorizedException('Código de verificación incorrecto');
     }
 
     // Clean up temp token
@@ -645,7 +661,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (!isValid) {
-      throw new UnauthorizedException('Código TOTP inválido');
+      throw new UnauthorizedException(
+        'Código de verificación incorrecto. Revisá tu app de autenticación.',
+      );
     }
 
     const adminClient = this.supabaseService.getAdminClient();

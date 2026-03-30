@@ -33,7 +33,11 @@ export class CategoriesService {
       .from('categories')
       .select(CATEGORY_COLUMNS)
       .order('name', { ascending: true });
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al cargar las categorías. Intentá de nuevo.',
+      );
+    }
     return data as Category[];
   }
 
@@ -45,9 +49,12 @@ export class CategoriesService {
       .select(CATEGORY_COLUMNS)
       .eq(isUuid ? 'id' : 'slug', slugOrId)
       .maybeSingle();
-    if (error) throw new InternalServerErrorException(error.message);
-    if (!data)
-      throw new NotFoundException(`Categoría no encontrada: ${slugOrId}`);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al buscar la categoría. Intentá de nuevo.',
+      );
+    }
+    if (!data) throw new NotFoundException('La categoría no existe');
     return data as Category;
   }
 
@@ -79,7 +86,9 @@ export class CategoriesService {
       if (error.code === '23505') {
         throw new ConflictException('Ya existe una categoría con ese nombre.');
       }
-      throw new InternalServerErrorException(error.message);
+      throw new InternalServerErrorException(
+        'Error al crear la categoría. Intentá de nuevo.',
+      );
     }
     return data as Category;
   }
@@ -110,8 +119,12 @@ export class CategoriesService {
       .eq('id', id)
       .select(CATEGORY_COLUMNS)
       .maybeSingle();
-    if (error) throw new InternalServerErrorException(error.message);
-    if (!data) throw new NotFoundException(`Categoría no encontrada: ${id}`);
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al actualizar la categoría. Intentá de nuevo.',
+      );
+    }
+    if (!data) throw new NotFoundException('La categoría no existe');
     return data as Category;
   }
 
@@ -121,10 +134,12 @@ export class CategoriesService {
     if (error) {
       if (error.code === '23503') {
         throw new BadRequestException(
-          'Esta categoría tiene productos asociados. Reasigná o eliminá los productos antes de borrar la categoría.',
+          'No se puede eliminar la categoría porque tiene productos asociados. Mové o eliminá los productos primero.',
         );
       }
-      throw new InternalServerErrorException(error.message);
+      throw new InternalServerErrorException(
+        'Error al eliminar la categoría. Intentá de nuevo.',
+      );
     }
   }
 }

@@ -60,9 +60,17 @@ export class NewsletterService {
             full_name: fullName ?? null,
           })
           .eq('id', existing.id);
-        if (error) throw new InternalServerErrorException(error.message);
+        if (error) {
+          this.logger.error(`Error reactivating subscriber: ${error.message}`);
+          throw new InternalServerErrorException(
+            'No se pudo completar la suscripción. Intentá de nuevo.',
+          );
+        }
+        return {
+          message: '¡Te suscribiste a nuestras novedades!',
+        };
       }
-      return { message: 'Suscripcion confirmada' };
+      return { message: 'Ya estás suscrito a nuestras novedades' };
     }
 
     // Insert new subscriber
@@ -73,9 +81,14 @@ export class NewsletterService {
       active: true,
     });
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Error subscribing: ${error.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo completar la suscripción. Intentá de nuevo.',
+      );
+    }
     this.logger.log(`New newsletter subscriber: ${normalizedEmail}`);
-    return { message: 'Suscripcion confirmada' };
+    return { message: '¡Te suscribiste a nuestras novedades!' };
   }
 
   /**
@@ -91,14 +104,19 @@ export class NewsletterService {
       .eq('email', normalizedEmail)
       .maybeSingle();
 
-    if (fetchError) throw new InternalServerErrorException(fetchError.message);
+    if (fetchError) {
+      this.logger.error(`Error fetching subscriber: ${fetchError.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo procesar la desuscripción. Intentá de nuevo.',
+      );
+    }
 
     if (!subscriber) {
-      return { message: 'Email no encontrado en la lista' };
+      return { message: 'Ese email no está en nuestra lista de novedades' };
     }
 
     if (!subscriber.active) {
-      return { message: 'Ya estas desuscrito' };
+      return { message: 'Ya estás desuscrito de nuestras novedades' };
     }
 
     const { error } = await client
@@ -109,9 +127,14 @@ export class NewsletterService {
       })
       .eq('id', subscriber.id);
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Error unsubscribing: ${error.message}`);
+      throw new InternalServerErrorException(
+        'No se pudo procesar la desuscripción. Intentá de nuevo.',
+      );
+    }
     this.logger.log(`Newsletter unsubscribe: ${normalizedEmail}`);
-    return { message: 'Te has desuscrito correctamente' };
+    return { message: 'Te desuscribiste correctamente de nuestras novedades' };
   }
 
   /**
@@ -152,7 +175,12 @@ export class NewsletterService {
       .order('subscribed_at', { ascending: false })
       .range(from, to);
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Newsletter error: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al procesar la operación. Intentá de nuevo.',
+      );
+    }
 
     const total = count ?? 0;
     return {
@@ -185,7 +213,12 @@ export class NewsletterService {
       .order('created_at', { ascending: false })
       .range(from, to);
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Newsletter error: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al procesar la operación. Intentá de nuevo.',
+      );
+    }
 
     const total = count ?? 0;
     return {
@@ -220,7 +253,12 @@ export class NewsletterService {
       )
       .single();
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Newsletter error: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al procesar la operación. Intentá de nuevo.',
+      );
+    }
     this.logger.log(`Campaign created: ${subject}`);
     return data as DbNewsletterCampaign;
   }
@@ -265,7 +303,12 @@ export class NewsletterService {
       )
       .single();
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.error(`Newsletter error: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al procesar la operación. Intentá de nuevo.',
+      );
+    }
     return data as DbNewsletterCampaign;
   }
 

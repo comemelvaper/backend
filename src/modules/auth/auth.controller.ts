@@ -159,10 +159,13 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ message: string }> {
     const token = req.cookies['marta_session'];
-    if (!token) throw new UnauthorizedException('Sin sesión activa');
+    if (!token)
+      throw new UnauthorizedException(
+        'No hay una sesión activa. Iniciá sesión.',
+      );
     const { access_token } = await this.authService.refreshSession(token);
     this.authService.setSessionCookie(res, access_token);
-    return { message: 'Sesión refrescada' };
+    return { message: 'Sesión refrescada correctamente' };
   }
 
   /**
@@ -174,7 +177,10 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Sin sesión activa' })
   async checkSession(@Req() req: CookieRequest): Promise<SessionResponse> {
     const token = req.cookies['marta_session'];
-    if (!token) throw new UnauthorizedException('Sin sesión activa');
+    if (!token)
+      throw new UnauthorizedException(
+        'No hay una sesión activa. Iniciá sesión.',
+      );
 
     return this.authService.validateSession(token);
   }

@@ -183,13 +183,25 @@ export class ProductsService {
       oldPrice = existing?.price ?? null;
     }
 
-    // Strip read-only fields that Supabase would reject on update
-    const {
-      id: _id,
-      created_at: _ca,
-      updated_at: _ua,
-      ...updatePayload
-    } = product as Record<string, unknown>;
+    // Whitelist only known updatable columns to prevent Supabase errors
+    // from unknown fields (e.g. frontend sending 'featured' before DB has it)
+    const allowedKeys = new Set([
+      'name',
+      'slug',
+      'description',
+      'price',
+      'category',
+      'images',
+      'stock',
+    ]);
+    const updatePayload: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(product)) {
+      if (allowedKeys.has(key)) {
+        updatePayload[key] = value;
+      } else if (!['id', 'created_at', 'updated_at'].includes(key)) {
+        this.logger.warn(`Ignoring unknown column "${key}" in product update`);
+      }
+    }
 
     const { data, error } = await client
       .from('products')

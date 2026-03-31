@@ -7,6 +7,7 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SiteConfigService } from '../site-config/site-config.service';
 import { SendCouponBulkDto } from './dto/send-coupon-bulk.dto';
 import type {
   DbProfile,
@@ -43,6 +44,7 @@ export class AdminService {
     private readonly supabaseService: SupabaseService,
     private readonly couponsService: CouponsService,
     private readonly notificationsService: NotificationsService,
+    private readonly siteConfigService: SiteConfigService,
   ) {}
 
   /**
@@ -228,6 +230,9 @@ export class AdminService {
         `Error al actualizar configuración: ${error.message}`,
       );
     }
+
+    // Invalidate the in-memory cache so reads get fresh data
+    this.siteConfigService.invalidateCache(key);
   }
 
   /**

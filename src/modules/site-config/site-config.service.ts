@@ -2,11 +2,29 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
+interface CacheEntry {
+  value: string | null;
+  cachedAt: number;
+}
+
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
 @Injectable()
 export class SiteConfigService {
+  private cache = new Map<string, CacheEntry>();
+  private allConfigCache: { data: DbSiteConfig[]; cachedAt: number } | null =
+    null;
+
   constructor(private readonly supabase: SupabaseService) {}
 
   async getAllConfig(): Promise<DbSiteConfig[]> {
+    if (
+      this.allConfigCache &&
+      Date.now() - this.allConfigCache.cachedAt < CACHE_TTL_MS
+    ) {
+      return this.allConfigCache.data;
+    }
+
     const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('site_config')
@@ -18,10 +36,23 @@ export class SiteConfigService {
       );
     }
 
-    return (data ?? []) as DbSiteConfig[];
+    const result = (data ?? []) as DbSiteConfig[];
+    this.allConfigCache = { data: result, cachedAt: Date.now() };
+
+    // Also populate individual key cache
+    for (const item of result) {
+      this.cache.set(item.key, { value: item.value, cachedAt: Date.now() });
+    }
+
+    return result;
   }
 
   async getConfig(key: string): Promise<string | null> {
+    const cached = this.cache.get(key);
+    if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
+      return cached.value;
+    }
+
     const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('site_config')
@@ -35,6 +66,24 @@ export class SiteConfigService {
       );
     }
 
-    return data?.value ?? null;
+    const value = data?.value ?? null;
+    this.cache.set(key, { value, cachedAt: Date.now() });
+    return value;
+  }
+
+  /**
+   * Invalidate cache for a specific key (call after updates).
+   */
+  invalidateCache(key: string): void {
+    this.cache.delete(key);
+    this.allConfigCache = null;
+  }
+
+  /**
+   * Invalidate all cached config entries.
+   */
+  invalidateAllCache(): void {
+    this.cache.clear();
+    this.allConfigCache = null;
   }
 }

@@ -12,6 +12,9 @@ import {
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CustomRequestsService } from './custom-requests.service';
+import { CreateCustomRequestDto } from './dto/create-custom-request.dto';
+import { CreateGuestCustomRequestDto } from './dto/create-guest-custom-request.dto';
+import { RespondCustomRequestDto } from './dto/respond-custom-request.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import type {
   PaginationDto,
@@ -50,14 +53,10 @@ export class CustomRequestsController {
   @ApiOperation({ summary: 'Crear solicitud personalizada (autenticado)' })
   @ApiResponse({ status: 201, description: 'Solicitud creada' })
   async create(
-    @Body()
-    body: {
-      description: string;
-      images_urls?: string[];
-    },
+    @Body() dto: CreateCustomRequestDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<DbCustomRequest> {
-    return this.customRequestsService.create(body, req.user.id);
+    return this.customRequestsService.create(dto, req.user.id);
   }
 
   @Post('guest')
@@ -65,16 +64,9 @@ export class CustomRequestsController {
   @ApiOperation({ summary: 'Crear solicitud personalizada (invitado)' })
   @ApiResponse({ status: 201, description: 'Solicitud creada' })
   async createGuest(
-    @Body()
-    body: {
-      description: string;
-      images_urls?: string[];
-      guest_email: string;
-      guest_name: string;
-      guest_phone: string;
-    },
+    @Body() dto: CreateGuestCustomRequestDto,
   ): Promise<DbCustomRequest> {
-    return this.customRequestsService.create(body, null);
+    return this.customRequestsService.create(dto, null);
   }
 
   @Patch(':id/respond')
@@ -83,8 +75,8 @@ export class CustomRequestsController {
   @ApiResponse({ status: 200, description: 'Solicitud respondida' })
   async respond(
     @Param('id') id: string,
-    @Body() body: { admin_response: string; proposed_price: number },
+    @Body() dto: RespondCustomRequestDto,
   ): Promise<DbCustomRequest> {
-    return this.customRequestsService.respond(id, body);
+    return this.customRequestsService.respond(id, dto);
   }
 }

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CustomRequestsService } from './custom-requests.service';
+import { RespondCustomRequestDto } from './dto/respond-custom-request.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import type {
   PaginationDto,
@@ -46,8 +47,8 @@ export class AdminCustomRequestsController {
   @ApiResponse({ status: 200, description: 'Solicitud respondida' })
   async respond(
     @Param('id') id: string,
-    @Body() body: { admin_response: string; proposed_price: number },
+    @Body() dto: RespondCustomRequestDto,
   ): Promise<DbCustomRequest> {
-    return this.customRequestsService.respond(id, body);
+    return this.customRequestsService.respond(id, dto);
   }
 }

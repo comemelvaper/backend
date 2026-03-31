@@ -3,9 +3,10 @@ import { OrdersController } from './orders.controller';
 import { WebhookController } from './webhook.controller';
 import { OrdersService } from './orders.service';
 import { AuthModule } from '../auth/auth.module';
+import { CouponsModule } from '../coupons/coupons.module';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, CouponsModule],
   controllers: [OrdersController, WebhookController],
   providers: [OrdersService],
   exports: [OrdersService],

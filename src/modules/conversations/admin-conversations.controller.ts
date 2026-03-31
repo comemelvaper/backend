@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ConversationsService } from './conversations.service';
+import { SendMessageDto } from './dto/send-message.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import type {
   PaginationDto,
@@ -64,14 +65,14 @@ export class AdminConversationsController {
   @ApiResponse({ status: 201, description: 'Mensaje enviado' })
   async sendMessage(
     @Param('id') id: string,
-    @Body() body: { content: string },
+    @Body() dto: SendMessageDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<DbConversationMessage> {
     return this.conversationsService.sendMessage(
       id,
       req.user.id,
       'admin',
-      body.content,
+      dto.content,
     );
   }
 

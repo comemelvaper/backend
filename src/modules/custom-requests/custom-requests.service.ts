@@ -13,7 +13,7 @@ import type {
   PaginatedResponse,
 } from '../../common/dto/pagination.dto';
 
-interface CreateCustomRequestDto {
+interface CreateCustomRequestInput {
   description: string;
   images_urls?: string[];
   guest_email?: string;
@@ -21,7 +21,7 @@ interface CreateCustomRequestDto {
   guest_phone?: string;
 }
 
-interface RespondCustomRequestDto {
+interface RespondCustomRequestInput {
   admin_response: string;
   proposed_price: number;
 }
@@ -85,7 +85,7 @@ export class CustomRequestsService {
    * Create a custom request. Authenticated users or guests with email+phone.
    */
   async create(
-    dto: CreateCustomRequestDto,
+    dto: CreateCustomRequestInput,
     userId: string | null,
   ): Promise<DbCustomRequest> {
     const client = this.supabaseService.getAdminClient();
@@ -127,7 +127,7 @@ export class CustomRequestsService {
    */
   async respond(
     id: string,
-    dto: RespondCustomRequestDto,
+    dto: RespondCustomRequestInput,
   ): Promise<DbCustomRequest> {
     const client = this.supabaseService.getAdminClient();
 

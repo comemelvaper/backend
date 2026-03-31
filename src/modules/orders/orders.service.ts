@@ -11,6 +11,7 @@ import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { DbOrder } from '../../common/interfaces/database.interfaces';
+import { CouponsService } from '../coupons/coupons.service';
 import { PdfService } from '../pdf/pdf.service';
 import type {
   PaginationDto,
@@ -53,6 +54,7 @@ export class OrdersService {
     private readonly auditService: AuditService,
     private readonly notificationsService: NotificationsService,
     private readonly pdfService: PdfService,
+    private readonly couponsService: CouponsService,
   ) {
     const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY');
     this.stripe = stripeKey
@@ -160,12 +162,32 @@ export class OrdersService {
     }
 
     // 2. Calculate total server-side
-    const totalAmount = dto.items.reduce(
+    const subtotal = dto.items.reduce(
       (acc, item) => acc + (priceMap.get(item.productId) ?? 0) * item.quantity,
       0,
     );
 
-    // 3. Insert order
+    // 3. Apply coupon if provided
+    let discountAmount = 0;
+    let couponId: string | null = null;
+    if (dto.couponCode) {
+      const coupon = await this.couponsService.validateCoupon(
+        dto.couponCode,
+        subtotal,
+      );
+      couponId = coupon.id;
+
+      if (coupon.discount_type === 'percentage') {
+        discountAmount =
+          Math.round(subtotal * (coupon.discount_value / 100) * 100) / 100;
+      } else {
+        discountAmount = Math.min(coupon.discount_value, subtotal);
+      }
+    }
+
+    const totalAmount = Math.max(subtotal - discountAmount, 0);
+
+    // 4. Insert order
     const insertData: Record<string, unknown> = {
       user_id: userId,
       full_name: `${dto.firstName} ${dto.lastName}`,
@@ -173,11 +195,20 @@ export class OrdersService {
       phone: dto.phone,
       address: dto.address,
       total_amount: totalAmount,
-      discount_amount: 0,
+      discount_amount: discountAmount,
       status: 'pending',
     };
     if (dto.notes) {
       insertData.customer_notes = dto.notes;
+    }
+    if (dto.couponCode) {
+      insertData.coupon_code = dto.couponCode;
+    }
+    if (dto.billingAddress) {
+      insertData.billing_address = dto.billingAddress;
+    }
+    if (dto.shippingAddress) {
+      insertData.shipping_address = dto.shippingAddress;
     }
 
     const { data: order, error: orderError } = await client
@@ -190,7 +221,22 @@ export class OrdersService {
 
     if (orderError) throw new InternalServerErrorException(orderError.message);
 
-    // 4. Insert items with SERVER-SIDE prices
+    // 5. Increment coupon uses after successful order insert
+    if (couponId) {
+      const { data: currentCoupon } = await client
+        .from('coupons')
+        .select('current_uses')
+        .eq('id', couponId)
+        .single();
+      if (currentCoupon) {
+        await client
+          .from('coupons')
+          .update({ current_uses: (currentCoupon.current_uses ?? 0) + 1 })
+          .eq('id', couponId);
+      }
+    }
+
+    // 6. Insert items with SERVER-SIDE prices
     const itemsToInsert = dto.items.map((item) => ({
       order_id: (order as DbOrder).id,
       product_id: item.productId,

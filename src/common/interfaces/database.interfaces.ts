@@ -4,6 +4,13 @@
  * Basado en las migraciones hasta marzo de 2026.
  */
 
+export interface DbDesignPreferences {
+  style?: string;
+  colors?: string[];
+  referenceImages?: string[];
+  comments?: string;
+}
+
 export interface DbProfile {
   id: string;
   full_name: string | null;
@@ -14,6 +21,7 @@ export interface DbProfile {
   two_factor_enabled: boolean;
   totp_secret: string | null;
   backup_codes: string[] | null;
+  design_preferences: DbDesignPreferences | null;
   created_at: string;
   updated_at: string;
 }
@@ -25,6 +33,13 @@ export interface CustomerWithStatus extends Omit<
   email_confirmed: boolean;
 }
 
+export interface DbOrderAddress {
+  street: string;
+  city: string;
+  postalCode: string;
+  country: string;
+}
+
 export interface DbOrder {
   id: string;
   user_id: string;
@@ -34,6 +49,9 @@ export interface DbOrder {
   address: string;
   total_amount: number;
   discount_amount: number;
+  coupon_code?: string;
+  billing_address?: DbOrderAddress;
+  shipping_address?: DbOrderAddress;
   status:
     | 'pending'
     | 'paid'

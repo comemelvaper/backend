@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { PortfolioService } from './portfolio.service';
+import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
+import { UpdatePortfolioItemDto } from './dto/update-portfolio-item.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import type {
   PaginationDto,
@@ -44,10 +46,8 @@ export class PortfolioController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear item de portfolio (admin)' })
   @ApiResponse({ status: 201, description: 'Item creado' })
-  async create(
-    @Body() item: Partial<DbPortfolioItem>,
-  ): Promise<DbPortfolioItem> {
-    return this.portfolioService.create(item);
+  async create(@Body() dto: CreatePortfolioItemDto): Promise<DbPortfolioItem> {
+    return this.portfolioService.create(dto);
   }
 
   @Patch(':id')
@@ -56,9 +56,9 @@ export class PortfolioController {
   @ApiResponse({ status: 200, description: 'Item actualizado' })
   async update(
     @Param('id') id: string,
-    @Body() item: Partial<DbPortfolioItem>,
+    @Body() dto: UpdatePortfolioItemDto,
   ): Promise<DbPortfolioItem> {
-    return this.portfolioService.update(id, item);
+    return this.portfolioService.update(id, dto);
   }
 
   @Delete(':id')

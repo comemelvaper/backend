@@ -8,15 +8,17 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 import {
   DbProfile,
   DbDesignProposal,
+  DbDesignPreferences,
 } from '../../common/interfaces/database.interfaces';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CreateProposalDto } from './dto/create-proposal.dto';
+import { UpdateDesignPreferencesDto } from './dto/update-design-preferences.dto';
 
 export type SafeProfile = Omit<DbProfile, 'totp_secret' | 'backup_codes'>;
 
 /** Explicit columns for profile queries — never expose totp_secret or backup_codes */
 const SAFE_PROFILE_COLUMNS =
-  'id, full_name, email, phone, address, role, two_factor_enabled, created_at, updated_at';
+  'id, full_name, email, phone, address, role, two_factor_enabled, design_preferences, created_at, updated_at';
 
 const PROPOSAL_COLUMNS =
   'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, response_deadline, accepted_at, rejected_at, rejection_reason, created_at, updated_at';
@@ -87,6 +89,37 @@ export class ProfilesService {
     }
 
     return data || [];
+  }
+
+  async updateDesignPreferences(
+    userId: string,
+    dto: UpdateDesignPreferencesDto,
+  ): Promise<SafeProfile> {
+    const preferences: DbDesignPreferences = {
+      style: dto.style,
+      colors: dto.colors,
+      referenceImages: dto.referenceImages,
+      comments: dto.comments,
+    };
+
+    const { data, error } = await this.supabase
+      .getAdminClient()
+      .from('profiles')
+      .update({ design_preferences: preferences })
+      .eq('id', userId)
+      .select(SAFE_PROFILE_COLUMNS)
+      .single();
+
+    if (error) {
+      this.logger.error(
+        `Error updating design preferences for user ${userId}: ${error.message}`,
+      );
+      throw new InternalServerErrorException(
+        'Error al actualizar las preferencias de diseño',
+      );
+    }
+
+    return data as unknown as SafeProfile;
   }
 
   async createProposal(

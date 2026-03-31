@@ -12,6 +12,7 @@ import { ProfilesService } from './profiles.service';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CreateProposalDto } from './dto/create-proposal.dto';
+import { UpdateDesignPreferencesDto } from './dto/update-design-preferences.dto';
 import { DbDesignProposal } from '../../common/interfaces/database.interfaces';
 import { SafeProfile } from './profiles.service';
 
@@ -43,6 +44,19 @@ export class ProfilesController {
     @Body() dto: UpdateProfileDto,
   ): Promise<SafeProfile> {
     return this.profilesService.updateProfile(req.user.id, dto);
+  }
+
+  @Patch('design-preferences')
+  @ApiOperation({ summary: 'Actualizar preferencias de diseño del usuario' })
+  @ApiResponse({
+    status: 200,
+    description: 'Preferencias de diseño actualizadas',
+  })
+  async updateDesignPreferences(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateDesignPreferencesDto,
+  ): Promise<SafeProfile> {
+    return this.profilesService.updateDesignPreferences(req.user.id, dto);
   }
 
   @Get('me/proposals')

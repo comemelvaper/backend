@@ -3,6 +3,7 @@ import { AdminService } from './admin.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SiteConfigService } from '../site-config/site-config.service';
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -26,6 +27,10 @@ describe('AdminService', () => {
         {
           provide: NotificationsService,
           useValue: { sendCouponGift: jest.fn() },
+        },
+        {
+          provide: SiteConfigService,
+          useValue: { getConfig: jest.fn(), invalidateCache: jest.fn() },
         },
       ],
     }).compile();

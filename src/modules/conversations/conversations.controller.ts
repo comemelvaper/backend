@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ConversationsService } from './conversations.service';
+import { CreateConversationDto } from './dto/create-conversation.dto';
+import { SendMessageDto } from './dto/send-message.dto';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import type {
   PaginationDto,
@@ -65,13 +67,13 @@ export class ConversationsController {
   @ApiOperation({ summary: 'Crear nueva conversación (usuario)' })
   @ApiResponse({ status: 201, description: 'Conversación creada' })
   async create(
-    @Body() body: { subject: string; message: string },
+    @Body() dto: CreateConversationDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<DbConversation> {
     return this.conversationsService.create(
       req.user.id,
-      body.subject,
-      body.message,
+      dto.subject,
+      dto.message,
     );
   }
 
@@ -80,7 +82,7 @@ export class ConversationsController {
   @ApiResponse({ status: 201, description: 'Mensaje enviado' })
   async sendMessage(
     @Param('id') id: string,
-    @Body() body: { content: string },
+    @Body() dto: SendMessageDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<DbConversationMessage> {
     const senderRole = req.user.profile.role === 'admin' ? 'admin' : 'user';
@@ -88,7 +90,7 @@ export class ConversationsController {
       id,
       req.user.id,
       senderRole as 'user' | 'admin',
-      body.content,
+      dto.content,
     );
   }
 

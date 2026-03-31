@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { BlogService } from './blog.service';
+import { CreateBlogPostDto } from './dto/create-blog-post.dto';
+import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import type {
   PaginationDto,
@@ -59,10 +61,10 @@ export class BlogController {
   @ApiOperation({ summary: 'Crear artículo (admin)' })
   @ApiResponse({ status: 201, description: 'Artículo creado' })
   async create(
-    @Body() post: Partial<DbBlogPost>,
+    @Body() dto: CreateBlogPostDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<DbBlogPost> {
-    return this.blogService.create(post, req.user.id);
+    return this.blogService.create(dto, req.user.id);
   }
 
   @Patch(':id')
@@ -71,9 +73,9 @@ export class BlogController {
   @ApiResponse({ status: 200, description: 'Artículo actualizado' })
   async update(
     @Param('id') id: string,
-    @Body() post: Partial<DbBlogPost>,
+    @Body() dto: UpdateBlogPostDto,
   ): Promise<DbBlogPost> {
-    return this.blogService.update(id, post);
+    return this.blogService.update(id, dto);
   }
 
   @Delete(':id')

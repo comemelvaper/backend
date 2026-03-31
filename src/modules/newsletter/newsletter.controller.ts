@@ -86,12 +86,13 @@ export class NewsletterController {
   @ApiResponse({ status: 201, description: 'Campana creada' })
   async createCampaign(
     @Body() dto: CreateCampaignDto,
-  ): Promise<DbNewsletterCampaign> {
-    return this.newsletterService.createCampaign(
+  ): Promise<DbNewsletterCampaign & { message: string }> {
+    const campaign = await this.newsletterService.createCampaign(
       dto.subject,
       dto.htmlContent,
       dto.plainText,
     );
+    return { ...campaign, message: 'Campaña creada correctamente' };
   }
 
   /**
@@ -104,8 +105,9 @@ export class NewsletterController {
   async updateCampaign(
     @Param('id') id: string,
     @Body() dto: UpdateCampaignDto,
-  ): Promise<DbNewsletterCampaign> {
-    return this.newsletterService.updateCampaign(id, dto);
+  ): Promise<DbNewsletterCampaign & { message: string }> {
+    const campaign = await this.newsletterService.updateCampaign(id, dto);
+    return { ...campaign, message: 'Campaña actualizada' };
   }
 
   /**

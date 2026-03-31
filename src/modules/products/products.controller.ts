@@ -65,9 +65,14 @@ export class ProductsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear producto (admin)' })
   @ApiResponse({ status: 201, description: 'Producto creado' })
-  async create(@Body() product: CreateProductDto): Promise<SanitizedProduct> {
+  async create(
+    @Body() product: CreateProductDto,
+  ): Promise<SanitizedProduct & { message: string }> {
     const created = await this.productsService.create(product);
-    return sanitizeProduct(created);
+    return {
+      ...sanitizeProduct(created),
+      message: 'Producto creado correctamente',
+    };
   }
 
   @Put(':id')
@@ -77,9 +82,9 @@ export class ProductsController {
   async update(
     @Param('id') id: string,
     @Body() product: UpdateProductDto,
-  ): Promise<SanitizedProduct> {
+  ): Promise<SanitizedProduct & { message: string }> {
     const updated = await this.productsService.update(id, product);
-    return sanitizeProduct(updated);
+    return { ...sanitizeProduct(updated), message: 'Producto actualizado' };
   }
 
   @Patch(':id')
@@ -89,16 +94,17 @@ export class ProductsController {
   async partialUpdate(
     @Param('id') id: string,
     @Body() product: UpdateProductDto,
-  ): Promise<SanitizedProduct> {
+  ): Promise<SanitizedProduct & { message: string }> {
     const updated = await this.productsService.update(id, product);
-    return sanitizeProduct(updated);
+    return { ...sanitizeProduct(updated), message: 'Producto actualizado' };
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Eliminar producto (admin)' })
   @ApiResponse({ status: 200, description: 'Producto eliminado' })
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.productsService.remove(id);
+  async remove(@Param('id') id: string): Promise<{ message: string }> {
+    await this.productsService.remove(id);
+    return { message: 'Producto eliminado' };
   }
 }

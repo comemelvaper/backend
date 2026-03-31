@@ -89,8 +89,12 @@ export class OrdersController {
   async create(
     @Body() createOrderDto: CreateOrderDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<SanitizedOrder> {
-    return this.ordersService.saveOrder(createOrderDto, req.user.id);
+  ): Promise<SanitizedOrder & { message: string }> {
+    const order = await this.ordersService.saveOrder(
+      createOrderDto,
+      req.user.id,
+    );
+    return { ...order, message: 'Pedido creado correctamente' };
   }
 
   @Post('payment-intent')
@@ -115,11 +119,15 @@ export class OrdersController {
   async updateStatus(
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
-  ): Promise<SanitizedOrder> {
-    return this.ordersService.updateOrderStatus(
+  ): Promise<SanitizedOrder & { message: string }> {
+    const order = await this.ordersService.updateOrderStatus(
       id,
       dto.status,
       dto.tracking_number,
     );
+    return {
+      ...order,
+      message: `Estado del pedido actualizado a "${dto.status}"`,
+    };
   }
 }

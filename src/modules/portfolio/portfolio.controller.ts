@@ -46,8 +46,11 @@ export class PortfolioController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear item de portfolio (admin)' })
   @ApiResponse({ status: 201, description: 'Item creado' })
-  async create(@Body() dto: CreatePortfolioItemDto): Promise<DbPortfolioItem> {
-    return this.portfolioService.create(dto);
+  async create(
+    @Body() dto: CreatePortfolioItemDto,
+  ): Promise<DbPortfolioItem & { message: string }> {
+    const item = await this.portfolioService.create(dto);
+    return { ...item, message: 'Elemento de portfolio creado' };
   }
 
   @Patch(':id')
@@ -57,15 +60,17 @@ export class PortfolioController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdatePortfolioItemDto,
-  ): Promise<DbPortfolioItem> {
-    return this.portfolioService.update(id, dto);
+  ): Promise<DbPortfolioItem & { message: string }> {
+    const item = await this.portfolioService.update(id, dto);
+    return { ...item, message: 'Elemento de portfolio actualizado' };
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Eliminar item de portfolio (admin)' })
   @ApiResponse({ status: 200, description: 'Item eliminado' })
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.portfolioService.remove(id);
+  async remove(@Param('id') id: string): Promise<{ message: string }> {
+    await this.portfolioService.remove(id);
+    return { message: 'Elemento de portfolio eliminado' };
   }
 }

@@ -55,8 +55,12 @@ export class CustomRequestsController {
   async create(
     @Body() dto: CreateCustomRequestDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbCustomRequest> {
-    return this.customRequestsService.create(dto, req.user.id);
+  ): Promise<DbCustomRequest & { message: string }> {
+    const request = await this.customRequestsService.create(dto, req.user.id);
+    return {
+      ...request,
+      message: 'Solicitud enviada. Te contactaremos pronto.',
+    };
   }
 
   @Post('guest')
@@ -65,8 +69,12 @@ export class CustomRequestsController {
   @ApiResponse({ status: 201, description: 'Solicitud creada' })
   async createGuest(
     @Body() dto: CreateGuestCustomRequestDto,
-  ): Promise<DbCustomRequest> {
-    return this.customRequestsService.create(dto, null);
+  ): Promise<DbCustomRequest & { message: string }> {
+    const request = await this.customRequestsService.create(dto, null);
+    return {
+      ...request,
+      message: 'Solicitud enviada. Te contactaremos pronto.',
+    };
   }
 
   @Patch(':id/respond')
@@ -76,7 +84,8 @@ export class CustomRequestsController {
   async respond(
     @Param('id') id: string,
     @Body() dto: RespondCustomRequestDto,
-  ): Promise<DbCustomRequest> {
-    return this.customRequestsService.respond(id, dto);
+  ): Promise<DbCustomRequest & { message: string }> {
+    const request = await this.customRequestsService.respond(id, dto);
+    return { ...request, message: 'Respuesta enviada al cliente' };
   }
 }

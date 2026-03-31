@@ -69,12 +69,13 @@ export class ConversationsController {
   async create(
     @Body() dto: CreateConversationDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbConversation> {
-    return this.conversationsService.create(
+  ): Promise<DbConversation & { message: string }> {
+    const conversation = await this.conversationsService.create(
       req.user.id,
       dto.subject,
       dto.message,
     );
+    return { ...conversation, message: 'Conversación creada' };
   }
 
   @Post(':id/messages')
@@ -84,14 +85,15 @@ export class ConversationsController {
     @Param('id') id: string,
     @Body() dto: SendMessageDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbConversationMessage> {
+  ): Promise<DbConversationMessage & { message: string }> {
     const senderRole = req.user.profile.role === 'admin' ? 'admin' : 'user';
-    return this.conversationsService.sendMessage(
+    const msg = await this.conversationsService.sendMessage(
       id,
       req.user.id,
       senderRole as 'user' | 'admin',
       dto.content,
     );
+    return { ...msg, message: 'Mensaje enviado' };
   }
 
   @Patch(':id/read')

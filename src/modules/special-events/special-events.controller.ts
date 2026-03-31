@@ -7,8 +7,6 @@ import {
   Body,
   Param,
   UseGuards,
-  HttpCode,
-  HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SpecialEventsService } from './special-events.service';
@@ -48,8 +46,11 @@ export class SpecialEventsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear evento especial (admin)' })
   @ApiResponse({ status: 201, description: 'Evento creado' })
-  async create(@Body() dto: CreateSpecialEventDto): Promise<DbSpecialEvent> {
-    return this.specialEventsService.create(dto);
+  async create(
+    @Body() dto: CreateSpecialEventDto,
+  ): Promise<DbSpecialEvent & { message: string }> {
+    const event = await this.specialEventsService.create(dto);
+    return { ...event, message: 'Evento creado correctamente' };
   }
 
   @Patch(':id')
@@ -59,16 +60,17 @@ export class SpecialEventsController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateSpecialEventDto,
-  ): Promise<DbSpecialEvent> {
-    return this.specialEventsService.update(id, dto);
+  ): Promise<DbSpecialEvent & { message: string }> {
+    const event = await this.specialEventsService.update(id, dto);
+    return { ...event, message: 'Evento actualizado' };
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Eliminar evento especial (admin)' })
-  @ApiResponse({ status: 204, description: 'Evento eliminado' })
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.specialEventsService.delete(id);
+  @ApiResponse({ status: 200, description: 'Evento eliminado' })
+  async remove(@Param('id') id: string): Promise<{ message: string }> {
+    await this.specialEventsService.delete(id);
+    return { message: 'Evento eliminado' };
   }
 }

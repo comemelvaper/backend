@@ -63,8 +63,9 @@ export class BlogController {
   async create(
     @Body() dto: CreateBlogPostDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbBlogPost> {
-    return this.blogService.create(dto, req.user.id);
+  ): Promise<DbBlogPost & { message: string }> {
+    const post = await this.blogService.create(dto, req.user.id);
+    return { ...post, message: 'Artículo creado correctamente' };
   }
 
   @Patch(':id')
@@ -74,15 +75,17 @@ export class BlogController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateBlogPostDto,
-  ): Promise<DbBlogPost> {
-    return this.blogService.update(id, dto);
+  ): Promise<DbBlogPost & { message: string }> {
+    const post = await this.blogService.update(id, dto);
+    return { ...post, message: 'Artículo actualizado' };
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Eliminar artículo (admin)' })
   @ApiResponse({ status: 200, description: 'Artículo eliminado' })
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.blogService.remove(id);
+  async remove(@Param('id') id: string): Promise<{ message: string }> {
+    await this.blogService.remove(id);
+    return { message: 'Artículo eliminado' };
   }
 }

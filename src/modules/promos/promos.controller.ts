@@ -38,8 +38,11 @@ export class PromosController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear una nueva promoción (Admin)' })
   @ApiResponse({ status: 201, description: 'Promoción creada' })
-  async createPromo(@Body() dto: CreatePromoDto): Promise<DbPromo> {
-    return this.promosService.createPromo(dto);
+  async createPromo(
+    @Body() dto: CreatePromoDto,
+  ): Promise<DbPromo & { message: string }> {
+    const promo = await this.promosService.createPromo(dto);
+    return { ...promo, message: 'Promoción creada correctamente' };
   }
 
   @Patch(':id')
@@ -49,15 +52,17 @@ export class PromosController {
   async updatePromo(
     @Param('id') id: string,
     @Body() dto: UpdatePromoDto,
-  ): Promise<DbPromo> {
-    return this.promosService.updatePromo(id, dto);
+  ): Promise<DbPromo & { message: string }> {
+    const promo = await this.promosService.updatePromo(id, dto);
+    return { ...promo, message: 'Promoción actualizada' };
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Eliminar una promoción (Admin)' })
   @ApiResponse({ status: 200, description: 'Promoción eliminada' })
-  async deletePromo(@Param('id') id: string): Promise<void> {
-    return this.promosService.deletePromo(id);
+  async deletePromo(@Param('id') id: string): Promise<{ message: string }> {
+    await this.promosService.deletePromo(id);
+    return { message: 'Promoción eliminada' };
   }
 }

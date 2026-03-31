@@ -109,6 +109,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return 'El sistema está en modo lectura temporalmente. Intentá de nuevo en unos minutos.';
       }
 
+      if (err.message.includes('check constraint')) {
+        return 'Los datos no cumplen las validaciones requeridas. Revisá el formulario.';
+      }
+
+      if (
+        err.message.includes('value too long') ||
+        err.message.includes('string_data_right_truncation')
+      ) {
+        return 'Uno de los campos excede el largo máximo permitido.';
+      }
+
       // Never leak raw Postgres/Supabase error messages to the client
       if (
         err.message.includes('PGRST') ||

@@ -60,9 +60,9 @@ export class OutreachController {
   @ApiOperation({ summary: 'Añadir empresa individual' })
   async addCompany(
     @Body() dto: CreateCompanyDto,
-  ): Promise<{ success: boolean }> {
+  ): Promise<{ success: boolean; message: string }> {
     await this.outreach.importCompanies({ companies: [dto] });
-    return { success: true };
+    return { success: true, message: 'Empresa añadida' };
   }
 
   @Delete('companies/:id')

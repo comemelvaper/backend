@@ -115,9 +115,9 @@ export class AdminController {
   async updateConfig(
     @Param('key') key: string,
     @Body('value') value: string,
-  ): Promise<{ success: boolean }> {
+  ): Promise<{ success: boolean; message: string }> {
     await this.adminService.updateSiteConfig(key, value);
-    return { success: true };
+    return { success: true, message: 'Configuración actualizada' };
   }
 
   @Post('upload')

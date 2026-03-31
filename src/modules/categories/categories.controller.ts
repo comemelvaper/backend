@@ -38,13 +38,16 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Crear una categoría (Admin)' })
   @ApiResponse({ status: 201, description: 'Categoría creada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async create(@Body() dto: CreateCategoryDto): Promise<Category> {
-    return this.categoriesService.create(
+  async create(
+    @Body() dto: CreateCategoryDto,
+  ): Promise<Category & { message: string }> {
+    const category = await this.categoriesService.create(
       dto.name,
       dto.background_image_url,
       dto.description,
       dto.image_url,
     );
+    return { ...category, message: 'Categoría creada correctamente' };
   }
 
   @Patch(':id')
@@ -55,8 +58,9 @@ export class CategoriesController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateCategoryDto,
-  ): Promise<Category> {
-    return this.categoriesService.update(id, dto);
+  ): Promise<Category & { message: string }> {
+    const category = await this.categoriesService.update(id, dto);
+    return { ...category, message: 'Categoría actualizada' };
   }
 
   @Post(':id/unlink-products')
@@ -78,7 +82,8 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Eliminar una categoría (Admin)' })
   @ApiResponse({ status: 200, description: 'Categoría eliminada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async remove(@Param('slug') slug: string): Promise<void> {
-    return this.categoriesService.remove(slug);
+  async remove(@Param('slug') slug: string): Promise<{ message: string }> {
+    await this.categoriesService.remove(slug);
+    return { message: 'Categoría eliminada' };
   }
 }

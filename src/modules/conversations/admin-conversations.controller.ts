@@ -67,13 +67,14 @@ export class AdminConversationsController {
     @Param('id') id: string,
     @Body() dto: SendMessageDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbConversationMessage> {
-    return this.conversationsService.sendMessage(
+  ): Promise<DbConversationMessage & { message: string }> {
+    const msg = await this.conversationsService.sendMessage(
       id,
       req.user.id,
       'admin',
       dto.content,
     );
+    return { ...msg, message: 'Mensaje enviado' };
   }
 
   @Patch(':id/read')

@@ -82,8 +82,11 @@ export class CouponsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Create a new coupon (Admin)' })
   @ApiResponse({ status: 201, description: 'Coupon created' })
-  async create(@Body() createCouponDto: CreateCouponDto): Promise<DbCoupon> {
-    return this.couponsService.create(createCouponDto);
+  async create(
+    @Body() createCouponDto: CreateCouponDto,
+  ): Promise<DbCoupon & { message: string }> {
+    const coupon = await this.couponsService.create(createCouponDto);
+    return { ...coupon, message: 'Cupón creado correctamente' };
   }
 
   @Patch(':id')
@@ -93,15 +96,17 @@ export class CouponsController {
   async update(
     @Param('id') id: string,
     @Body() updateCouponDto: UpdateCouponDto,
-  ): Promise<DbCoupon> {
-    return this.couponsService.update(id, updateCouponDto);
+  ): Promise<DbCoupon & { message: string }> {
+    const coupon = await this.couponsService.update(id, updateCouponDto);
+    return { ...coupon, message: 'Cupón actualizado' };
   }
 
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Delete a coupon (Admin)' })
   @ApiResponse({ status: 200, description: 'Coupon deleted' })
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.couponsService.remove(id);
+  async remove(@Param('id') id: string): Promise<{ message: string }> {
+    await this.couponsService.remove(id);
+    return { message: 'Cupón eliminado' };
   }
 }

@@ -48,7 +48,8 @@ export class AdminCustomRequestsController {
   async respond(
     @Param('id') id: string,
     @Body() dto: RespondCustomRequestDto,
-  ): Promise<DbCustomRequest> {
-    return this.customRequestsService.respond(id, dto);
+  ): Promise<DbCustomRequest & { message: string }> {
+    const request = await this.customRequestsService.respond(id, dto);
+    return { ...request, message: 'Respuesta enviada al cliente' };
   }
 }

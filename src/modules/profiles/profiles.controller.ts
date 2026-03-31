@@ -42,8 +42,9 @@ export class ProfilesController {
   async updateMyProfile(
     @Req() req: AuthenticatedRequest,
     @Body() dto: UpdateProfileDto,
-  ): Promise<SafeProfile> {
-    return this.profilesService.updateProfile(req.user.id, dto);
+  ): Promise<SafeProfile & { message: string }> {
+    const profile = await this.profilesService.updateProfile(req.user.id, dto);
+    return { ...profile, message: 'Perfil actualizado' };
   }
 
   @Patch('design-preferences')
@@ -55,8 +56,12 @@ export class ProfilesController {
   async updateDesignPreferences(
     @Req() req: AuthenticatedRequest,
     @Body() dto: UpdateDesignPreferencesDto,
-  ): Promise<SafeProfile> {
-    return this.profilesService.updateDesignPreferences(req.user.id, dto);
+  ): Promise<SafeProfile & { message: string }> {
+    const profile = await this.profilesService.updateDesignPreferences(
+      req.user.id,
+      dto,
+    );
+    return { ...profile, message: 'Preferencias de diseño actualizadas' };
   }
 
   @Get('me/proposals')
@@ -74,7 +79,11 @@ export class ProfilesController {
   async createMyProposal(
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreateProposalDto,
-  ): Promise<DbDesignProposal> {
-    return this.profilesService.createProposal(req.user.id, dto);
+  ): Promise<DbDesignProposal & { message: string }> {
+    const proposal = await this.profilesService.createProposal(
+      req.user.id,
+      dto,
+    );
+    return { ...proposal, message: 'Propuesta de diseño enviada' };
   }
 }

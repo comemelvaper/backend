@@ -92,10 +92,29 @@ describe('CategoriesService', () => {
     expect(result).toEqual(mockCreatedCategory);
   });
 
-  it('should delete a category', async (): Promise<void> => {
-    mockChain.delete.mockReturnThis();
-    mockChain.eq.mockResolvedValue({ error: null });
+  it('should delete a category with no products', async (): Promise<void> => {
+    // The remove method does 3 chained queries. We need eq to return the chain
+    // for the first call (before maybeSingle), then resolve for product count, then resolve for delete.
+    let eqCallCount = 0;
+    mockChain.eq.mockImplementation(() => {
+      eqCallCount++;
+      if (eqCallCount === 2) {
+        // product count query
+        return Promise.resolve({ count: 0 });
+      }
+      if (eqCallCount === 3) {
+        // delete query
+        return Promise.resolve({ error: null });
+      }
+      return mockChain;
+    });
+
+    mockChain.maybeSingle.mockResolvedValueOnce({
+      data: { id: '1', name: 'Test Category' },
+      error: null,
+    });
+
     await service.remove('test-category');
-    expect(mockChain.eq).toHaveBeenCalledWith('slug', 'test-category');
+    expect(mockChain.from).toHaveBeenCalledWith('categories');
   });
 });

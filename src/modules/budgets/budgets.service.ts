@@ -123,6 +123,10 @@ export class BudgetsService {
       );
     }
 
+    this.logger.log(
+      `Budget ${action === 'accept' ? 'accepted' : 'rejected'}: ref=${proposalId.slice(0, 8).toUpperCase()}`,
+    );
+
     this.notificationsService
       .sendAdminNotification(
         `El cliente ${action === 'accept' ? 'ACEPTÓ' : 'RECHAZÓ'} el presupuesto #${proposalId}.`,
@@ -377,7 +381,8 @@ export class BudgetsService {
       .single();
 
     if (dbError || !proposal) {
-      if (dbError) this.logger.error(`Error fetching budget: ${dbError.message}`);
+      if (dbError)
+        this.logger.error(`Error fetching budget: ${dbError.message}`);
       throw new NotFoundException('No se encontró el presupuesto solicitado');
     }
     const typedProposal = proposal as unknown as ProposalWithProfile;
@@ -584,7 +589,8 @@ export class BudgetsService {
     };
     return {
       message:
-        statusMessages[status] ?? `Estado del presupuesto actualizado a ${status}`,
+        statusMessages[status] ??
+        `Estado del presupuesto actualizado a ${status}`,
     };
   }
 
@@ -677,6 +683,10 @@ export class BudgetsService {
     const typedProposal = data as unknown as ProposalWithProfile;
     const clientEmail = typedProposal.profiles?.email || '';
     const clientName = typedProposal.profiles?.full_name || 'Cliente';
+
+    this.logger.log(
+      `Budget created: ref=${typedProposal.id.slice(0, 8).toUpperCase()}, client="${clientName}", title="${title}"`,
+    );
 
     // Fire-and-forget — return immediately after save
     setImmediate(() => {
@@ -917,6 +927,10 @@ export class BudgetsService {
       proposalId,
       undefined,
       { price: body.totalPrice, items: body.items.length },
+    );
+
+    this.logger.log(
+      `Admin responded to budget: ref=${proposalId.slice(0, 8).toUpperCase()}, client="${clientName}", price=${body.totalPrice} EUR`,
     );
 
     return { message: 'Presupuesto enviado al cliente', pdfUrl };

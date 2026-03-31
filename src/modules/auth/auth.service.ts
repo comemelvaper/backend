@@ -114,7 +114,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       }
       if (record.count >= this.MAX_LOGIN_ATTEMPTS) {
         throw new HttpException(
-          'Cuenta bloqueada por seguridad. Intentá de nuevo en 15 minutos.',
+          'Cuenta bloqueada temporalmente. Intentá en 15 minutos',
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
@@ -163,7 +163,10 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(
         `Error creando usuario en Auth: ${createError.message}`,
       );
-      if (createError.message.includes('already been registered') || createError.message.includes('already exists')) {
+      if (
+        createError.message.includes('already been registered') ||
+        createError.message.includes('already exists')
+      ) {
         throw new BadRequestException(
           'Ya existe una cuenta con ese email. Iniciá sesión o recuperá tu contraseña.',
         );
@@ -256,9 +259,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(`Error checking profile: ${profileError.message}`);
     } else if (!profileData) {
       this.recordFailedAttempt(email);
-      throw new UnauthorizedException(
-        'No existe una cuenta con ese email',
-      );
+      throw new UnauthorizedException('No existe una cuenta con ese email');
     }
 
     const { data, error } = await client.auth.signInWithPassword({
@@ -272,7 +273,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
       if (error.message.includes('Email not confirmed')) {
         throw new UnauthorizedException(
-          'Tu email no está verificado. Revisá tu bandeja de entrada y hacé click en el enlace de confirmación.',
+          'Verificá tu email antes de iniciar sesión. Revisá tu bandeja de entrada',
         );
       }
 
@@ -408,8 +409,58 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (error) this.logger.warn(`Forgot password error: ${error.message}`);
     return {
       message:
-        'Si el email existe, recibirás un enlace para restablecer tu contraseña.',
+        'Si el email está registrado, recibirás un enlace para restablecer tu contraseña.',
     };
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    const adminClient = this.supabaseService.getAdminClient();
+
+    // 1. Get user email to verify current password
+    const { data: userData } = await adminClient.auth.admin.getUserById(userId);
+    if (!userData?.user?.email) {
+      throw new InternalServerErrorException(
+        'No se pudo verificar el usuario.',
+      );
+    }
+
+    // 2. Validate current password by attempting sign-in
+    const client = this.supabaseService.getClient();
+    const { error: signInError } = await client.auth.signInWithPassword({
+      email: userData.user.email,
+      password: currentPassword,
+    });
+
+    if (signInError) {
+      this.logger.warn(
+        `Change password: wrong current password for user ${userId}`,
+      );
+      throw new UnauthorizedException('La contraseña actual es incorrecta');
+    }
+
+    // 3. Update password via admin API
+    const { error: updateError } = await adminClient.auth.admin.updateUserById(
+      userId,
+      {
+        password: newPassword,
+      },
+    );
+
+    if (updateError) {
+      this.logger.error(
+        `Change password error for ${userId}: ${updateError.message}`,
+      );
+      throw new InternalServerErrorException(
+        'Error al actualizar la contraseña',
+      );
+    }
+
+    this.logger.log(`Password changed successfully for user ${userId}`);
+    return { message: 'Contraseña actualizada correctamente' };
   }
 
   async resetPassword(
@@ -577,9 +628,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     // Validate temp token
     const stored = this.tempTokenStore.get(tempToken);
     if (!stored || stored.expiresAt < Date.now()) {
-      this.tempTokenStore.delete(tempToken);
+      if (stored) this.tempTokenStore.delete(tempToken);
       throw new UnauthorizedException(
-        'La sesión de verificación expiró. Iniciá sesión de nuevo.',
+        'La sesión de verificación expiró. Iniciá sesión de nuevo',
       );
     }
 

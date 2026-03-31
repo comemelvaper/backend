@@ -11,6 +11,7 @@ describe('AuthController', () => {
     signUp: jest.fn(),
     forgotPassword: jest.fn(),
     resetPassword: jest.fn(),
+    changePassword: jest.fn(),
     resendVerification: jest.fn(),
     refreshSession: jest.fn(),
     validateSession: jest.fn(),

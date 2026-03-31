@@ -198,6 +198,10 @@ export class OrdersService {
       .insert(itemsToInsert);
     if (itemsError) throw new InternalServerErrorException(itemsError.message);
 
+    this.logger.log(
+      `Order created: id=${(order as DbOrder).id}, amount=${totalAmount} EUR, items=${dto.items.length}`,
+    );
+
     return sanitizeOrder(order as DbOrder);
   }
 
@@ -252,6 +256,10 @@ export class OrdersService {
       );
       return;
     }
+
+    this.logger.log(
+      `Payment succeeded: orderId=${order.id}, amount=${order.total_amount} EUR`,
+    );
 
     // Send order confirmation email
     const { data: items } = await client
@@ -363,6 +371,10 @@ export class OrdersService {
       .from('orders')
       .update({ status: 'cancelled' })
       .eq('id', order.id);
+
+    this.logger.error(
+      `Payment failed: orderId=${order.id}, paymentIntent=${paymentIntentId}`,
+    );
   }
 
   async findByUserIdPaginated(

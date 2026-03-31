@@ -87,6 +87,7 @@ export class EmailQueueService {
 
   /**
    * Process pending emails every 5 minutes.
+   * First recovers any stuck "processing" emails, then processes the queue.
    */
   @Cron('*/5 * * * *')
   async processQueue(): Promise<void> {
@@ -98,6 +99,28 @@ export class EmailQueueService {
     }
 
     const adminClient = this.supabaseService.getAdminClient();
+
+    // Recover stuck emails: any email in "processing" state for more than 5 minutes
+    const stuckThreshold = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { data: stuckEmails, error: stuckError } = await adminClient
+      .from('email_queue')
+      .update({
+        status: 'pending',
+        error: 'Recovered from stuck processing state',
+      })
+      .eq('status', 'processing')
+      .lte('updated_at', stuckThreshold)
+      .select('id, to_email');
+
+    if (stuckError) {
+      this.logger.error(
+        `EmailQueue: Error recovering stuck emails: ${stuckError.message}`,
+      );
+    } else if (stuckEmails && stuckEmails.length > 0) {
+      this.logger.warn(
+        `EmailQueue: Recovered ${stuckEmails.length} stuck email(s): ${stuckEmails.map((e) => e.id).join(', ')}`,
+      );
+    }
 
     // Fetch pending and retryable emails
     const { data: emails, error } = await adminClient

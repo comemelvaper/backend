@@ -122,7 +122,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     // For 500 errors, never return raw technical messages
-    if (status === HttpStatus.INTERNAL_SERVER_ERROR && this.looksInternal(msg)) {
+    if (
+      status === HttpStatus.INTERNAL_SERVER_ERROR &&
+      this.looksInternal(msg)
+    ) {
       return 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.';
     }
 

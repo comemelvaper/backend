@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -45,6 +46,19 @@ export class CouponsController {
   @ApiResponse({ status: 200, description: 'List of coupons' })
   async findAll(): Promise<DbCoupon[]> {
     return this.couponsService.findAll();
+  }
+
+  @Get('validate/:code')
+  @ApiOperation({ summary: 'Validate a coupon code for use' })
+  @ApiResponse({ status: 200, description: 'Coupon is valid' })
+  @ApiResponse({ status: 400, description: 'Coupon is invalid' })
+  @ApiResponse({ status: 404, description: 'Coupon not found' })
+  async validateCoupon(
+    @Param('code') code: string,
+    @Query('orderAmount') orderAmount?: string,
+  ): Promise<DbCoupon> {
+    const amount = orderAmount ? parseFloat(orderAmount) : undefined;
+    return this.couponsService.validateCoupon(code, amount);
   }
 
   @Get('code/:code')

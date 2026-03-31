@@ -1,8 +1,8 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -22,6 +22,8 @@ const CATEGORY_COLUMNS =
 
 @Injectable()
 export class CategoriesService {
+  private readonly logger = new Logger(CategoriesService.name);
+
   constructor(private readonly supabaseService: SupabaseService) {}
 
   private readonly UUID_RE =
@@ -84,7 +86,12 @@ export class CategoriesService {
       .single();
     if (error) {
       if (error.code === '23505') {
-        throw new ConflictException('Ya existe una categoría con ese nombre.');
+        this.logger.log(
+          `Duplicate category creation attempt: "${name.trim()}"`,
+        );
+        throw new ConflictException(
+          `Ya existe una categoría con el nombre '${name.trim()}'`,
+        );
       }
       throw new InternalServerErrorException(
         'Error al crear la categoría. Intentá de nuevo.',
@@ -130,16 +137,82 @@ export class CategoriesService {
 
   async remove(slug: string): Promise<void> {
     const admin = this.supabaseService.getAdminClient();
+
+    // First check if category has products
+    const { data: category } = await admin
+      .from('categories')
+      .select('id, name')
+      .eq('slug', slug)
+      .maybeSingle();
+
+    if (category) {
+      const { count } = await admin
+        .from('products')
+        .select('id', { count: 'exact', head: true })
+        .eq('category', slug);
+
+      if (count && count > 0) {
+        throw new ConflictException(
+          `La categoría '${category.name}' tiene ${count} productos asociados. Desvinculá los productos antes de eliminarla`,
+        );
+      }
+    }
+
     const { error } = await admin.from('categories').delete().eq('slug', slug);
     if (error) {
       if (error.code === '23503') {
-        throw new BadRequestException(
-          'No se puede eliminar la categoría porque tiene productos asociados. Mové o eliminá los productos primero.',
+        throw new ConflictException(
+          'No se puede eliminar la categoría porque tiene productos asociados. Desvinculá los productos antes de eliminarla',
         );
       }
       throw new InternalServerErrorException(
         'Error al eliminar la categoría. Intentá de nuevo.',
       );
     }
+  }
+
+  async unlinkProducts(id: string): Promise<{ unlinked: number }> {
+    const admin = this.supabaseService.getAdminClient();
+
+    // Get category slug by id
+    const { data: category } = await admin
+      .from('categories')
+      .select('id, slug, name')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!category) {
+      throw new NotFoundException('La categoría no existe');
+    }
+
+    // Count products in this category
+    const { count } = await admin
+      .from('products')
+      .select('id', { count: 'exact', head: true })
+      .eq('category', category.slug);
+
+    if (!count || count === 0) {
+      return { unlinked: 0 };
+    }
+
+    // Unlink all products from this category
+    const { error } = await admin
+      .from('products')
+      .update({ category: null })
+      .eq('category', category.slug);
+
+    if (error) {
+      this.logger.error(
+        `Error unlinking products from category ${id}: ${error.message}`,
+      );
+      throw new InternalServerErrorException(
+        'Error al desvincular los productos de la categoría',
+      );
+    }
+
+    this.logger.log(
+      `Unlinked ${count} products from category "${category.name}"`,
+    );
+    return { unlinked: count };
   }
 }

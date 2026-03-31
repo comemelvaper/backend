@@ -16,6 +16,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { Enable2FADto } from './dto/enable-2fa.dto';
 import { Verify2FADto } from './dto/verify-2fa.dto';
 import { Disable2FADto } from './dto/disable-2fa.dto';
@@ -196,6 +197,23 @@ export class AuthController {
   ): Promise<LogoutResponse> {
     this.authService.clearSessionCookie(res);
     return { message: 'Sesión cerrada' };
+  }
+
+  @Post('change-password')
+  @UseGuards(SupabaseAuthGuard)
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
+  @ApiOperation({ summary: 'Cambiar contraseña (autenticado)' })
+  @ApiResponse({ status: 200, description: 'Contraseña actualizada' })
+  @ApiResponse({ status: 401, description: 'Contraseña actual incorrecta' })
+  async changePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<{ message: string }> {
+    return this.authService.changePassword(
+      req.user.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 
   // ─── 2FA Endpoints ─────────────────────────────────────────────────

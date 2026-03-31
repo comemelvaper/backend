@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -10,6 +12,8 @@ import { UpdateCouponDto } from './dto/update-coupon.dto';
 
 @Injectable()
 export class CouponsService {
+  private readonly logger = new Logger(CouponsService.name);
+
   constructor(private readonly supabaseService: SupabaseService) {}
 
   /**
@@ -103,8 +107,52 @@ export class CouponsService {
 
     if (error) throw new InternalServerErrorException(error.message);
     if (!data)
-      throw new NotFoundException(`Cupón no encontrado con código: ${code}`);
+      throw new NotFoundException(`El código de cupón '${code}' no existe`);
     return data as DbCoupon;
+  }
+
+  /**
+   * Validates a coupon code for use in an order.
+   * Returns the coupon if valid, throws descriptive errors otherwise.
+   */
+  async validateCoupon(code: string, orderAmount?: number): Promise<DbCoupon> {
+    const coupon = await this.findByCode(code);
+
+    if (!coupon.active) {
+      throw new BadRequestException(
+        `El código de cupón '${code}' no está activo`,
+      );
+    }
+
+    // Check expiry
+    if (coupon.expiry_date) {
+      const expiryDate = new Date(coupon.expiry_date);
+      if (expiryDate < new Date()) {
+        const formatted = expiryDate.toLocaleDateString('es-ES');
+        throw new BadRequestException(`Este cupón expiró el ${formatted}`);
+      }
+    }
+
+    // Check max uses
+    if (
+      coupon.max_uses !== null &&
+      (coupon.current_uses ?? 0) >= coupon.max_uses
+    ) {
+      throw new BadRequestException('Este cupón ya alcanzó su límite de usos');
+    }
+
+    // Check min order amount
+    if (
+      coupon.min_order_amount !== null &&
+      orderAmount !== undefined &&
+      orderAmount < coupon.min_order_amount
+    ) {
+      throw new BadRequestException(
+        `Pedido mínimo de ${coupon.min_order_amount}€ para usar este cupón`,
+      );
+    }
+
+    return coupon;
   }
 
   async create(createCouponDto: CreateCouponDto): Promise<DbCoupon> {

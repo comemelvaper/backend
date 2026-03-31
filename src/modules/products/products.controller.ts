@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Param,
   Body,
@@ -70,9 +71,21 @@ export class ProductsController {
 
   @Put(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Actualizar producto (admin)' })
+  @ApiOperation({ summary: 'Actualizar producto via PUT (admin)' })
   @ApiResponse({ status: 200, description: 'Producto actualizado' })
   async update(
+    @Param('id') id: string,
+    @Body() product: Partial<DbProduct>,
+  ): Promise<SanitizedProduct> {
+    const updated = await this.productsService.update(id, product);
+    return sanitizeProduct(updated);
+  }
+
+  @Patch(':id')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Actualizar producto via PATCH (admin)' })
+  @ApiResponse({ status: 200, description: 'Producto actualizado' })
+  async partialUpdate(
     @Param('id') id: string,
     @Body() product: Partial<DbProduct>,
   ): Promise<SanitizedProduct> {

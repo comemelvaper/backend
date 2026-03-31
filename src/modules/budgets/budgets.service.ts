@@ -281,7 +281,7 @@ export class BudgetsService {
     const { data: proposal, error: fetchError } = await client
       .from('design_proposals')
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(email, full_name)',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, guest_email, guest_name, created_at, updated_at, profiles(email, full_name)',
       )
       .eq('id', id)
       .single();
@@ -340,8 +340,12 @@ export class BudgetsService {
     }
 
     if (shouldRegeneratePdf || dto.status) {
-      const email = typedProposal.profiles?.email || '';
-      const name = typedProposal.profiles?.full_name || 'Cliente';
+      const email =
+        typedProposal.profiles?.email || typedProposal.guest_email || '';
+      const name =
+        typedProposal.profiles?.full_name ||
+        typedProposal.guest_name ||
+        'Cliente';
 
       await this.notificationsService
         .sendBudgetFinalized(
@@ -377,7 +381,7 @@ export class BudgetsService {
     const { data: proposal, error: dbError } = await client
       .from('design_proposals')
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at, profiles(email, full_name)',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, guest_email, guest_name, created_at, updated_at, profiles(email, full_name)',
       )
       .eq('id', proposalId)
       .single();
@@ -417,8 +421,12 @@ export class BudgetsService {
       );
     }
 
-    const email = typedProposal.profiles?.email || '';
-    const name = typedProposal.profiles?.full_name || 'Cliente';
+    const email =
+      typedProposal.profiles?.email || typedProposal.guest_email || '';
+    const name =
+      typedProposal.profiles?.full_name ||
+      typedProposal.guest_name ||
+      'Cliente';
 
     const backendUrl =
       process.env['BACKEND_URL'] ??

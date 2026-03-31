@@ -27,15 +27,14 @@ export class SiteConfigService {
       .from('site_config')
       .select('value')
       .eq('key', key)
-      .single();
+      .maybeSingle();
 
     if (error) {
-      if (error.code === 'PGRST116') return null;
       throw new InternalServerErrorException(
         `Error al obtener configuración (${key}): ${error.message}`,
       );
     }
 
-    return data?.value || null;
+    return data?.value ?? null;
   }
 }

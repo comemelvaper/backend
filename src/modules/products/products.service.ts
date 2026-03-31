@@ -183,9 +183,17 @@ export class ProductsService {
       oldPrice = existing?.price ?? null;
     }
 
+    // Strip read-only fields that Supabase would reject on update
+    const {
+      id: _id,
+      created_at: _ca,
+      updated_at: _ua,
+      ...updatePayload
+    } = product as Record<string, unknown>;
+
     const { data, error } = await client
       .from('products')
-      .update(product)
+      .update(updatePayload)
       .eq('id', id)
       .select(
         'id, name, slug, description, price, category, images, stock, created_at, updated_at',

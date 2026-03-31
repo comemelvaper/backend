@@ -86,10 +86,10 @@ export class EmailQueueService {
   }
 
   /**
-   * Process pending emails every 5 minutes.
+   * Process pending emails every minute for faster delivery.
    * First recovers any stuck "processing" emails, then processes the queue.
    */
-  @Cron('*/5 * * * *')
+  @Cron('*/1 * * * *')
   async processQueue(): Promise<void> {
     if (!this.resend) {
       this.logger.warn(
@@ -100,8 +100,8 @@ export class EmailQueueService {
 
     const adminClient = this.supabaseService.getAdminClient();
 
-    // Recover stuck emails: any email in "processing" state for more than 5 minutes
-    const stuckThreshold = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    // Recover stuck emails: any email in "processing" state for more than 2 minutes
+    const stuckThreshold = new Date(Date.now() - 2 * 60 * 1000).toISOString();
     const { data: stuckEmails, error: stuckError } = await adminClient
       .from('email_queue')
       .update({

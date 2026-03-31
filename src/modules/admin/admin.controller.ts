@@ -12,6 +12,9 @@ import {
   UploadedFile,
   UploadedFiles,
   UseInterceptors,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -122,7 +125,15 @@ export class AdminController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Subir imagen al bucket' })
   async uploadFile(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
   ): Promise<{ url: string }> {
     const url = await this.adminService.uploadImage(file);
     return { url };
@@ -133,7 +144,15 @@ export class AdminController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Subir múltiples imágenes al bucket (máx 10)' })
   async uploadFiles(
-    @UploadedFiles() files: Express.Multer.File[],
+    @UploadedFiles(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+        ],
+      }),
+    )
+    files: Express.Multer.File[],
   ): Promise<{ urls: string[] }> {
     const urls = await this.adminService.uploadImages(files);
     return { urls };
@@ -145,7 +164,17 @@ export class AdminController {
   @ApiOperation({ summary: 'Subir archivo de presupuesto al bucket (admin)' })
   @ApiResponse({ status: 201, description: 'URL pública del archivo subido' })
   async uploadBudgetFile(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
+          new FileTypeValidator({
+            fileType: /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/,
+          }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
   ): Promise<{ url: string }> {
     const url = await this.uploadService.uploadBudgetFile(file);
     return { url };

@@ -10,6 +10,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CustomRequestsService } from './custom-requests.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import type {
@@ -60,6 +61,7 @@ export class CustomRequestsController {
   }
 
   @Post('guest')
+  @Throttle({ default: { ttl: 900000, limit: 5 } })
   @ApiOperation({ summary: 'Crear solicitud personalizada (invitado)' })
   @ApiResponse({ status: 201, description: 'Solicitud creada' })
   async createGuest(

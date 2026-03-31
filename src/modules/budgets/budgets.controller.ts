@@ -11,7 +11,11 @@ import {
   UseGuards,
   UseInterceptors,
   UploadedFiles,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -196,6 +200,7 @@ export class BudgetsController {
    * Upload images for a quote request (no auth required — guests can use this).
    */
   @Post('upload-images')
+  @Throttle({ default: { ttl: 900000, limit: 5 } })
   @UseInterceptors(FilesInterceptor('files', 10))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
@@ -206,7 +211,15 @@ export class BudgetsController {
     description: 'Imágenes subidas, devuelve URLs públicas',
   })
   async uploadImages(
-    @UploadedFiles() files: Express.Multer.File[],
+    @UploadedFiles(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+        ],
+      }),
+    )
+    files: Express.Multer.File[],
   ): Promise<{ urls: string[] }> {
     const urls = await this.budgetsService.uploadQuoteImages(files);
     return { urls };

@@ -71,8 +71,10 @@ export class BudgetsService {
     proposalId: string,
     action: 'accept' | 'reject',
   ): string {
-    const secret =
-      process.env['BUDGET_TOKEN_SECRET'] ?? 'marta-budget-secret-2026';
+    const secret = process.env['BUDGET_TOKEN_SECRET'];
+    if (!secret) {
+      throw new Error('BUDGET_TOKEN_SECRET env var is required');
+    }
     const payload = `${proposalId}:${action}`;
     return crypto.createHmac('sha256', secret).update(payload).digest('hex');
   }

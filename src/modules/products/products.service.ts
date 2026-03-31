@@ -3,15 +3,22 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { ProductFilterDto } from './dto/product-filter.dto';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly supabaseService: SupabaseService) {}
+  private readonly logger = new Logger(ProductsService.name);
+
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async findAll(): Promise<DbProduct[]> {
     const client = this.supabaseService.getAdminClient();
@@ -149,14 +156,33 @@ export class ProductsService {
         'Error al crear el producto. Intentá de nuevo.',
       );
     }
+
+    // Notify newsletter subscribers about new product
+    this.notifySubscribers((data as DbProduct).name, 'new_product').catch((e) =>
+      this.logger.error(`Newsletter notification error: ${e}`),
+    );
+
     return data as DbProduct;
   }
 
   /**
    * Actualiza un producto existente.
+   * If price changed, notifies newsletter subscribers.
    */
   async update(id: string, product: Partial<DbProduct>): Promise<DbProduct> {
     const client = this.supabaseService.getAdminClient();
+
+    // Fetch current price to detect price changes
+    let oldPrice: number | null = null;
+    if (product.price !== undefined) {
+      const { data: existing } = await client
+        .from('products')
+        .select('price')
+        .eq('id', id)
+        .single();
+      oldPrice = existing?.price ?? null;
+    }
+
     const { data, error } = await client
       .from('products')
       .update(product)
@@ -174,6 +200,18 @@ export class ProductsService {
       throw new NotFoundException(
         'El producto que buscás no existe o fue eliminado',
       );
+
+    // Notify subscribers if price changed
+    if (
+      oldPrice !== null &&
+      product.price !== undefined &&
+      oldPrice !== product.price
+    ) {
+      this.notifySubscribers((data as DbProduct).name, 'price_change').catch(
+        (e) => this.logger.error(`Newsletter notification error: ${e}`),
+      );
+    }
+
     return data as DbProduct;
   }
 
@@ -188,6 +226,44 @@ export class ProductsService {
         'Error al eliminar el producto. Intentá de nuevo.',
       );
     }
+  }
+
+  /**
+   * Notify active newsletter subscribers about product changes.
+   */
+  private async notifySubscribers(
+    productName: string,
+    changeType: 'price_change' | 'new_product',
+  ): Promise<void> {
+    const client = this.supabaseService.getAdminClient();
+    const { data: subscribers, error } = await client
+      .from('newsletter_subscribers')
+      .select('email, full_name')
+      .eq('active', true);
+
+    if (error || !subscribers) {
+      this.logger.error(
+        `Error fetching subscribers for notification: ${error?.message}`,
+      );
+      return;
+    }
+
+    for (const subscriber of subscribers) {
+      this.notificationsService
+        .sendProductUpdateNotification(
+          subscriber.email,
+          subscriber.full_name ?? '',
+          productName,
+          changeType,
+        )
+        .catch((e) =>
+          this.logger.error(`Failed to notify ${subscriber.email}: ${e}`),
+        );
+    }
+
+    this.logger.log(
+      `Queued ${changeType} notifications for ${subscribers.length} subscribers (product: ${productName})`,
+    );
   }
 
   private generateSlug(name: string): string {

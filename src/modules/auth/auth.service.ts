@@ -238,10 +238,39 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Persists login attempt to the database for audit trail.
+   */
+  private async recordLoginAttemptToDb(
+    email: string,
+    success: boolean,
+    ip?: string,
+    userAgent?: string,
+  ): Promise<void> {
+    try {
+      const adminClient = this.supabaseService.getAdminClient();
+      await adminClient.from('login_attempts').insert({
+        email,
+        success,
+        ip_address: ip ?? null,
+        user_agent: userAgent ?? null,
+      });
+    } catch (e) {
+      this.logger.error(
+        `Failed to record login attempt: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+
+  /**
    * Login Profesional: Valida credenciales y devuelve sesión + perfil.
    * Si el usuario tiene 2FA habilitado, devuelve un token temporal en lugar de la sesión completa.
    */
-  async signIn(email: string, password: string): Promise<AuthResult> {
+  async signIn(
+    email: string,
+    password: string,
+    ip?: string,
+    userAgent?: string,
+  ): Promise<AuthResult> {
     // Check rate limit before attempting auth
     this.checkLoginAttempts(email);
 
@@ -259,6 +288,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(`Error checking profile: ${profileError.message}`);
     } else if (!profileData) {
       this.recordFailedAttempt(email);
+      this.recordLoginAttemptToDb(email, false, ip, userAgent).catch(() => {});
       throw new UnauthorizedException('No existe una cuenta con ese email');
     }
 
@@ -270,6 +300,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (error) {
       this.logger.warn(`Login failed for ${email}: ${error.message}`);
       this.recordFailedAttempt(email);
+      this.recordLoginAttemptToDb(email, false, ip, userAgent).catch(() => {});
 
       if (error.message.includes('Email not confirmed')) {
         throw new UnauthorizedException(
@@ -293,6 +324,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
     // Successful auth — clear any prior failed attempts
     this.clearLoginAttempts(email);
+    this.recordLoginAttemptToDb(email, true, ip, userAgent).catch(() => {});
 
     const profile = await this.getUserProfile(data.user.id);
 

@@ -31,6 +31,7 @@ interface OrderSummaryItem {
   name: string;
   qty: number;
   unitPrice: number;
+  imageUrl?: string;
 }
 
 interface OrderSummaryData {
@@ -40,6 +41,7 @@ interface OrderSummaryData {
   items: OrderSummaryItem[];
   totalAmount: number;
   shippingAddress?: string;
+  customerNotes?: string;
   date: string;
 }
 
@@ -373,22 +375,57 @@ export class PdfService {
       .text('Subtotal', col4, y + 5);
     y += 22;
 
+    const ROW_HEIGHT = 40; // Taller rows to accommodate product images
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
       const rowBg = i % 2 === 0 ? '#ffffff' : LIGHT_BG;
-      doc.rect(col1, y, doc.page.width - 100, 18).fill(rowBg);
+      doc.rect(col1, y, doc.page.width - 100, ROW_HEIGHT).fill(rowBg);
+
+      // Product image (if available)
+      if (item.imageUrl) {
+        try {
+          doc.image(item.imageUrl, col1 + 4, y + 4, {
+            width: 32,
+            height: 32,
+            fit: [32, 32],
+          });
+        } catch {
+          // Image loading can fail for external URLs — continue without it
+          this.logger.warn(
+            `Could not load product image for PDF: ${item.imageUrl}`,
+          );
+        }
+      }
+
+      const textX = item.imageUrl ? col1 + 42 : col1 + 8;
       doc
         .fontSize(9)
         .font('Helvetica')
         .fillColor('#334155')
-        .text(item.name, col1 + 8, y + 4, { width: 260 })
-        .text(String(item.qty), col2, y + 4)
-        .text(`${item.unitPrice.toFixed(2)} EUR`, col3, y + 4)
-        .text(`${(item.qty * item.unitPrice).toFixed(2)} EUR`, col4, y + 4);
-      y += 18;
+        .text(item.name, textX, y + 14, { width: col2 - textX - 8 })
+        .text(String(item.qty), col2, y + 14)
+        .text(`${item.unitPrice.toFixed(2)} EUR`, col3, y + 14)
+        .text(`${(item.qty * item.unitPrice).toFixed(2)} EUR`, col4, y + 14);
+      y += ROW_HEIGHT;
     }
 
     y += 10;
+
+    // Customer notes
+    if (data.customerNotes) {
+      doc
+        .fontSize(11)
+        .font('Helvetica-Bold')
+        .fillColor(BRAND_COLOR)
+        .text('Notas del Cliente', 50, y);
+      y += 16;
+      doc
+        .fontSize(10)
+        .font('Helvetica')
+        .fillColor('#334155')
+        .text(data.customerNotes, 60, y, { width: doc.page.width - 120 });
+      y += 25;
+    }
 
     // Total
     doc

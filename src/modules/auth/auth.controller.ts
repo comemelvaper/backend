@@ -80,10 +80,16 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Login exitoso' })
   async login(
     @Body() body: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<LoginResponse> {
     const { email, password } = body;
-    const data = await this.authService.signIn(email, password);
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ??
+      req.ip ??
+      undefined;
+    const userAgent = req.headers['user-agent'] ?? undefined;
+    const data = await this.authService.signIn(email, password, ip, userAgent);
 
     // If 2FA is required, return partial response without setting cookie
     if (data.requires_2fa) {

@@ -166,18 +166,23 @@ export class OrdersService {
     );
 
     // 3. Insert order
+    const insertData: Record<string, unknown> = {
+      user_id: userId,
+      full_name: `${dto.firstName} ${dto.lastName}`,
+      email: dto.email,
+      phone: dto.phone,
+      address: dto.address,
+      total_amount: totalAmount,
+      discount_amount: 0,
+      status: 'pending',
+    };
+    if (dto.notes) {
+      insertData.customer_notes = dto.notes;
+    }
+
     const { data: order, error: orderError } = await client
       .from('orders')
-      .insert({
-        user_id: userId,
-        full_name: `${dto.firstName} ${dto.lastName}`,
-        email: dto.email,
-        phone: dto.phone,
-        address: dto.address,
-        total_amount: totalAmount,
-        discount_amount: 0,
-        status: 'pending',
-      })
+      .insert(insertData)
       .select(
         'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
       )
@@ -264,13 +269,21 @@ export class OrdersService {
     // Send order confirmation email
     const { data: items } = await client
       .from('order_items')
-      .select('quantity, unit_price, products(name)')
+      .select('quantity, unit_price, products(name, images)')
       .eq('order_id', order.id);
+
+    // Fetch customer_notes for the PDF
+    const { data: orderFull } = await client
+      .from('orders')
+      .select('customer_notes')
+      .eq('id', order.id)
+      .single();
+    const customerNotes = orderFull?.customer_notes ?? undefined;
 
     interface OrderItemWithProduct {
       quantity: number;
       unit_price: number;
-      products: { name: string } | null;
+      products: { name: string; images?: string[] } | null;
     }
 
     const emailItems = ((items as unknown as OrderItemWithProduct[]) ?? []).map(
@@ -278,6 +291,7 @@ export class OrdersService {
         name: i.products?.name ?? 'Product',
         quantity: i.quantity,
         price: i.unit_price * i.quantity,
+        imageUrl: i.products?.images?.[0] ?? undefined,
       }),
     );
 
@@ -292,8 +306,10 @@ export class OrdersService {
             name: i.name,
             qty: i.quantity,
             unitPrice: i.price / i.quantity,
+            imageUrl: i.imageUrl,
           })),
           totalAmount: order.total_amount,
+          customerNotes,
           date: new Date().toLocaleDateString('es-ES'),
         })
         .then(async (pdfBuffer) => {

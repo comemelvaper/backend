@@ -338,4 +338,77 @@ export const EmailTemplates = {
       `),
     };
   },
+
+  conversationReply(
+    clientName: string,
+    messagePreview: string,
+  ): { subject: string; html: string } {
+    const truncated =
+      messagePreview.length > 200
+        ? messagePreview.slice(0, 200) + '...'
+        : messagePreview;
+    return {
+      subject: 'Tenés una nueva respuesta — Marta Subliarte',
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${clientName}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Marta te respondió en tu conversación:</p>
+        <div style="background: ${BG_COLOR}; border-left: 4px solid ${BRAND_COLOR}; padding: 16px; margin: 16px 0; border-radius: 4px;">
+          <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0;">${truncated}</p>
+        </div>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Conversación', SITE_URL + '/profile')}
+        </div>
+      `),
+    };
+  },
+
+  customRequestResponse(
+    clientName: string,
+    adminResponse: string,
+    proposedPrice: number,
+  ): { subject: string; html: string } {
+    return {
+      subject: 'Respuesta a tu solicitud personalizada — Marta Subliarte',
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${clientName}!</h2>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Hemos revisado tu solicitud personalizada y te tenemos una propuesta:</p>
+        <div style="background: ${BG_COLOR}; border-left: 4px solid ${BRAND_COLOR}; padding: 16px; margin: 16px 0; border-radius: 4px;">
+          <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0;">${adminResponse}</p>
+        </div>
+        <div style="text-align: center; margin: 24px 0; padding: 16px; background: ${BG_COLOR}; border-radius: 8px;">
+          <p style="font-size: 14px; color: #64748b; margin: 0 0 4px;">Precio propuesto</p>
+          <p style="font-size: 28px; font-weight: 900; color: ${BRAND_COLOR}; margin: 0;">${proposedPrice.toFixed(2)} EUR</p>
+        </div>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver Mi Solicitud', SITE_URL + '/profile')}
+        </div>
+      `),
+    };
+  },
+
+  productUpdateNotification(
+    subscriberName: string,
+    productName: string,
+    changeType: 'price_change' | 'new_product',
+  ): { subject: string; html: string } {
+    const isNew = changeType === 'new_product';
+    const headline = isNew
+      ? `Nuevo producto: ${productName}`
+      : `Actualización de precio: ${productName}`;
+    const description = isNew
+      ? `Acabamos de agregar <strong>"${productName}"</strong> a nuestro catálogo. ¡No te lo pierdas!`
+      : `El precio de <strong>"${productName}"</strong> se actualizó. Revisá las novedades en nuestra tienda.`;
+
+    return {
+      subject: '¡Novedades en Marta Subliarte!',
+      html: baseTemplate(`
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${subscriberName || 'suscriptor/a'}!</h2>
+        <h3 style="color: #334155; font-size: 18px; margin: 0 0 12px;">${headline}</h3>
+        <p style="font-size: 16px; line-height: 1.6; color: #334155;">${description}</p>
+        <div style="text-align: center; margin: 32px 0;">
+          ${ctaButton('Ver en la Tienda', SITE_URL)}
+        </div>
+      `),
+    };
+  },
 };

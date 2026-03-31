@@ -3,12 +3,13 @@ import {
   IsEmail,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsArray,
   ValidateNested,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 class CreateOrderItemDto {
   @ApiProperty({ description: 'ID del producto' })
@@ -55,4 +56,9 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
   items: CreateOrderItemDto[];
+
+  @ApiPropertyOptional({ description: 'Notas del cliente para el pedido' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }

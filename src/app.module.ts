@@ -23,6 +23,10 @@ import { SpecialEventsModule } from './modules/special-events/special-events.mod
 import { AiAgentModule } from './modules/ai-agent/ai-agent.module';
 import { PdfModule } from './modules/pdf/pdf.module';
 import { NewsletterModule } from './modules/newsletter/newsletter.module';
+import { BlogModule } from './modules/blog/blog.module';
+import { PortfolioModule } from './modules/portfolio/portfolio.module';
+import { ConversationsModule } from './modules/conversations/conversations.module';
+import { CustomRequestsModule } from './modules/custom-requests/custom-requests.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
@@ -53,6 +57,10 @@ import { StructuredLoggerService } from './common/services/logger.service';
     AiAgentModule,
     PdfModule,
     NewsletterModule,
+    BlogModule,
+    PortfolioModule,
+    ConversationsModule,
+    CustomRequestsModule,
   ],
   controllers: [AppController],
   providers: [

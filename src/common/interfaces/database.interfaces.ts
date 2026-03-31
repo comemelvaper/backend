@@ -41,6 +41,7 @@ export interface DbOrder {
     | 'shipped'
     | 'delivered'
     | 'cancelled';
+  customer_notes?: string;
   payment_intent_id?: string;
   tracking_number?: string;
   invoice_pdf_url?: string;
@@ -189,5 +190,76 @@ export interface DbNewsletterSendLog {
   status: 'sent' | 'failed' | 'pending';
   sent_at: string | null;
   error_message: string | null;
+  created_at: string;
+}
+
+export interface DbBlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  cover_image_url: string | null;
+  author_id: string;
+  published: boolean;
+  published_at: string | null;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbPortfolioItem {
+  id: string;
+  title: string;
+  description: string | null;
+  image_url: string;
+  category: string | null;
+  display_order: number;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbConversation {
+  id: string;
+  user_id: string;
+  subject: string;
+  status: 'open' | 'closed';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbConversationMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  sender_role: 'user' | 'admin';
+  content: string;
+  read: boolean;
+  created_at: string;
+}
+
+export interface DbCustomRequest {
+  id: string;
+  user_id: string | null;
+  guest_email: string | null;
+  guest_name: string | null;
+  guest_phone: string | null;
+  description: string;
+  images_urls: string[] | null;
+  status: 'pending' | 'responded' | 'accepted' | 'rejected';
+  admin_response: string | null;
+  proposed_price: number | null;
+  responded_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbLoginAttempt {
+  id: string;
+  email: string;
+  success: boolean;
+  ip_address: string | null;
+  user_agent: string | null;
   created_at: string;
 }

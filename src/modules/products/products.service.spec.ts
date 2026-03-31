@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsService } from './products.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('ProductsService', () => {
   let service: ProductsService;
@@ -36,6 +37,11 @@ describe('ProductsService', () => {
     getAdminClient: jest.fn().mockReturnValue(mockAdminClient),
   };
 
+  const mockNotificationsService = {
+    sendProductUpdateNotification: jest.fn().mockResolvedValue(undefined),
+    sendAdminNotification: jest.fn().mockResolvedValue(undefined),
+  };
+
   async function setup(): Promise<void> {
     module = await Test.createTestingModule({
       providers: [
@@ -43,6 +49,10 @@ describe('ProductsService', () => {
         {
           provide: SupabaseService,
           useValue: mockSupabaseService,
+        },
+        {
+          provide: NotificationsService,
+          useValue: mockNotificationsService,
         },
       ],
     }).compile();

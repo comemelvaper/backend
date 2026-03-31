@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EmailQueueService } from './email-queue.service';
 import { EmailTemplates } from './email-templates';
 // import { AiAgentService } from '../ai-agent/ai-agent.service';
@@ -8,16 +9,33 @@ import type { DbCoupon } from '../../common/interfaces/database.interfaces';
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
+  private readonly adminEmails: string[];
 
   constructor(
     private readonly emailQueue: EmailQueueService,
     // private readonly aiAgent: AiAgentService,
     private readonly siteConfig: SiteConfigService,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    const envEmails = this.configService.get<string>('ADMIN_EMAILS');
+    this.adminEmails = envEmails
+      ? envEmails
+          .split(',')
+          .map((e) => e.trim())
+          .filter(Boolean)
+      : ['martasubliarte@martasubliarte.com', 'adri@martasubliarte.com'];
+  }
+
+  private async getAdminEmails(): Promise<string[]> {
+    // Prefer env var, fall back to site_config for backward compatibility
+    if (this.adminEmails.length > 0) return this.adminEmails;
+    const email = await this.siteConfig.getConfig('admin_email');
+    return email ? [email] : [];
+  }
 
   private async getAdminEmail(): Promise<string | null> {
-    const email = await this.siteConfig.getConfig('admin_email');
-    return email || null;
+    const emails = await this.getAdminEmails();
+    return emails[0] ?? null;
   }
 
   async sendWelcomeRegistration(email: string, name: string): Promise<void> {
@@ -67,21 +85,21 @@ export class NotificationsService {
   }
 
   async sendAdminNewRequest(clientName: string, pdfUrl: string): Promise<void> {
-    const adminEmail = await this.getAdminEmail();
-    if (!adminEmail) {
+    const emails = await this.getAdminEmails();
+    if (emails.length === 0) {
       this.logger.warn(
-        'sendAdminNewRequest: admin_email not configured in site_config — skipping',
+        'sendAdminNewRequest: no admin emails configured — skipping',
       );
       return;
     }
-    this.logger.log(
-      `Encolando aviso admin para nuevo presupuesto: ${adminEmail}`,
-    );
     const { subject, html } = EmailTemplates.adminNewRequest(
       clientName,
       pdfUrl,
     );
-    await this.emailQueue.enqueue(adminEmail, subject, html);
+    for (const email of emails) {
+      this.logger.log(`Encolando aviso admin para nuevo presupuesto: ${email}`);
+      await this.emailQueue.enqueue(email, subject, html);
+    }
   }
 
   async sendBudgetAccepted(email: string): Promise<void> {
@@ -250,20 +268,65 @@ export class NotificationsService {
   }
 
   async sendAdminNotification(message: string): Promise<void> {
-    const adminEmail = await this.getAdminEmail();
-    if (!adminEmail) {
+    const emails = await this.getAdminEmails();
+    if (emails.length === 0) {
       this.logger.warn(
-        'sendAdminNotification: admin_email not configured in site_config — skipping',
+        'sendAdminNotification: no admin emails configured — skipping',
       );
       return;
     }
-    this.logger.log(
-      `Encolando notificación administrativa para: ${adminEmail}`,
-    );
     const { subject, html } = EmailTemplates.adminNotification(
       'Aviso del Sistema',
       message,
     );
-    await this.emailQueue.enqueue(adminEmail, subject, html);
+    for (const email of emails) {
+      this.logger.log(`Encolando notificación administrativa para: ${email}`);
+      await this.emailQueue.enqueue(email, subject, html);
+    }
+  }
+
+  async sendConversationReply(
+    email: string,
+    clientName: string,
+    messagePreview: string,
+  ): Promise<void> {
+    this.logger.log(`Encolando notificación de respuesta para: ${email}`);
+    const { subject, html } = EmailTemplates.conversationReply(
+      clientName,
+      messagePreview,
+    );
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
+  async sendCustomRequestResponse(
+    email: string,
+    clientName: string,
+    adminResponse: string,
+    proposedPrice: number,
+  ): Promise<void> {
+    this.logger.log(
+      `Encolando respuesta de solicitud personalizada para: ${email}`,
+    );
+    const { subject, html } = EmailTemplates.customRequestResponse(
+      clientName,
+      adminResponse,
+      proposedPrice,
+    );
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
+  async sendProductUpdateNotification(
+    email: string,
+    subscriberName: string,
+    productName: string,
+    changeType: 'price_change' | 'new_product',
+  ): Promise<void> {
+    this.logger.log(`Encolando notificación de producto para: ${email}`);
+    const { subject, html } = EmailTemplates.productUpdateNotification(
+      subscriberName,
+      productName,
+      changeType,
+    );
+    await this.emailQueue.enqueue(email, subject, html);
   }
 }

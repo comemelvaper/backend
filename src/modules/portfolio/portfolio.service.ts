@@ -1,0 +1,156 @@
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+} from '@nestjs/common';
+import { SupabaseService } from '../../common/supabase/supabase.service';
+import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
+import type {
+  PaginationDto,
+  PaginatedResponse,
+} from '../../common/dto/pagination.dto';
+
+@Injectable()
+export class PortfolioService {
+  private readonly logger = new Logger(PortfolioService.name);
+
+  constructor(private readonly supabaseService: SupabaseService) {}
+
+  private readonly SELECT_FIELDS =
+    'id, title, description, image_url, category, display_order, published, created_at, updated_at';
+
+  /**
+   * Public: published items ordered by display_order.
+   */
+  async findPublished(): Promise<DbPortfolioItem[]> {
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client
+      .from('portfolio_items')
+      .select(this.SELECT_FIELDS)
+      .eq('published', true)
+      .order('display_order', { ascending: true });
+
+    if (error) {
+      this.logger.error(`Error fetching portfolio: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al cargar el portfolio. Intentá de nuevo.',
+      );
+    }
+    return (data ?? []) as DbPortfolioItem[];
+  }
+
+  /**
+   * Admin: all items, paginated.
+   */
+  async findAll(
+    pagination: PaginationDto,
+  ): Promise<PaginatedResponse<DbPortfolioItem>> {
+    const client = this.supabaseService.getAdminClient();
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 20;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const { count } = await client
+      .from('portfolio_items')
+      .select('id', { count: 'exact', head: true });
+
+    const { data, error } = await client
+      .from('portfolio_items')
+      .select(this.SELECT_FIELDS)
+      .order('display_order', { ascending: true })
+      .range(from, to);
+
+    if (error) {
+      this.logger.error(`Error fetching portfolio: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al cargar el portfolio. Intentá de nuevo.',
+      );
+    }
+
+    const total = count ?? 0;
+    return {
+      data: (data ?? []) as DbPortfolioItem[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  /**
+   * Admin: create portfolio item.
+   */
+  async create(item: Partial<DbPortfolioItem>): Promise<DbPortfolioItem> {
+    if (!item.title) {
+      throw new BadRequestException('El título es obligatorio');
+    }
+    if (!item.image_url) {
+      throw new BadRequestException('La imagen es obligatoria');
+    }
+
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client
+      .from('portfolio_items')
+      .insert({
+        title: item.title,
+        description: item.description ?? null,
+        image_url: item.image_url,
+        category: item.category ?? null,
+        display_order: item.display_order ?? 0,
+        published: item.published ?? false,
+      })
+      .select(this.SELECT_FIELDS)
+      .single();
+
+    if (error) {
+      this.logger.error(`Error creating portfolio item: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al crear el elemento del portfolio. Intentá de nuevo.',
+      );
+    }
+    return data as DbPortfolioItem;
+  }
+
+  /**
+   * Admin: update portfolio item.
+   */
+  async update(
+    id: string,
+    item: Partial<DbPortfolioItem>,
+  ): Promise<DbPortfolioItem> {
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client
+      .from('portfolio_items')
+      .update(item)
+      .eq('id', id)
+      .select(this.SELECT_FIELDS)
+      .maybeSingle();
+
+    if (error) {
+      this.logger.error(`Error updating portfolio item: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al actualizar el elemento del portfolio. Intentá de nuevo.',
+      );
+    }
+    if (!data)
+      throw new NotFoundException('El elemento del portfolio no existe');
+    return data as DbPortfolioItem;
+  }
+
+  /**
+   * Admin: delete portfolio item.
+   */
+  async remove(id: string): Promise<void> {
+    const client = this.supabaseService.getAdminClient();
+    const { error } = await client
+      .from('portfolio_items')
+      .delete()
+      .eq('id', id);
+    if (error) {
+      this.logger.error(`Error deleting portfolio item: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al eliminar el elemento del portfolio. Intentá de nuevo.',
+      );
+    }
+  }
+}

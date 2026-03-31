@@ -136,6 +136,13 @@ export class AiAgentController {
     const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET');
 
     if (!appSecret) {
+      const isProd =
+        this.configService.get<string>('NODE_ENV') === 'production';
+      if (isProd) {
+        throw new ForbiddenException(
+          'WHATSAPP_APP_SECRET is required in production',
+        );
+      }
       this.logger.warn(
         'WHATSAPP_APP_SECRET not set — skipping signature verification (dev mode)',
       );

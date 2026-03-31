@@ -229,6 +229,7 @@ export class BudgetsController {
    * Solicitar un presupuesto como invitado (sin autenticación).
    */
   @Post('request-guest')
+  @Throttle({ default: { ttl: 900000, limit: 5 } })
   @ApiOperation({
     summary: 'Solicitar un presupuesto como invitado (sin auth)',
   })

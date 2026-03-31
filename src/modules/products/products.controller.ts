@@ -20,7 +20,8 @@ import {
 } from '../../common/utils/sanitize-response';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
-import type { DbProduct } from '../../common/interfaces/database.interfaces';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 
 /**
  * @controller ProductsController
@@ -64,7 +65,7 @@ export class ProductsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear producto (admin)' })
   @ApiResponse({ status: 201, description: 'Producto creado' })
-  async create(@Body() product: Partial<DbProduct>): Promise<SanitizedProduct> {
+  async create(@Body() product: CreateProductDto): Promise<SanitizedProduct> {
     const created = await this.productsService.create(product);
     return sanitizeProduct(created);
   }
@@ -75,7 +76,7 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Producto actualizado' })
   async update(
     @Param('id') id: string,
-    @Body() product: Partial<DbProduct>,
+    @Body() product: UpdateProductDto,
   ): Promise<SanitizedProduct> {
     const updated = await this.productsService.update(id, product);
     return sanitizeProduct(updated);
@@ -87,7 +88,7 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Producto actualizado' })
   async partialUpdate(
     @Param('id') id: string,
-    @Body() product: Partial<DbProduct>,
+    @Body() product: UpdateProductDto,
   ): Promise<SanitizedProduct> {
     const updated = await this.productsService.update(id, product);
     return sanitizeProduct(updated);

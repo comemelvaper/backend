@@ -89,6 +89,18 @@ export class PortfolioService {
     }
 
     const client = this.supabaseService.getAdminClient();
+
+    // Verificación de duplicados para evitar basura en DB
+    const { data: existing } = await client
+      .from('portfolio_items')
+      .select('id')
+      .or(`title.eq."${item.title}",image_url.eq."${item.image_url}"`)
+      .limit(1);
+
+    if (existing && existing.length > 0) {
+      throw new BadRequestException('Ya existe un elemento en el portfolio con ese título o imagen');
+    }
+
     const { data, error } = await client
       .from('portfolio_items')
       .insert({

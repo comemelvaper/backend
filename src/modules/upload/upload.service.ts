@@ -72,4 +72,32 @@ export class UploadService {
     const { data } = client.storage.from('client-designs').getPublicUrl(path);
     return data.publicUrl;
   }
+
+  async uploadReviewPhotos(files: Express.Multer.File[]): Promise<string[]> {
+    const client = this.supabaseService.getAdminClient();
+    const urls: string[] = [];
+    
+    for (const file of files) {
+      if (!file) continue;
+      const ext = file.originalname.split('.').pop();
+      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
+      const path = `review-photos/${fileName}`;
+
+      const { error } = await client.storage
+        .from('client-designs')
+        .upload(path, file.buffer, {
+          contentType: file.mimetype,
+          upsert: false,
+        });
+
+      if (error) {
+        throw new InternalServerErrorException(`Error uploading review photo: ${error.message}`);
+      }
+      
+      const { data } = client.storage.from('client-designs').getPublicUrl(path);
+      urls.push(data.publicUrl);
+    }
+    
+    return urls;
+  }
 }

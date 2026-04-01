@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
   ParseFilePipe,
@@ -9,7 +10,7 @@ import {
   FileTypeValidator,
   HttpStatus,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiConsumes,
   ApiOperation,
@@ -63,5 +64,18 @@ export class UploadController {
   ): Promise<{ url: string }> {
     const url = await this.uploadService.uploadGuestFile(file);
     return { url };
+  }
+
+  @Post('review-photos')
+  @UseGuards(SupabaseAuthGuard)
+  @UseInterceptors(FilesInterceptor('photos', 3))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload multiple review photos (max 3)' })
+  async uploadReviewPhotos(
+    @UploadedFiles() files: Express.Multer.File[],
+  ): Promise<{ data: string[] }> {
+    const defaultFiles = files || [];
+    const urls = await this.uploadService.uploadReviewPhotos(defaultFiles);
+    return { data: urls };
   }
 }

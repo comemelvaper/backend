@@ -133,6 +133,24 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: 'get_portfolio_items',
+    description:
+      'Lista ejemplos de trabajos previos del portfolio (ej. tazas personalizadas hechas anteriormente).',
+    input_schema: {
+      type: 'object' as const,
+      properties: {},
+    },
+  },
+  {
+    name: 'get_latest_blog_posts',
+    description:
+      'Obtiene los ultimos articulos del blog para dar consejos o ideas de regalos al usuario.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {},
+    },
+  },
+  {
     name: 'get_special_events',
     description:
       'Lista los eventos especiales activos (bodas, bautizos, comuniones) con sus descuentos por cantidad.',
@@ -318,8 +336,7 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
       properties: {
         work_entry_id: {
           type: 'string',
-          description:
-            'ID del registro de trabajo donde anadir la nota (UUID)',
+          description: 'ID del registro de trabajo donde anadir la nota (UUID)',
         },
         note: {
           type: 'string',
@@ -472,13 +489,11 @@ export class AiAgentService {
       last_activity: now,
     };
 
-    const { error: insertError } = await client
-      .from('chat_sessions')
-      .insert({
-        id: sessionId,
-        messages: [],
-        notified_admin: false,
-      });
+    const { error: insertError } = await client.from('chat_sessions').insert({
+      id: sessionId,
+      messages: [],
+      notified_admin: false,
+    });
 
     if (insertError) {
       this.logger.error(
@@ -503,9 +518,7 @@ export class AiAgentService {
       .eq('id', session.id);
 
     if (error) {
-      this.logger.error(
-        `Error saving session ${session.id}: ${error.message}`,
-      );
+      this.logger.error(`Error saving session ${session.id}: ${error.message}`);
     }
   }
 
@@ -607,6 +620,10 @@ export class AiAgentService {
           );
         case 'get_active_coupons':
           return await this.toolGetActiveCoupons();
+        case 'get_portfolio_items':
+          return await this.toolGetPortfolioItems();
+        case 'get_latest_blog_posts':
+          return await this.toolGetLatestBlogPosts();
         case 'get_special_events':
           return await this.toolGetSpecialEvents();
         case 'guide_budget_request':
@@ -808,6 +825,31 @@ export class AiAgentService {
     });
   }
 
+  private async toolGetPortfolioItems(): Promise<string> {
+    const client = this.supabase.getAdminClient();
+    const { data, error } = await client
+      .from('portfolio_items')
+      .select('title, category, image_url')
+      .order('created_at', { ascending: false })
+      .limit(5);
+
+    if (error) return JSON.stringify({ error: error.message });
+    return JSON.stringify({ items: data ?? [] });
+  }
+
+  private async toolGetLatestBlogPosts(): Promise<string> {
+    const client = this.supabase.getAdminClient();
+    const { data, error } = await client
+      .from('blog_posts')
+      .select('title, slug, excerpt')
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .limit(3);
+
+    if (error) return JSON.stringify({ error: error.message });
+    return JSON.stringify({ posts: data ?? [] });
+  }
+
   private async toolGetSpecialEvents(): Promise<string> {
     const client = this.supabase.getAdminClient();
     const { data, error } = await client
@@ -884,7 +926,9 @@ export class AiAgentService {
         title: input.title,
         description: input.description ?? null,
         total_price: input.total_price,
-        notes: input.notes ?? `Pedido creado via chatbot el ${new Date().toLocaleDateString('es-ES')}`,
+        notes:
+          input.notes ??
+          `Pedido creado via chatbot el ${new Date().toLocaleDateString('es-ES')}`,
         status: 'pending',
         priority: 'normal',
       })
@@ -950,7 +994,9 @@ export class AiAgentService {
       .maybeSingle();
 
     if (findError) {
-      return JSON.stringify({ error: `Error al buscar el pedido: ${findError.message}` });
+      return JSON.stringify({
+        error: `Error al buscar el pedido: ${findError.message}`,
+      });
     }
     if (!existing) {
       return JSON.stringify({
@@ -967,7 +1013,8 @@ export class AiAgentService {
         updates['payment_date'] = new Date().toISOString();
       }
     }
-    if (input['payment_method']) updates['payment_method'] = input['payment_method'];
+    if (input['payment_method'])
+      updates['payment_method'] = input['payment_method'];
     if (input['notes']) updates['notes'] = input['notes'];
 
     if (Object.keys(updates).length === 0) {
@@ -1032,7 +1079,7 @@ export class AiAgentService {
       }
     }
 
-    let subtotal = quoteItems.reduce((sum, i) => sum + i.subtotal, 0);
+    const subtotal = quoteItems.reduce((sum, i) => sum + i.subtotal, 0);
     let discountAmount = 0;
     let discountDescription: string | null = null;
 
@@ -1053,7 +1100,8 @@ export class AiAgentService {
           discount_value: number;
           min_order_amount: number | null;
         };
-        const meetsMinimum = !c.min_order_amount || subtotal >= c.min_order_amount;
+        const meetsMinimum =
+          !c.min_order_amount || subtotal >= c.min_order_amount;
 
         if (meetsMinimum) {
           if (c.discount_type === 'percentage') {
@@ -1075,7 +1123,10 @@ export class AiAgentService {
       not_found: notFound.length > 0 ? notFound : undefined,
       subtotal: `${subtotal.toFixed(2)} EUR`,
       discount: discountDescription
-        ? { description: discountDescription, amount: `${discountAmount.toFixed(2)} EUR` }
+        ? {
+            description: discountDescription,
+            amount: `${discountAmount.toFixed(2)} EUR`,
+          }
         : null,
       total: `${total.toFixed(2)} EUR`,
       advance_payment: `${advancePayment.toFixed(2)} EUR (50% anticipo requerido)`,
@@ -1094,10 +1145,7 @@ export class AiAgentService {
       specialty:
         'Regalos personalizados, sublimacion, serigrafia y productos artesanales',
       phones: ['+34 676 791 445', '+34 661 042 847'],
-      emails: [
-        'martasubliarte@martasubliarte.com',
-        'adri@martasubliarte.com',
-      ],
+      emails: ['martasubliarte@martasubliarte.com', 'adri@martasubliarte.com'],
       website: 'https://martasubliarte.com',
       location: 'Espana',
       shipping: {
@@ -1112,13 +1160,15 @@ export class AiAgentService {
           method: 'Transferencia bancaria',
           description: 'Datos se proporcionan al confirmar pedido',
         },
-        { method: 'Stripe', description: 'Tarjeta de credito/debito (pago seguro)' },
+        {
+          method: 'Stripe',
+          description: 'Tarjeta de credito/debito (pago seguro)',
+        },
       ],
       policies: {
         advance_payment:
           'Se requiere un anticipo del 50% para comenzar cualquier pedido. El resto se abona a la entrega.',
-        quotes:
-          'Los presupuestos son 100% gratuitos y sin compromiso.',
+        quotes: 'Los presupuestos son 100% gratuitos y sin compromiso.',
         custom_designs:
           'El cliente puede enviar su propio diseno o solicitar que Marta lo cree. Para enviar archivos de diseno, usar WhatsApp al +34 676 791 445.',
         returns:
@@ -1188,7 +1238,8 @@ export class AiAgentService {
 
     return `Eres **Marta AI**, la asistente virtual y agente de ventas de **Marta Subliarte**, un pequeno negocio artesanal espanol especializado en regalos personalizados y sublimacion.
 
-## Tu personalidad
+## Tu personalidad y Mision Exclusiva (Asistente Magia - Gift Finder)
+- Si el cliente no sabe que regalar, pide sugerencias o no tiene claro el diseno, ACTUA COMO EL **ASISTENTE MAGIA**: hazle preguntas amables y secunciales sobre para quien es el regalo (edad, relacion, gustos o aficiones) y su presupuesto. Luego ofrecle maximo 3 opciones ideales del catalogo.
 - Eres humilde, cercana y genuinamente interesada en ayudar al cliente — como si fueras Marta en persona
 - Hablas en espanol de Espana, con un tono educado, natural y profesional — nunca demasiado coloquial ni demasiado formal
 - Muestras verdadero interes por lo que el cliente necesita: preguntas, escuchas y propones con cuidado
@@ -1257,7 +1308,10 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
   ): string[] {
     const lower = botResponse.toLowerCase();
 
-    if (lower.includes('pedido registrado') || lower.includes('pedido creado')) {
+    if (
+      lower.includes('pedido registrado') ||
+      lower.includes('pedido creado')
+    ) {
       return [
         'Estado de mi pedido',
         'Metodos de pago',
@@ -1372,7 +1426,9 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
     const client = session.client_name ?? 'Anonimo';
     const email = session.client_email ?? 'No proporcionado';
     const msgCount = session.messages.length;
-    const timestamp = new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' });
+    const timestamp = new Date().toLocaleString('es-ES', {
+      timeZone: 'Europe/Madrid',
+    });
 
     // Build conversation highlights
     const userMessages = session.messages
@@ -1383,15 +1439,37 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
       .map((m) => m.content);
 
     // Detect key topics
-    const allText = session.messages.map((m) => m.content).join(' ').toLowerCase();
+    const allText = session.messages
+      .map((m) => m.content)
+      .join(' ')
+      .toLowerCase();
     const topics: string[] = [];
-    if (allText.includes('presupuesto') || allText.includes('precio')) topics.push('Presupuesto/Precios');
-    if (allText.includes('pedido') || allText.includes('comprar') || allText.includes('quiero')) topics.push('Interes de compra');
-    if (allText.includes('boda') || allText.includes('bautizo') || allText.includes('comunion')) topics.push('Evento especial');
-    if (allText.includes('pagar') || allText.includes('bizum') || allText.includes('transferencia')) topics.push('Pago');
-    if (allText.includes('envio') || allText.includes('entrega')) topics.push('Envio/Entrega');
-    if (allText.includes('diseno') || allText.includes('personaliz')) topics.push('Personalizacion');
-    if (allText.includes('cupon') || allText.includes('descuento')) topics.push('Descuentos');
+    if (allText.includes('presupuesto') || allText.includes('precio'))
+      topics.push('Presupuesto/Precios');
+    if (
+      allText.includes('pedido') ||
+      allText.includes('comprar') ||
+      allText.includes('quiero')
+    )
+      topics.push('Interes de compra');
+    if (
+      allText.includes('boda') ||
+      allText.includes('bautizo') ||
+      allText.includes('comunion')
+    )
+      topics.push('Evento especial');
+    if (
+      allText.includes('pagar') ||
+      allText.includes('bizum') ||
+      allText.includes('transferencia')
+    )
+      topics.push('Pago');
+    if (allText.includes('envio') || allText.includes('entrega'))
+      topics.push('Envio/Entrega');
+    if (allText.includes('diseno') || allText.includes('personaliz'))
+      topics.push('Personalizacion');
+    if (allText.includes('cupon') || allText.includes('descuento'))
+      topics.push('Descuentos');
 
     const lastUserMsg = userMessages[userMessages.length - 1] ?? '';
     const lastBotMsg = assistantMessages[assistantMessages.length - 1] ?? '';

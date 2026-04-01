@@ -117,9 +117,7 @@ export class PdfService {
     const boxX = 50;
     const boxW = doc.page.width - 100;
 
-    doc
-      .rect(boxX, y, boxW, 70)
-      .fillAndStroke(LIGHT_BG, BORDER_COLOR);
+    doc.rect(boxX, y, boxW, 70).fillAndStroke(LIGHT_BG, BORDER_COLOR);
 
     y += 10;
     doc

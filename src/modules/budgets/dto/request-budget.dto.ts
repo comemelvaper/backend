@@ -68,4 +68,11 @@ export class RequestBudgetDto {
   @IsOptional()
   @IsIn(['use_profile_prefs', 'new_design', 'admin_choice'])
   designPreference?: DesignPreferenceChoice;
+
+  @ApiPropertyOptional({
+    description: 'Fecha deseada para el evento o entrega (YYYY-MM-DD)',
+  })
+  @IsOptional()
+  @IsString()
+  eventDate?: string;
 }

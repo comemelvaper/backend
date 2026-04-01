@@ -63,9 +63,15 @@ describe('BudgetsService', () => {
     };
 
     mockPdfService = {
-      generateBudgetRequestPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-request')),
-      generateBudgetResponsePdf: jest.fn().mockResolvedValue(Buffer.from('pdf-response')),
-      generateOrderSummaryPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-order')),
+      generateBudgetRequestPdf: jest
+        .fn()
+        .mockResolvedValue(Buffer.from('pdf-request')),
+      generateBudgetResponsePdf: jest
+        .fn()
+        .mockResolvedValue(Buffer.from('pdf-response')),
+      generateOrderSummaryPdf: jest
+        .fn()
+        .mockResolvedValue(Buffer.from('pdf-order')),
     };
 
     module = await Test.createTestingModule({
@@ -105,7 +111,9 @@ describe('BudgetsService', () => {
       };
 
       const client = buildMockClient({
-        single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+        single: jest
+          .fn()
+          .mockResolvedValue({ data: mockProposal, error: null }),
       });
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
@@ -163,7 +171,9 @@ describe('BudgetsService', () => {
             return {
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockProposal, error: null }),
                 }),
               }),
             };
@@ -173,7 +183,9 @@ describe('BudgetsService', () => {
             return {
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockProposal, error: null }),
                 }),
               }),
               update: jest.fn().mockReturnValue({
@@ -221,12 +233,17 @@ describe('BudgetsService', () => {
 
     it('deberia lanzar NotFoundException cuando no existe el presupuesto', async () => {
       const client = buildMockClient({
-        single: jest.fn().mockResolvedValue({ data: null, error: { message: 'Not found' } }),
+        single: jest
+          .fn()
+          .mockResolvedValue({ data: null, error: { message: 'Not found' } }),
       });
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
       await expect(
-        service.finalizeBudget('nonexistent', { description: 'Test', finalPrice: 100 }),
+        service.finalizeBudget('nonexistent', {
+          description: 'Test',
+          finalPrice: 100,
+        }),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -259,7 +276,9 @@ describe('BudgetsService', () => {
               return {
                 select: jest.fn().mockReturnValue({
                   eq: jest.fn().mockReturnValue({
-                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                    single: jest
+                      .fn()
+                      .mockResolvedValue({ data: mockProposal, error: null }),
                   }),
                 }),
               };
@@ -278,7 +297,9 @@ describe('BudgetsService', () => {
 
         expect(client.from).toHaveBeenCalledWith('design_proposals');
         expect(mockNotifications.sendBudgetAccepted).toHaveBeenCalledWith(
-          'test@test.com', 'Test User', 'PROP-1',
+          'test@test.com',
+          'Test User',
+          'PROP-1',
         );
       } finally {
         if (originalSecret) {
@@ -312,7 +333,9 @@ describe('BudgetsService', () => {
               return {
                 select: jest.fn().mockReturnValue({
                   eq: jest.fn().mockReturnValue({
-                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                    single: jest
+                      .fn()
+                      .mockResolvedValue({ data: mockProposal, error: null }),
                   }),
                 }),
               };
@@ -330,7 +353,9 @@ describe('BudgetsService', () => {
 
         expect(client.from).toHaveBeenCalledWith('design_proposals');
         expect(mockNotifications.sendBudgetRejected).toHaveBeenCalledWith(
-          'test@test.com', 'Test User', 'PROP-1',
+          'test@test.com',
+          'Test User',
+          'PROP-1',
         );
       } finally {
         if (originalSecret) {
@@ -405,7 +430,9 @@ describe('BudgetsService', () => {
               return {
                 select: jest.fn().mockReturnValue({
                   eq: jest.fn().mockReturnValue({
-                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                    single: jest
+                      .fn()
+                      .mockResolvedValue({ data: mockProposal, error: null }),
                   }),
                 }),
               };
@@ -465,7 +492,10 @@ describe('BudgetsService', () => {
         from: jest.fn().mockReturnValue({
           select: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
-              single: jest.fn().mockResolvedValue({ data: null, error: { message: 'Not found' } }),
+              single: jest.fn().mockResolvedValue({
+                data: null,
+                error: { message: 'Not found' },
+              }),
             }),
           }),
         }),
@@ -500,7 +530,9 @@ describe('BudgetsService', () => {
           from: jest.fn().mockReturnValue({
             select: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                single: jest
+                  .fn()
+                  .mockResolvedValue({ data: mockProposal, error: null }),
               }),
             }),
           }),
@@ -535,9 +567,7 @@ describe('BudgetsService', () => {
 
   describe('findAllPaginated()', () => {
     it('deberia devolver presupuestos paginados', async () => {
-      const mockData = [
-        { id: 'p1', title: 'Budget 1', status: 'requested' },
-      ];
+      const mockData = [{ id: 'p1', title: 'Budget 1', status: 'requested' }];
 
       let callCount = 0;
       const client = {
@@ -549,7 +579,9 @@ describe('BudgetsService', () => {
           return {
             select: jest.fn().mockReturnValue({
               order: jest.fn().mockReturnValue({
-                range: jest.fn().mockResolvedValue({ data: mockData, error: null }),
+                range: jest
+                  .fn()
+                  .mockResolvedValue({ data: mockData, error: null }),
               }),
             }),
           };

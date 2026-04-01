@@ -95,7 +95,15 @@ export class UpdateWorkEntryDto {
   priority?: string;
 
   @IsOptional()
-  @IsIn(['pending', 'in_progress', 'waiting_materials', 'production', 'ready', 'delivered', 'cancelled'])
+  @IsIn([
+    'pending',
+    'in_progress',
+    'waiting_materials',
+    'production',
+    'ready',
+    'delivered',
+    'cancelled',
+  ])
   status?: string;
 
   @IsOptional()

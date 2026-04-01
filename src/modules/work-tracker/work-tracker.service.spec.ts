@@ -1,5 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { WorkTrackerService } from './work-tracker.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
@@ -202,7 +205,10 @@ describe('WorkTrackerService', () => {
 
     it('deberia lanzar NotFoundException cuando no existe el registro', async () => {
       const client = buildMockChain();
-      client.single.mockResolvedValue({ data: null, error: { message: 'Not found' } });
+      client.single.mockResolvedValue({
+        data: null,
+        error: { message: 'Not found' },
+      });
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
       await expect(service.findOne('nonexistent')).rejects.toThrow(
@@ -216,11 +222,15 @@ describe('WorkTrackerService', () => {
   describe('create()', () => {
     it('deberia crear un registro de trabajo correctamente', async () => {
       const mockCreated = { id: 'new-1', client_name: 'Maria' };
-      const mockFull = { id: 'new-1', client_name: 'Maria', work_entry_items: [] };
+      const mockFull = {
+        id: 'new-1',
+        client_name: 'Maria',
+        work_entry_items: [],
+      };
 
       // Create chain: insert → select → single returns created entry
       // findOne chain: from → select → eq → single returns full entry
-      let insertCalled = false;
+      const insertCalled = false;
       const client = {
         from: jest.fn().mockImplementation((table: string) => {
           if (table === 'work_entries' && !insertCalled) {
@@ -246,7 +256,9 @@ describe('WorkTrackerService', () => {
             insert: jest.fn().mockResolvedValue({ error: null }),
             select: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({ data: mockFull, error: null }),
+                single: jest
+                  .fn()
+                  .mockResolvedValue({ data: mockFull, error: null }),
               }),
             }),
           };
@@ -305,21 +317,31 @@ describe('WorkTrackerService', () => {
   describe('update()', () => {
     it('deberia marcar is_completed y setear completed_at', async () => {
       let capturedUpdate: Record<string, unknown> | null = null;
-      const mockFull = { id: '1', client_name: 'Juan', is_completed: true, completed_at: '2025-01-01', work_entry_items: [] };
+      const mockFull = {
+        id: '1',
+        client_name: 'Juan',
+        is_completed: true,
+        completed_at: '2025-01-01',
+        work_entry_items: [],
+      };
 
       const client = {
         from: jest.fn().mockImplementation((table: string) => {
           if (table === 'work_entries') {
             return {
-              update: jest.fn().mockImplementation((data: Record<string, unknown>) => {
-                capturedUpdate = data;
-                return {
-                  eq: jest.fn().mockResolvedValue({ error: null }),
-                };
-              }),
+              update: jest
+                .fn()
+                .mockImplementation((data: Record<string, unknown>) => {
+                  capturedUpdate = data;
+                  return {
+                    eq: jest.fn().mockResolvedValue({ error: null }),
+                  };
+                }),
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockFull, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockFull, error: null }),
                 }),
               }),
             };
@@ -339,17 +361,27 @@ describe('WorkTrackerService', () => {
 
     it('deberia setear completed_at a null cuando is_completed es false', async () => {
       let capturedUpdate: Record<string, unknown> | null = null;
-      const mockFull = { id: '1', client_name: 'Juan', is_completed: false, completed_at: null, work_entry_items: [] };
+      const mockFull = {
+        id: '1',
+        client_name: 'Juan',
+        is_completed: false,
+        completed_at: null,
+        work_entry_items: [],
+      };
 
       const client = {
         from: jest.fn().mockImplementation(() => ({
-          update: jest.fn().mockImplementation((data: Record<string, unknown>) => {
-            capturedUpdate = data;
-            return { eq: jest.fn().mockResolvedValue({ error: null }) };
-          }),
+          update: jest
+            .fn()
+            .mockImplementation((data: Record<string, unknown>) => {
+              capturedUpdate = data;
+              return { eq: jest.fn().mockResolvedValue({ error: null }) };
+            }),
           select: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
-              single: jest.fn().mockResolvedValue({ data: mockFull, error: null }),
+              single: jest
+                .fn()
+                .mockResolvedValue({ data: mockFull, error: null }),
             }),
           }),
         })),
@@ -365,7 +397,9 @@ describe('WorkTrackerService', () => {
       const client = {
         from: jest.fn().mockReturnValue({
           update: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({ error: { message: 'Update failed' } }),
+            eq: jest
+              .fn()
+              .mockResolvedValue({ error: { message: 'Update failed' } }),
           }),
         }),
       };
@@ -394,7 +428,9 @@ describe('WorkTrackerService', () => {
       const client = {
         from: jest.fn().mockReturnValue({
           delete: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({ error: { message: 'Delete failed' } }),
+            eq: jest
+              .fn()
+              .mockResolvedValue({ error: { message: 'Delete failed' } }),
           }),
         }),
       };
@@ -410,7 +446,11 @@ describe('WorkTrackerService', () => {
 
   describe('addItem()', () => {
     it('deberia agregar un item a un registro existente', async () => {
-      const mockItem = { id: 'item-1', product_name: 'Taza', work_entry_id: '1' };
+      const mockItem = {
+        id: 'item-1',
+        product_name: 'Taza',
+        work_entry_id: '1',
+      };
       // findOne must succeed first
       const client = {
         from: jest.fn().mockImplementation((table: string) => {
@@ -430,7 +470,9 @@ describe('WorkTrackerService', () => {
           return {
             insert: jest.fn().mockReturnValue({
               select: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({ data: mockItem, error: null }),
+                single: jest
+                  .fn()
+                  .mockResolvedValue({ data: mockItem, error: null }),
               }),
             }),
           };
@@ -457,7 +499,9 @@ describe('WorkTrackerService', () => {
           update: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
               select: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({ data: mockUpdated, error: null }),
+                single: jest
+                  .fn()
+                  .mockResolvedValue({ data: mockUpdated, error: null }),
               }),
             }),
           }),
@@ -465,7 +509,9 @@ describe('WorkTrackerService', () => {
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      const result = await service.updateItem('item-1', { quantity_completed: 5 } as any);
+      const result = await service.updateItem('item-1', {
+        quantity_completed: 5,
+      } as any);
 
       expect(result.quantity_completed).toBe(5);
     });
@@ -513,7 +559,9 @@ describe('WorkTrackerService', () => {
       const client = {
         from: jest.fn().mockReturnValue({
           delete: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({ error: { message: 'Delete failed' } }),
+            eq: jest
+              .fn()
+              .mockResolvedValue({ error: { message: 'Delete failed' } }),
           }),
         }),
       };

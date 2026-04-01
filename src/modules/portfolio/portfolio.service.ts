@@ -98,7 +98,9 @@ export class PortfolioService {
       .limit(1);
 
     if (existing && existing.length > 0) {
-      throw new BadRequestException('Ya existe un elemento en el portfolio con ese título o imagen');
+      throw new BadRequestException(
+        'Ya existe un elemento en el portfolio con ese título o imagen',
+      );
     }
 
     const { data, error } = await client

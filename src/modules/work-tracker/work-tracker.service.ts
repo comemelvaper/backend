@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { CreateWorkEntryDto } from './dto/create-work-entry.dto';
-import { UpdateWorkEntryDto, UpdateWorkEntryItemDto } from './dto/update-work-entry.dto';
+import {
+  UpdateWorkEntryDto,
+  UpdateWorkEntryItemDto,
+} from './dto/update-work-entry.dto';
 import { WorkEntryItemDto } from './dto/create-work-entry.dto';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 
@@ -181,7 +184,9 @@ export class WorkTrackerService {
         .insert(items);
 
       if (itemsError) {
-        this.logger.error(`Error creating work entry items: ${itemsError.message}`);
+        this.logger.error(
+          `Error creating work entry items: ${itemsError.message}`,
+        );
       }
     }
 
@@ -192,32 +197,51 @@ export class WorkTrackerService {
     const client = this.supabaseService.getAdminClient();
 
     const updateData: Record<string, unknown> = {};
-    if (dto.client_name !== undefined) updateData['client_name'] = dto.client_name;
-    if (dto.client_email !== undefined) updateData['client_email'] = dto.client_email;
-    if (dto.client_phone !== undefined) updateData['client_phone'] = dto.client_phone;
-    if (dto.is_registered !== undefined) updateData['is_registered'] = dto.is_registered;
-    if (dto.registered_user_id !== undefined) updateData['registered_user_id'] = dto.registered_user_id;
+    if (dto.client_name !== undefined)
+      updateData['client_name'] = dto.client_name;
+    if (dto.client_email !== undefined)
+      updateData['client_email'] = dto.client_email;
+    if (dto.client_phone !== undefined)
+      updateData['client_phone'] = dto.client_phone;
+    if (dto.is_registered !== undefined)
+      updateData['is_registered'] = dto.is_registered;
+    if (dto.registered_user_id !== undefined)
+      updateData['registered_user_id'] = dto.registered_user_id;
     if (dto.title !== undefined) updateData['title'] = dto.title;
-    if (dto.description !== undefined) updateData['description'] = dto.description;
-    if (dto.materials_needed !== undefined) updateData['materials_needed'] = dto.materials_needed;
-    if (dto.materials_arrived !== undefined) updateData['materials_arrived'] = dto.materials_arrived;
-    if (dto.materials_cost !== undefined) updateData['materials_cost'] = dto.materials_cost;
-    if (dto.total_price !== undefined) updateData['total_price'] = dto.total_price;
-    if (dto.amount_paid !== undefined) updateData['amount_paid'] = dto.amount_paid;
+    if (dto.description !== undefined)
+      updateData['description'] = dto.description;
+    if (dto.materials_needed !== undefined)
+      updateData['materials_needed'] = dto.materials_needed;
+    if (dto.materials_arrived !== undefined)
+      updateData['materials_arrived'] = dto.materials_arrived;
+    if (dto.materials_cost !== undefined)
+      updateData['materials_cost'] = dto.materials_cost;
+    if (dto.total_price !== undefined)
+      updateData['total_price'] = dto.total_price;
+    if (dto.amount_paid !== undefined)
+      updateData['amount_paid'] = dto.amount_paid;
     if (dto.is_paid !== undefined) updateData['is_paid'] = dto.is_paid;
-    if (dto.payment_method !== undefined) updateData['payment_method'] = dto.payment_method;
-    if (dto.payment_date !== undefined) updateData['payment_date'] = dto.payment_date;
-    if (dto.delivery_method !== undefined) updateData['delivery_method'] = dto.delivery_method;
-    if (dto.delivery_date !== undefined) updateData['delivery_date'] = dto.delivery_date;
-    if (dto.tracking_number !== undefined) updateData['tracking_number'] = dto.tracking_number;
-    if (dto.is_delivered !== undefined) updateData['is_delivered'] = dto.is_delivered;
+    if (dto.payment_method !== undefined)
+      updateData['payment_method'] = dto.payment_method;
+    if (dto.payment_date !== undefined)
+      updateData['payment_date'] = dto.payment_date;
+    if (dto.delivery_method !== undefined)
+      updateData['delivery_method'] = dto.delivery_method;
+    if (dto.delivery_date !== undefined)
+      updateData['delivery_date'] = dto.delivery_date;
+    if (dto.tracking_number !== undefined)
+      updateData['tracking_number'] = dto.tracking_number;
+    if (dto.is_delivered !== undefined)
+      updateData['is_delivered'] = dto.is_delivered;
     if (dto.priority !== undefined) updateData['priority'] = dto.priority;
     if (dto.status !== undefined) updateData['status'] = dto.status;
     if (dto.notes !== undefined) updateData['notes'] = dto.notes;
 
     if (dto.is_completed !== undefined) {
       updateData['is_completed'] = dto.is_completed;
-      updateData['completed_at'] = dto.is_completed ? new Date().toISOString() : null;
+      updateData['completed_at'] = dto.is_completed
+        ? new Date().toISOString()
+        : null;
     }
 
     const { error } = await client
@@ -238,10 +262,7 @@ export class WorkTrackerService {
   async remove(id: string): Promise<void> {
     const client = this.supabaseService.getAdminClient();
 
-    const { error } = await client
-      .from('work_entries')
-      .delete()
-      .eq('id', id);
+    const { error } = await client.from('work_entries').delete().eq('id', id);
 
     if (error) {
       this.logger.error(`Error deleting work entry: ${error.message}`);
@@ -251,7 +272,10 @@ export class WorkTrackerService {
     }
   }
 
-  async addItem(entryId: string, item: WorkEntryItemDto): Promise<WorkEntryItem> {
+  async addItem(
+    entryId: string,
+    item: WorkEntryItemDto,
+  ): Promise<WorkEntryItem> {
     const client = this.supabaseService.getAdminClient();
 
     // Verify entry exists
@@ -282,14 +306,20 @@ export class WorkTrackerService {
     return data as unknown as WorkEntryItem;
   }
 
-  async updateItem(itemId: string, dto: UpdateWorkEntryItemDto): Promise<WorkEntryItem> {
+  async updateItem(
+    itemId: string,
+    dto: UpdateWorkEntryItemDto,
+  ): Promise<WorkEntryItem> {
     const client = this.supabaseService.getAdminClient();
 
     const updateData: Record<string, unknown> = {};
-    if (dto.quantity_completed !== undefined) updateData['quantity_completed'] = dto.quantity_completed;
-    if (dto.quantity_ordered !== undefined) updateData['quantity_ordered'] = dto.quantity_ordered;
+    if (dto.quantity_completed !== undefined)
+      updateData['quantity_completed'] = dto.quantity_completed;
+    if (dto.quantity_ordered !== undefined)
+      updateData['quantity_ordered'] = dto.quantity_ordered;
     if (dto.unit_price !== undefined) updateData['unit_price'] = dto.unit_price;
-    if (dto.customization !== undefined) updateData['customization'] = dto.customization;
+    if (dto.customization !== undefined)
+      updateData['customization'] = dto.customization;
     if (dto.notes !== undefined) updateData['notes'] = dto.notes;
 
     const { data, error } = await client

@@ -210,6 +210,9 @@ export class OrdersService {
     if (dto.shippingAddress) {
       insertData.shipping_address = dto.shippingAddress;
     }
+    if (dto.gift_message) {
+      insertData.gift_message = dto.gift_message;
+    }
 
     const { data: order, error: orderError } = await client
       .from('orders')

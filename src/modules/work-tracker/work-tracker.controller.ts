@@ -12,8 +12,14 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { WorkTrackerService } from './work-tracker.service';
-import { CreateWorkEntryDto, WorkEntryItemDto } from './dto/create-work-entry.dto';
-import { UpdateWorkEntryDto, UpdateWorkEntryItemDto } from './dto/update-work-entry.dto';
+import {
+  CreateWorkEntryDto,
+  WorkEntryItemDto,
+} from './dto/create-work-entry.dto';
+import {
+  UpdateWorkEntryDto,
+  UpdateWorkEntryItemDto,
+} from './dto/update-work-entry.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 
 @ApiTags('Work Tracker')

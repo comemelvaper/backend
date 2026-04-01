@@ -137,7 +137,9 @@ describe('OrdersService', () => {
             return {
               insert: jest.fn().mockReturnValue({
                 select: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockOrder, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockOrder, error: null }),
                 }),
               }),
             };
@@ -194,7 +196,9 @@ describe('OrdersService', () => {
             return {
               insert: jest.fn().mockReturnValue({
                 select: jest.fn().mockReturnValue({
-                  single: jest.fn().mockResolvedValue({ data: mockOrder, error: null }),
+                  single: jest
+                    .fn()
+                    .mockResolvedValue({ data: mockOrder, error: null }),
                 }),
               }),
             };
@@ -241,7 +245,10 @@ describe('OrdersService', () => {
       const result = await service.saveOrder(dto as any, 'user-1');
 
       expect(result).toBeDefined();
-      expect(mockCouponsService.validateCoupon).toHaveBeenCalledWith('DESCUENTO10', 30);
+      expect(mockCouponsService.validateCoupon).toHaveBeenCalledWith(
+        'DESCUENTO10',
+        30,
+      );
     });
 
     it('deberia lanzar BadRequestException cuando un producto no existe', async () => {
@@ -472,7 +479,9 @@ describe('OrdersService', () => {
           return {
             select: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({ data: null, error: null }),
+                single: jest
+                  .fn()
+                  .mockResolvedValue({ data: null, error: null }),
               }),
             }),
           };

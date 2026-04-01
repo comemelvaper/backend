@@ -116,9 +116,7 @@ export class BudgetsService {
     // Fetch proposal to get client info for personalized notifications
     const { data: proposal } = await client
       .from('design_proposals')
-      .select(
-        'id, title, guest_email, guest_name, profiles(email, full_name)',
-      )
+      .select('id, title, guest_email, guest_name, profiles(email, full_name)')
       .eq('id', proposalId)
       .single();
 
@@ -683,6 +681,7 @@ export class BudgetsService {
     phone?: string,
     imagesUrls?: string[],
     designPreference?: string,
+    eventDate?: string,
   ): Promise<SanitizedBudget> {
     const client = this.supabaseService.getAdminClient();
 
@@ -701,8 +700,10 @@ export class BudgetsService {
     // Si hay preferencias de diseño, las guardamos en proposed_details para el admin
     const proposedDetails: Record<string, unknown> = {};
     if (designPreferences)
-      proposedDetails.designPreferences = designPreferences;
-    if (designPreference) proposedDetails.designPreference = designPreference;
+      proposedDetails['designPreferences'] = designPreferences;
+    if (designPreference)
+      proposedDetails['designPreference'] = designPreference;
+    if (eventDate) proposedDetails['eventDate'] = eventDate;
     if (Object.keys(proposedDetails).length > 0) {
       insertData.proposed_details = proposedDetails;
     }
@@ -776,7 +777,10 @@ export class BudgetsService {
       guest_name: dto.guestName,
       phone: dto.phone ?? null,
       images_urls: dto.imagesUrls ?? null,
-      proposed_details: { designPreference: dto.designPreference },
+      proposed_details: {
+        designPreference: dto.designPreference,
+        ...(dto.eventDate && { eventDate: dto.eventDate }),
+      },
     };
 
     const { data, error } = await client
@@ -878,7 +882,8 @@ export class BudgetsService {
     const pdfBuffer = await this.pdfService.generateBudgetResponsePdf({
       clientName,
       clientEmail: clientEmail || undefined,
-      clientPhone: (typedProposal as unknown as { phone?: string }).phone ?? undefined,
+      clientPhone:
+        (typedProposal as unknown as { phone?: string }).phone ?? undefined,
       referenceNumber: proposalId.slice(0, 8).toUpperCase(),
       items: body.items.map((i) => ({
         name: i.name,

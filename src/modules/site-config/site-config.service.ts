@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
@@ -62,7 +66,9 @@ export class SiteConfigService {
       .maybeSingle();
 
     if (error) {
-      this.logger.warn(`Error al obtener configuración (${key}): ${error.message}`);
+      this.logger.warn(
+        `Error al obtener configuración (${key}): ${error.message}`,
+      );
       return null;
     }
 

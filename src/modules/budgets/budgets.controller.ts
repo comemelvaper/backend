@@ -71,6 +71,7 @@ export class BudgetsController {
       dto.phone,
       dto.imagesUrls,
       dto.designPreference,
+      dto.eventDate,
     );
   }
 

@@ -7,6 +7,7 @@ import {
   IsArray,
   ValidateNested,
   Min,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -106,4 +107,12 @@ export class CreateOrderDto {
   @ValidateNested()
   @Type(() => AddressDto)
   shippingAddress?: AddressDto;
+
+  @ApiPropertyOptional({
+    description: 'Mensaje de regalo (máx. 500 caracteres)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  gift_message?: string;
 }

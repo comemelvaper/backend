@@ -50,11 +50,7 @@ function ctaButton(text: string, url: string): string {
   return `<a href="${url}" style="display: inline-block; padding: 14px 32px; background: ${BRAND_COLOR}; color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: 700; font-size: 15px; margin: 8px 0;">${text}</a>`;
 }
 
-function accentButton(
-  text: string,
-  url: string,
-  bg = ACCENT_COLOR,
-): string {
+function accentButton(text: string, url: string, bg = ACCENT_COLOR): string {
   return `<a href="${url}" style="display: inline-block; padding: 14px 28px; background: ${bg}; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 15px; margin: 4px;">${text}</a>`;
 }
 
@@ -301,7 +297,10 @@ export const EmailTemplates = {
     };
   },
 
-  budgetAccepted(name?: string, reference?: string): { subject: string; html: string } {
+  budgetAccepted(
+    name?: string,
+    reference?: string,
+  ): { subject: string; html: string } {
     const greeting = name || 'amigo/a';
     const refLine = reference
       ? `<p style="font-size: 14px; color: #64748b; margin: 8px 0 16px;">Referencia: <strong>${reference}</strong></p>`
@@ -320,7 +319,10 @@ export const EmailTemplates = {
     };
   },
 
-  budgetRejected(name?: string, reference?: string): { subject: string; html: string } {
+  budgetRejected(
+    name?: string,
+    reference?: string,
+  ): { subject: string; html: string } {
     const greeting = name || 'amigo/a';
     const refLine = reference
       ? `<p style="font-size: 14px; color: #64748b; margin: 8px 0 16px;">Referencia: <strong>${reference}</strong></p>`

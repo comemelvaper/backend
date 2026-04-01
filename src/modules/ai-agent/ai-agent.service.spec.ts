@@ -207,7 +207,9 @@ describe('AiAgentService (con Anthropic mock)', () => {
       };
 
       const mockClient = buildMockAdminClient({
-        maybeSingle: jest.fn().mockResolvedValue({ data: existingSession, error: null }),
+        maybeSingle: jest
+          .fn()
+          .mockResolvedValue({ data: existingSession, error: null }),
       });
       mockSupabaseService.getAdminClient.mockReturnValue(mockClient);
 
@@ -283,7 +285,15 @@ describe('AiAgentService (con Anthropic mock)', () => {
         or: jest.fn().mockReturnThis(),
         order: jest.fn().mockReturnThis(),
         limit: jest.fn().mockResolvedValue({
-          data: [{ name: 'Taza personalizada', price: 15, slug: 'taza', category: 'tazas', images: [] }],
+          data: [
+            {
+              name: 'Taza personalizada',
+              price: 15,
+              slug: 'taza',
+              category: 'tazas',
+              images: [],
+            },
+          ],
           error: null,
         }),
       });
@@ -312,7 +322,10 @@ describe('AiAgentService (con Anthropic mock)', () => {
             return Promise.resolve({
               stop_reason: 'end_turn',
               content: [
-                { type: 'text', text: 'Encontré tazas personalizadas a 15 EUR.' },
+                {
+                  type: 'text',
+                  text: 'Encontré tazas personalizadas a 15 EUR.',
+                },
               ],
             });
           }),

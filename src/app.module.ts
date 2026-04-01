@@ -28,6 +28,8 @@ import { PortfolioModule } from './modules/portfolio/portfolio.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { CustomRequestsModule } from './modules/custom-requests/custom-requests.module';
 import { WorkTrackerModule } from './modules/work-tracker/work-tracker.module';
+import { WishlistModule } from './modules/wishlist/wishlist.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
@@ -63,6 +65,8 @@ import { StructuredLoggerService } from './common/services/logger.service';
     ConversationsModule,
     CustomRequestsModule,
     WorkTrackerModule,
+    WishlistModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -52,4 +52,11 @@ export class RequestGuestBudgetDto {
   @IsArray()
   @IsString({ each: true })
   imagesUrls?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Fecha deseada para el evento o entrega (YYYY-MM-DD)',
+  })
+  @IsOptional()
+  @IsString()
+  eventDate?: string;
 }

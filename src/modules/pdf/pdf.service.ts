@@ -15,13 +15,17 @@ interface BudgetResponseItem {
   name: string;
   qty: number;
   unitPrice: number;
+  customization?: string;
 }
 
 interface BudgetResponseData {
   clientName: string;
+  clientEmail?: string;
+  clientPhone?: string;
   referenceNumber: string;
   items: BudgetResponseItem[];
   discount?: number;
+  discountType?: 'percent' | 'fixed';
   totalPrice: number;
   adminNotes?: string;
   date: string;
@@ -45,61 +49,205 @@ interface OrderSummaryData {
   date: string;
 }
 
-const BRAND_COLOR = '#0f172a';
-const ACCENT_COLOR = '#6366f1';
+// Brand palette
+const BRAND_PRIMARY = '#0f172a';
+const BRAND_ACCENT = '#6366f1';
+const BRAND_ROSE = '#f43f5e';
+const TEXT_DARK = '#1e293b';
+const TEXT_MUTED = '#64748b';
+const TEXT_LIGHT = '#94a3b8';
 const LIGHT_BG = '#f8fafc';
-const FOOTER_TEXT =
-  'Gracias por confiar en Marta Designs | martasubliarte.com | WhatsApp: +34 676 791 445';
+const BORDER_COLOR = '#e2e8f0';
+const SUCCESS_GREEN = '#16a34a';
+
+const BUSINESS_NAME = 'Marta Subliarte';
+const BUSINESS_TAGLINE = 'Regalos personalizados con amor';
+const BUSINESS_URL = 'www.martasubliarte.com';
+const BUSINESS_EMAIL = 'martasubliarte@martasubliarte.com';
+const BUSINESS_PHONE = '+34 676 791 445';
 
 @Injectable()
 export class PdfService {
   private readonly logger = new Logger(PdfService.name);
 
+  // ────────────────────────────────────────────────────────
+  //  SHARED LAYOUT HELPERS
+  // ────────────────────────────────────────────────────────
+
   private addHeader(doc: PDFKit.PDFDocument): void {
+    const pageW = doc.page.width;
+
+    // Elegant brand header
     doc
-      .fontSize(26)
+      .fontSize(28)
       .font('Helvetica-Bold')
-      .fillColor(BRAND_COLOR)
-      .text('MARTA DESIGNS', 50, 40, { align: 'center' });
+      .fillColor(BRAND_PRIMARY)
+      .text(BUSINESS_NAME.toUpperCase(), 50, 36, { align: 'center' });
 
     doc
-      .fontSize(11)
+      .fontSize(10)
       .font('Helvetica')
-      .fillColor('#64748b')
-      .text('Regalos Personalizados con Amor', 50, 70, { align: 'center' });
+      .fillColor(TEXT_MUTED)
+      .text(BUSINESS_TAGLINE, 50, 68, { align: 'center' });
 
+    // Accent line
     doc
-      .moveTo(50, 95)
-      .lineTo(doc.page.width - 50, 95)
-      .strokeColor(ACCENT_COLOR)
-      .lineWidth(1.5)
+      .moveTo(50, 88)
+      .lineTo(pageW - 50, 88)
+      .strokeColor(BRAND_ACCENT)
+      .lineWidth(2)
       .stroke();
+
+    // Business contact info bar
+    const contactY = 96;
+    doc
+      .fontSize(8)
+      .font('Helvetica')
+      .fillColor(TEXT_LIGHT)
+      .text(
+        `${BUSINESS_URL}  |  ${BUSINESS_PHONE}  |  ${BUSINESS_EMAIL}`,
+        50,
+        contactY,
+        { align: 'center', width: pageW - 100 },
+      );
   }
 
-  private addFooter(doc: PDFKit.PDFDocument): void {
-    const bottomY = doc.page.height - 80;
+  private addPaymentTerms(doc: PDFKit.PDFDocument, y: number): number {
+    // Payment terms box
+    const boxX = 50;
+    const boxW = doc.page.width - 100;
 
     doc
-      .moveTo(50, bottomY)
-      .lineTo(doc.page.width - 50, bottomY)
-      .strokeColor('#e2e8f0')
-      .lineWidth(0.5)
-      .stroke();
+      .rect(boxX, y, boxW, 70)
+      .fillAndStroke(LIGHT_BG, BORDER_COLOR);
+
+    y += 10;
+    doc
+      .fontSize(10)
+      .font('Helvetica-Bold')
+      .fillColor(BRAND_PRIMARY)
+      .text('Condiciones de Pago', boxX + 15, y);
+    y += 16;
 
     doc
       .fontSize(9)
       .font('Helvetica')
-      .fillColor('#94a3b8')
-      .text(FOOTER_TEXT, 50, bottomY + 10, {
-        align: 'center',
-        width: doc.page.width - 100,
-      });
+      .fillColor(TEXT_DARK)
+      .text(
+        'Se requiere un anticipo del 50% para comenzar el pedido.',
+        boxX + 15,
+        y,
+        { width: boxW - 30 },
+      );
+    y += 14;
 
     doc
+      .fontSize(9)
+      .font('Helvetica')
+      .fillColor(TEXT_DARK)
+      .text(
+        'Métodos de pago aceptados: Bizum | Transferencia bancaria | Tarjeta (Stripe)',
+        boxX + 15,
+        y,
+        { width: boxW - 30 },
+      );
+
+    return y + 30;
+  }
+
+  private addSignature(doc: PDFKit.PDFDocument, y: number): number {
+    // Decorative line
+    const centerX = doc.page.width / 2;
+    doc
+      .moveTo(centerX - 60, y)
+      .lineTo(centerX + 60, y)
+      .strokeColor(BRAND_ROSE)
+      .lineWidth(1)
+      .stroke();
+
+    y += 12;
+    doc
+      .fontSize(12)
+      .font('Times-Italic')
+      .fillColor(BRAND_ACCENT)
+      .text('Con cariño, Marta', 50, y, { align: 'center' });
+
+    return y + 24;
+  }
+
+  private addFooter(doc: PDFKit.PDFDocument): void {
+    const bottomY = doc.page.height - 60;
+    const pageW = doc.page.width;
+
+    // Footer line
+    doc
+      .moveTo(50, bottomY)
+      .lineTo(pageW - 50, bottomY)
+      .strokeColor(BORDER_COLOR)
+      .lineWidth(0.5)
+      .stroke();
+
+    doc
+      .fontSize(8)
+      .font('Helvetica')
+      .fillColor(TEXT_LIGHT)
+      .text(
+        `${BUSINESS_NAME} — Regalos personalizados con amor | ${BUSINESS_URL}`,
+        50,
+        bottomY + 8,
+        { align: 'center', width: pageW - 100 },
+      );
+  }
+
+  private addClientInfoBox(
+    doc: PDFKit.PDFDocument,
+    y: number,
+    data: { name: string; email?: string; phone?: string },
+  ): number {
+    const boxW = doc.page.width - 100;
+    const boxH = data.phone ? 62 : 50;
+
+    doc.rect(50, y, boxW, boxH).fillAndStroke(LIGHT_BG, BORDER_COLOR);
+
+    y += 10;
+    doc
       .fontSize(10)
-      .font('Helvetica-Oblique')
-      .fillColor(ACCENT_COLOR)
-      .text('Con carino, Marta', 50, bottomY + 35, { align: 'center' });
+      .font('Helvetica-Bold')
+      .fillColor(BRAND_PRIMARY)
+      .text('Datos del Cliente', 65, y);
+    y += 15;
+
+    doc.font('Helvetica').fontSize(9).fillColor(TEXT_DARK);
+    doc.text(`Nombre: ${data.name}`, 65, y);
+    if (data.email) {
+      doc.text(`Email: ${data.email}`, 300, y);
+    }
+    y += 13;
+
+    if (data.phone) {
+      doc.text(`Teléfono: ${data.phone}`, 65, y);
+      y += 13;
+    }
+
+    return y + 12;
+  }
+
+  private drawTableHeader(
+    doc: PDFKit.PDFDocument,
+    y: number,
+    columns: { label: string; x: number }[],
+  ): number {
+    const rowH = 22;
+    doc
+      .rect(50, y, doc.page.width - 100, rowH)
+      .fillAndStroke(BRAND_PRIMARY, BRAND_PRIMARY);
+
+    doc.fontSize(8).font('Helvetica-Bold').fillColor('#ffffff');
+    for (const col of columns) {
+      doc.text(col.label, col.x, y + 7);
+    }
+
+    return y + rowH;
   }
 
   private docToBuffer(doc: PDFKit.PDFDocument): Promise<Buffer> {
@@ -111,6 +259,10 @@ export class PdfService {
       doc.end();
     });
   }
+
+  // ────────────────────────────────────────────────────────
+  //  BUDGET REQUEST PDF (client → admin)
+  // ────────────────────────────────────────────────────────
 
   async generateBudgetRequestPdf(data: BudgetRequestData): Promise<Buffer> {
     this.logger.log(
@@ -126,79 +278,68 @@ export class PdfService {
     doc
       .fontSize(16)
       .font('Helvetica-Bold')
-      .fillColor(BRAND_COLOR)
+      .fillColor(BRAND_PRIMARY)
       .text('Solicitud de Presupuesto', 50, y);
-    y += 30;
+    y += 28;
 
     // Reference and date
     doc
-      .fontSize(10)
+      .fontSize(9)
       .font('Helvetica')
-      .fillColor('#334155')
+      .fillColor(TEXT_MUTED)
       .text(`Referencia: ${data.referenceNumber}`, 50, y)
       .text(`Fecha: ${data.date}`, 350, y);
-    y += 25;
+    y += 22;
 
-    // Client info box
-    doc
-      .rect(50, y, doc.page.width - 100, 55)
-      .fillAndStroke(LIGHT_BG, '#e2e8f0');
-    y += 10;
-    doc
-      .fontSize(10)
-      .font('Helvetica-Bold')
-      .fillColor(BRAND_COLOR)
-      .text('Datos del Cliente', 65, y);
-    y += 15;
-    doc
-      .font('Helvetica')
-      .fillColor('#334155')
-      .text(`Nombre: ${data.clientName}`, 65, y)
-      .text(`Email: ${data.clientEmail}`, 300, y);
-    y += 12;
-    if (data.clientPhone) {
-      doc.text(`Telefono: ${data.clientPhone}`, 65, y);
-    }
-    y += 25;
+    // Client info
+    y = this.addClientInfoBox(doc, y, {
+      name: data.clientName,
+      email: data.clientEmail,
+      phone: data.clientPhone,
+    });
 
     // Items
     if (data.items.length > 0) {
       doc
-        .fontSize(12)
+        .fontSize(11)
         .font('Helvetica-Bold')
-        .fillColor(BRAND_COLOR)
-        .text('Articulos Solicitados', 50, y);
-      y += 20;
+        .fillColor(BRAND_PRIMARY)
+        .text('Artículos Solicitados', 50, y);
+      y += 18;
 
       for (const item of data.items) {
         doc
-          .fontSize(10)
+          .fontSize(9)
           .font('Helvetica')
-          .fillColor('#334155')
-          .text(`  - ${item}`, 60, y);
-        y += 15;
+          .fillColor(TEXT_DARK)
+          .text(`  •  ${item}`, 60, y);
+        y += 14;
       }
-      y += 10;
+      y += 8;
     }
 
     // Design notes
     if (data.designNotes) {
       doc
-        .fontSize(12)
+        .fontSize(11)
         .font('Helvetica-Bold')
-        .fillColor(BRAND_COLOR)
-        .text('Notas de Diseno', 50, y);
-      y += 18;
+        .fillColor(BRAND_PRIMARY)
+        .text('Notas de Diseño', 50, y);
+      y += 16;
       doc
-        .fontSize(10)
+        .fontSize(9)
         .font('Helvetica')
-        .fillColor('#334155')
+        .fillColor(TEXT_DARK)
         .text(data.designNotes, 60, y, { width: doc.page.width - 120 });
     }
 
     this.addFooter(doc);
     return this.docToBuffer(doc);
   }
+
+  // ────────────────────────────────────────────────────────
+  //  BUDGET RESPONSE PDF (admin → client)
+  // ────────────────────────────────────────────────────────
 
   async generateBudgetResponsePdf(data: BudgetResponseData): Promise<Buffer> {
     this.logger.log(
@@ -212,99 +353,142 @@ export class PdfService {
 
     // Title
     doc
-      .fontSize(16)
+      .fontSize(18)
       .font('Helvetica-Bold')
-      .fillColor(BRAND_COLOR)
+      .fillColor(BRAND_PRIMARY)
       .text('Presupuesto', 50, y);
     y += 30;
 
-    // Reference and date
+    // Reference, date and client
+    doc.fontSize(9).font('Helvetica').fillColor(TEXT_MUTED);
+    doc.text(`Referencia: ${data.referenceNumber}`, 50, y);
+    doc.text(`Fecha: ${data.date}`, 380, y);
+    y += 14;
     doc
-      .fontSize(10)
-      .font('Helvetica')
-      .fillColor('#334155')
-      .text(`Referencia: ${data.referenceNumber}`, 50, y)
-      .text(`Fecha: ${data.date}`, 350, y);
-    y += 15;
-    doc.text(`Cliente: ${data.clientName}`, 50, y);
-    y += 25;
+      .fillColor(TEXT_DARK)
+      .text(`Cliente: ${data.clientName}`, 50, y);
+    if (data.clientEmail) {
+      doc.text(`Email: ${data.clientEmail}`, 300, y);
+    }
+    y += 14;
+    if (data.clientPhone) {
+      doc.text(`Teléfono: ${data.clientPhone}`, 50, y);
+      y += 14;
+    }
+    y += 10;
 
-    // Items table header
-    const col1 = 50;
-    const col2 = 320;
-    const col3 = 390;
-    const col4 = 460;
+    // ── Itemized table ──
+    const col1 = 58;
+    const col2 = 280;
+    const col3 = 345;
+    const col4 = 415;
+    const col5 = 480;
 
-    doc
-      .rect(col1, y, doc.page.width - 100, 20)
-      .fillAndStroke(BRAND_COLOR, BRAND_COLOR);
-    doc
-      .fontSize(9)
-      .font('Helvetica-Bold')
-      .fillColor('#ffffff')
-      .text('Producto', col1 + 8, y + 5)
-      .text('Cant.', col2, y + 5)
-      .text('Precio/u', col3, y + 5)
-      .text('Subtotal', col4, y + 5);
-    y += 22;
+    y = this.drawTableHeader(doc, y, [
+      { label: 'Producto', x: col1 },
+      { label: 'Personalización', x: col2 },
+      { label: 'Cant.', x: col3 },
+      { label: 'P. Unit.', x: col4 },
+      { label: 'Subtotal', x: col5 },
+    ]);
 
-    // Items rows
+    // Item rows
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
       const rowBg = i % 2 === 0 ? '#ffffff' : LIGHT_BG;
-      doc.rect(col1, y, doc.page.width - 100, 18).fill(rowBg);
-      doc
-        .fontSize(9)
-        .font('Helvetica')
-        .fillColor('#334155')
-        .text(item.name, col1 + 8, y + 4, { width: 260 })
-        .text(String(item.qty), col2, y + 4)
-        .text(`${item.unitPrice.toFixed(2)} EUR`, col3, y + 4)
-        .text(`${(item.qty * item.unitPrice).toFixed(2)} EUR`, col4, y + 4);
-      y += 18;
+      doc.rect(50, y, doc.page.width - 100, 20).fill(rowBg);
+      doc.fontSize(8).font('Helvetica').fillColor(TEXT_DARK);
+      doc.text(item.name, col1, y + 6, { width: 215 });
+      doc.text(item.customization || '—', col2, y + 6, { width: 60 });
+      doc.text(String(item.qty), col3, y + 6);
+      doc.text(`${item.unitPrice.toFixed(2)} €`, col4, y + 6);
+      doc.text(`${(item.qty * item.unitPrice).toFixed(2)} €`, col5, y + 6);
+      y += 20;
     }
 
-    y += 10;
+    // Table bottom border
+    doc
+      .moveTo(50, y)
+      .lineTo(doc.page.width - 50, y)
+      .strokeColor(BORDER_COLOR)
+      .lineWidth(0.5)
+      .stroke();
+    y += 12;
+
+    // Subtotal
+    const subtotal = data.items.reduce(
+      (sum, item) => sum + item.qty * item.unitPrice,
+      0,
+    );
+    const totalsX = 380;
+
+    doc
+      .fontSize(9)
+      .font('Helvetica')
+      .fillColor(TEXT_DARK)
+      .text('Subtotal:', totalsX, y)
+      .text(`${subtotal.toFixed(2)} €`, col5, y);
+    y += 16;
 
     // Discount
     if (data.discount && data.discount > 0) {
+      const discountLabel =
+        data.discountType === 'fixed'
+          ? `Descuento: -${data.discount.toFixed(2)} €`
+          : `Descuento (${data.discount}%):`;
+      const discountAmount =
+        data.discountType === 'fixed'
+          ? data.discount
+          : subtotal * (data.discount / 100);
+
       doc
-        .fontSize(10)
         .font('Helvetica')
-        .fillColor('#16a34a')
-        .text(`Descuento aplicado: -${data.discount}%`, col3 - 80, y);
-      y += 18;
+        .fillColor(SUCCESS_GREEN)
+        .text(discountLabel, totalsX, y)
+        .text(`-${discountAmount.toFixed(2)} €`, col5, y);
+      y += 16;
     }
 
-    // Total
+    // Total box
     doc
-      .rect(col3 - 80, y, doc.page.width - 100 - col3 + 130, 25)
-      .fillAndStroke(ACCENT_COLOR, ACCENT_COLOR);
+      .rect(totalsX - 10, y, doc.page.width - 50 - totalsX + 10, 28)
+      .fillAndStroke(BRAND_ACCENT, BRAND_ACCENT);
     doc
-      .fontSize(13)
+      .fontSize(14)
       .font('Helvetica-Bold')
       .fillColor('#ffffff')
-      .text(`TOTAL: ${data.totalPrice.toFixed(2)} EUR`, col3 - 70, y + 6);
-    y += 40;
+      .text(`TOTAL: ${data.totalPrice.toFixed(2)} €`, totalsX, y + 7);
+    y += 42;
 
     // Admin notes
     if (data.adminNotes) {
       doc
-        .fontSize(11)
-        .font('Helvetica-Bold')
-        .fillColor(BRAND_COLOR)
-        .text('Notas', 50, y);
-      y += 16;
-      doc
         .fontSize(10)
+        .font('Helvetica-Bold')
+        .fillColor(BRAND_PRIMARY)
+        .text('Notas', 50, y);
+      y += 14;
+      doc
+        .fontSize(9)
         .font('Helvetica')
-        .fillColor('#334155')
+        .fillColor(TEXT_DARK)
         .text(data.adminNotes, 60, y, { width: doc.page.width - 120 });
+      y += 24;
     }
+
+    // Payment terms
+    y = this.addPaymentTerms(doc, y);
+
+    // Signature
+    this.addSignature(doc, y);
 
     this.addFooter(doc);
     return this.docToBuffer(doc);
   }
+
+  // ────────────────────────────────────────────────────────
+  //  ORDER SUMMARY PDF (confirmation)
+  // ────────────────────────────────────────────────────────
 
   async generateOrderSummaryPdf(data: OrderSummaryData): Promise<Buffer> {
     this.logger.log(
@@ -320,122 +504,124 @@ export class PdfService {
     doc
       .fontSize(16)
       .font('Helvetica-Bold')
-      .fillColor(BRAND_COLOR)
+      .fillColor(BRAND_PRIMARY)
       .text('Resumen de Pedido', 50, y);
-    y += 30;
+    y += 28;
 
     // Order info
     doc
-      .fontSize(10)
-      .font('Helvetica')
-      .fillColor('#334155')
-      .text(`Pedido: #${data.orderNumber}`, 50, y)
-      .text(`Fecha: ${data.date}`, 350, y);
-    y += 25;
-
-    // Client info box
-    doc
-      .rect(50, y, doc.page.width - 100, data.shippingAddress ? 70 : 55)
-      .fillAndStroke(LIGHT_BG, '#e2e8f0');
-    y += 10;
-    doc
-      .fontSize(10)
-      .font('Helvetica-Bold')
-      .fillColor(BRAND_COLOR)
-      .text('Datos del Cliente', 65, y);
-    y += 15;
-    doc
-      .font('Helvetica')
-      .fillColor('#334155')
-      .text(`Nombre: ${data.clientName}`, 65, y)
-      .text(`Email: ${data.clientEmail}`, 300, y);
-    y += 12;
-    if (data.shippingAddress) {
-      doc.text(`Direccion: ${data.shippingAddress}`, 65, y);
-      y += 12;
-    }
-    y += 25;
-
-    // Items table
-    const col1 = 50;
-    const col2 = 320;
-    const col3 = 390;
-    const col4 = 460;
-
-    doc
-      .rect(col1, y, doc.page.width - 100, 20)
-      .fillAndStroke(BRAND_COLOR, BRAND_COLOR);
-    doc
       .fontSize(9)
-      .font('Helvetica-Bold')
-      .fillColor('#ffffff')
-      .text('Producto', col1 + 8, y + 5)
-      .text('Cant.', col2, y + 5)
-      .text('Precio/u', col3, y + 5)
-      .text('Subtotal', col4, y + 5);
+      .font('Helvetica')
+      .fillColor(TEXT_MUTED)
+      .text(`Pedido: #${data.orderNumber}`, 50, y)
+      .text(`Fecha: ${data.date}`, 380, y);
     y += 22;
 
-    const ROW_HEIGHT = 40; // Taller rows to accommodate product images
+    // Client info
+    y = this.addClientInfoBox(doc, y, {
+      name: data.clientName,
+      email: data.clientEmail,
+    });
+
+    // Shipping address
+    if (data.shippingAddress) {
+      doc
+        .fontSize(9)
+        .font('Helvetica-Bold')
+        .fillColor(BRAND_PRIMARY)
+        .text('Dirección de envío:', 50, y);
+      doc
+        .font('Helvetica')
+        .fillColor(TEXT_DARK)
+        .text(data.shippingAddress, 160, y, { width: 300 });
+      y += 18;
+    }
+    y += 6;
+
+    // Items table
+    const col1 = 58;
+    const col2 = 330;
+    const col3 = 400;
+    const col4 = 470;
+
+    y = this.drawTableHeader(doc, y, [
+      { label: 'Producto', x: col1 },
+      { label: 'Cant.', x: col2 },
+      { label: 'Precio/u', x: col3 },
+      { label: 'Subtotal', x: col4 },
+    ]);
+
+    const ROW_HEIGHT = 40;
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
       const rowBg = i % 2 === 0 ? '#ffffff' : LIGHT_BG;
-      doc.rect(col1, y, doc.page.width - 100, ROW_HEIGHT).fill(rowBg);
+      doc.rect(50, y, doc.page.width - 100, ROW_HEIGHT).fill(rowBg);
 
-      // Product image (if available)
       if (item.imageUrl) {
         try {
-          doc.image(item.imageUrl, col1 + 4, y + 4, {
+          doc.image(item.imageUrl, 54, y + 4, {
             width: 32,
             height: 32,
             fit: [32, 32],
           });
         } catch {
-          // Image loading can fail for external URLs — continue without it
           this.logger.warn(
             `Could not load product image for PDF: ${item.imageUrl}`,
           );
         }
       }
 
-      const textX = item.imageUrl ? col1 + 42 : col1 + 8;
-      doc
-        .fontSize(9)
-        .font('Helvetica')
-        .fillColor('#334155')
-        .text(item.name, textX, y + 14, { width: col2 - textX - 8 })
-        .text(String(item.qty), col2, y + 14)
-        .text(`${item.unitPrice.toFixed(2)} EUR`, col3, y + 14)
-        .text(`${(item.qty * item.unitPrice).toFixed(2)} EUR`, col4, y + 14);
+      const textX = item.imageUrl ? col1 + 38 : col1;
+      doc.fontSize(9).font('Helvetica').fillColor(TEXT_DARK);
+      doc.text(item.name, textX, y + 14, { width: col2 - textX - 8 });
+      doc.text(String(item.qty), col2, y + 14);
+      doc.text(`${item.unitPrice.toFixed(2)} €`, col3, y + 14);
+      doc.text(`${(item.qty * item.unitPrice).toFixed(2)} €`, col4, y + 14);
       y += ROW_HEIGHT;
     }
 
+    // Table bottom border
+    doc
+      .moveTo(50, y)
+      .lineTo(doc.page.width - 50, y)
+      .strokeColor(BORDER_COLOR)
+      .lineWidth(0.5)
+      .stroke();
     y += 10;
 
     // Customer notes
     if (data.customerNotes) {
       doc
-        .fontSize(11)
-        .font('Helvetica-Bold')
-        .fillColor(BRAND_COLOR)
-        .text('Notas del Cliente', 50, y);
-      y += 16;
-      doc
         .fontSize(10)
+        .font('Helvetica-Bold')
+        .fillColor(BRAND_PRIMARY)
+        .text('Notas del Cliente', 50, y);
+      y += 14;
+      doc
+        .fontSize(9)
         .font('Helvetica')
-        .fillColor('#334155')
+        .fillColor(TEXT_DARK)
         .text(data.customerNotes, 60, y, { width: doc.page.width - 120 });
-      y += 25;
+      y += 22;
     }
 
-    // Total
+    // Total box
+    const totalsX = 380;
     doc
-      .rect(col3 - 80, y, doc.page.width - 100 - col3 + 130, 25)
-      .fillAndStroke(ACCENT_COLOR, ACCENT_COLOR);
+      .rect(totalsX - 10, y, doc.page.width - 50 - totalsX + 10, 28)
+      .fillAndStroke(BRAND_ACCENT, BRAND_ACCENT);
     doc
-      .fontSize(13)
+      .fontSize(14)
       .font('Helvetica-Bold')
       .fillColor('#ffffff')
-      .text(`TOTAL: ${data.totalAmount.toFixed(2)} EUR`, col3 - 70, y + 6);
+      .text(`TOTAL: ${data.totalAmount.toFixed(2)} €`, totalsX, y + 7);
+    y += 42;
+
+    // Payment terms
+    y = this.addPaymentTerms(doc, y);
+
+    // Signature
+    this.addSignature(doc, y);
 
     this.addFooter(doc);
     return this.docToBuffer(doc);

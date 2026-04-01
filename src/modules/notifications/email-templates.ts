@@ -1,4 +1,5 @@
 const BRAND_COLOR = '#0f172a';
+const ACCENT_COLOR = '#6366f1';
 const BG_COLOR = '#f8fafc';
 const SITE_URL = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
 const WHATSAPP_NUMBER =
@@ -16,18 +17,27 @@ function baseTemplate(content: string): string {
         <!-- Header -->
         <tr><td style="background: ${BRAND_COLOR}; padding: 32px 40px; text-align: center;">
           <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 900; letter-spacing: -0.5px;">Marta Subliarte</h1>
+          <p style="margin: 6px 0 0; color: rgba(255,255,255,0.6); font-size: 12px; letter-spacing: 1px;">REGALOS PERSONALIZADOS CON AMOR</p>
         </td></tr>
         <!-- Content -->
         <tr><td style="padding: 40px;">
           ${content}
         </td></tr>
+        <!-- Signature -->
+        <tr><td style="padding: 0 40px 24px;">
+          <div style="border-top: 1px solid #f1f5f9; padding-top: 20px;">
+            <p style="margin: 0; font-size: 14px; color: #334155; font-style: italic;">Con cariño,</p>
+            <p style="margin: 4px 0 0; font-size: 16px; font-weight: 700; color: ${BRAND_COLOR};">Marta</p>
+            <p style="margin: 4px 0 0; font-size: 12px; color: #94a3b8;">martasubliarte@martasubliarte.com | +34 676 791 445</p>
+          </div>
+        </td></tr>
         <!-- Footer -->
         <tr><td style="background: ${BG_COLOR}; padding: 24px 40px; text-align: center;">
           <div style="margin-bottom: 16px;">
-            <a href="https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20vengo%20de%20un%20email" style="display: inline-block; padding: 10px 20px; background: #25D366; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">Contactar por WhatsApp</a>
+            <a href="https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20vengo%20de%20un%20email" style="display: inline-block; padding: 10px 20px; background: #25D366; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">Escribirme por WhatsApp</a>
           </div>
-          <p style="margin: 0; font-size: 12px; color: #94a3b8;">Marta Subliarte - Hecho con amor</p>
-          <p style="margin: 4px 0 0; font-size: 11px; color: #cbd5e1;">Si no esperabas este mensaje, puedes ignorarlo.</p>
+          <p style="margin: 0; font-size: 12px; color: #94a3b8;">Marta Subliarte &mdash; Hecho con amor</p>
+          <p style="margin: 4px 0 0; font-size: 11px; color: #cbd5e1;">Si no esperabas este mensaje, podes ignorarlo tranquilamente.</p>
         </td></tr>
       </table>
     </td></tr>
@@ -40,16 +50,24 @@ function ctaButton(text: string, url: string): string {
   return `<a href="${url}" style="display: inline-block; padding: 14px 32px; background: ${BRAND_COLOR}; color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: 700; font-size: 15px; margin: 8px 0;">${text}</a>`;
 }
 
+function accentButton(
+  text: string,
+  url: string,
+  bg = ACCENT_COLOR,
+): string {
+  return `<a href="${url}" style="display: inline-block; padding: 14px 28px; background: ${bg}; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 15px; margin: 4px;">${text}</a>`;
+}
+
 export const EmailTemplates = {
   welcomeRegistration(name: string): { subject: string; html: string } {
     return {
-      subject: 'Bienvenido/a a Marta Subliarte',
+      subject: `Bienvenido/a a la familia, ${name}!`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Bienvenido/a a Marta Subliarte. Estamos encantados de tenerte.</p>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Explora nuestro catálogo y descubre piezas únicas diseñadas con amor.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Me alegra mucho que estés acá. Cada pieza que creo tiene algo especial: <strong>tu historia</strong>.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Echale un vistazo al catálogo y si ves algo que te gusta o tenés una idea propia, no dudes en escribirme. Siempre podemos crear algo único juntas.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Explorar Catálogo', SITE_URL)}
+          ${ctaButton('Explorar el Catálogo', SITE_URL)}
         </div>
       `),
     };
@@ -60,15 +78,15 @@ export const EmailTemplates = {
     link: string,
   ): { subject: string; html: string } {
     return {
-      subject: 'Confirma tu cuenta en Marta Subliarte',
+      subject: 'Confirmá tu cuenta en Marta Subliarte',
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">¡Casi listo, ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Gracias por registrarte en Marta Subliarte. Para empezar a usar tu cuenta, por favor confirma tu dirección de correo electrónico haciendo clic en el siguiente botón:</p>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Casi listo, ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Gracias por registrarte. Solo falta un paso: confirmá tu email haciendo clic en el botón de abajo y ya estás adentro.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Confirmar Mi Cuenta', link)}
         </div>
-        <p style="font-size: 14px; color: #64748b; text-align: center;">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
-        <p style="font-size: 12px; color: #8b5cf6; text-align: center; word-break: break-all;">${link}</p>
+        <p style="font-size: 13px; color: #64748b; text-align: center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:</p>
+        <p style="font-size: 11px; color: ${ACCENT_COLOR}; text-align: center; word-break: break-all;">${link}</p>
       `),
     };
   },
@@ -78,11 +96,12 @@ export const EmailTemplates = {
     title: string,
   ): { subject: string; html: string } {
     return {
-      subject: `Recibimos tu solicitud: ${title}`,
+      subject: `Recibí tu solicitud: "${title}"`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Hemos recibido tu solicitud de presupuesto para <strong>"${title}"</strong>.</p>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Estamos revisando los detalles y pronto recibirás una propuesta personalizada.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Recibí tu solicitud de presupuesto para <strong>"${title}"</strong> y ya la estoy revisando.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">En cuanto tenga lista la propuesta te la envío. Generalmente tardo entre <strong>24 y 48 horas</strong>, pero si es algo más complejo te aviso.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Si mientras tanto se te ocurre algo más o querés agregar detalles, escribime sin drama.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Mi Perfil', SITE_URL + '/profile')}
         </div>
@@ -100,19 +119,20 @@ export const EmailTemplates = {
     const actionButtons =
       acceptUrl && rejectUrl
         ? `
-        <p style="font-size: 15px; font-weight: 600; color: #334155; margin: 0 0 16px;">¿Qué querés hacer?</p>
-        <div style="margin-bottom: 32px;">
-          <a href="${acceptUrl}" style="display: inline-block; background: #16a34a; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px; margin-right: 12px; margin-bottom: 8px;">Acepto el presupuesto</a>
-          <a href="${rejectUrl}" style="display: inline-block; background: #ffffff; color: #dc2626; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px; border: 2px solid #dc2626; margin-bottom: 8px;">Rechazar</a>
-        </div>`
-        : `<p style="font-size: 14px; color: #64748b;">Puedes aceptar o rechazar esta propuesta desde tu perfil.</p>`;
+        <p style="font-size: 15px; font-weight: 600; color: #334155; margin: 24px 0 16px; text-align: center;">¿Qué te parece? Podés responder directamente desde acá:</p>
+        <div style="text-align: center; margin-bottom: 32px;">
+          ${accentButton('Acepto el presupuesto', acceptUrl, '#16a34a')}
+          <a href="${rejectUrl}" style="display: inline-block; background: #ffffff; color: #dc2626; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px; border: 2px solid #dc2626; margin: 4px;">No, gracias</a>
+        </div>
+        <p style="font-size: 13px; color: #94a3b8; text-align: center;">Si preferís charlarlo antes de decidir, escribime por WhatsApp o respondé este email.</p>`
+        : `<p style="font-size: 14px; color: #64748b;">Podés aceptar o rechazar esta propuesta desde tu perfil.</p>`;
 
     return {
       subject: `Tu presupuesto para "${title}" está listo`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Buenas noticias: tu presupuesto para <strong>"${title}"</strong> está listo.</p>
-        <p style="font-size: 15px; line-height: 1.6; color: #334155;">Encontrarás todos los detalles en el PDF adjunto a este email.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Buenas noticias: tu presupuesto para <strong>"${title}"</strong> ya está listo.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Te adjunté el PDF con todos los detalles: precios, plazos y condiciones. También podés descargarlo acá abajo.</p>
         <div style="text-align: center; margin: 24px 0 32px;">
           ${ctaButton('Descargar Presupuesto PDF', pdfUrl)}
         </div>
@@ -133,17 +153,17 @@ export const EmailTemplates = {
       <tr>
         <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155;">${i.name}</td>
         <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155; text-align: center;">${i.quantity}</td>
-        <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155; text-align: right;">${i.price.toFixed(2)}€</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #334155; text-align: right;">${i.price.toFixed(2)} &euro;</td>
       </tr>
     `,
       )
       .join('');
 
     return {
-      subject: `Confirmación de pedido #${orderId.slice(0, 8)}`,
+      subject: `Pedido confirmado #${orderId.slice(0, 8)}`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Gracias ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido ha sido confirmado.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Tu pedido está confirmado y ya me pongo manos a la obra. Acá tenés el resumen:</p>
         <table width="100%" cellspacing="0" cellpadding="0" style="margin: 24px 0;">
           <tr style="background: ${BG_COLOR};">
             <th style="padding: 12px 0; text-align: left; font-size: 13px; color: #64748b;">Producto</th>
@@ -153,9 +173,10 @@ export const EmailTemplates = {
           ${itemRows}
           <tr>
             <td colspan="2" style="padding: 16px 0; font-weight: 700; font-size: 16px; color: ${BRAND_COLOR};">Total</td>
-            <td style="padding: 16px 0; font-weight: 700; font-size: 16px; color: ${BRAND_COLOR}; text-align: right;">${total.toFixed(2)}€</td>
+            <td style="padding: 16px 0; font-weight: 700; font-size: 16px; color: ${BRAND_COLOR}; text-align: right;">${total.toFixed(2)} &euro;</td>
           </tr>
         </table>
+        <p style="font-size: 15px; line-height: 1.7; color: #334155;">Te voy a ir avisando en cada paso: cuando esté en preparación, listo y enviado. Si tenés alguna duda, acá estoy.</p>
         <div style="text-align: center; margin: 24px 0;">
           ${ctaButton('Ver Mi Pedido', SITE_URL + '/profile')}
         </div>
@@ -169,15 +190,16 @@ export const EmailTemplates = {
     trackingNumber?: string,
   ): { subject: string; html: string } {
     const trackingHtml = trackingNumber
-      ? `<p style="font-size: 16px; line-height: 1.6; color: #334155;">Número de seguimiento: <strong>${trackingNumber}</strong></p>`
+      ? `<p style="font-size: 16px; line-height: 1.7; color: #334155;">Tu número de seguimiento es: <strong>${trackingNumber}</strong></p>`
       : '';
 
     return {
-      subject: `Tu pedido #${orderId.slice(0, 8)} ha sido enviado`,
+      subject: `Tu pedido #${orderId.slice(0, 8)} ya está en camino!`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya está en camino.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya salió y está viajando hacia vos.</p>
         ${trackingHtml}
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Calculá recibirlo en los próximos <strong>2-5 días hábiles</strong>. Si tarda un poquito más, no te preocupes y escribime.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Mi Pedido', SITE_URL + '/profile')}
         </div>
@@ -190,11 +212,11 @@ export const EmailTemplates = {
     orderId: string,
   ): { subject: string; html: string } {
     return {
-      subject: `Tu pedido #${orderId.slice(0, 8)} ha sido entregado`,
+      subject: `Tu pedido #${orderId.slice(0, 8)} fue entregado!`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ha sido entregado.</p>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Esperamos que disfrutes tu compra. Si tienes algún problema, no dudes en contactarnos.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya fue entregado. Espero que te encante!</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Si tenés algún problema o querés contarme qué te pareció, me encantaría saberlo. Y si te gustó... un fotito no viene mal para el portfolio, eh!</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Mi Perfil', SITE_URL + '/profile')}
         </div>
@@ -204,10 +226,11 @@ export const EmailTemplates = {
 
   orderReady(name: string, orderId: string): { subject: string; html: string } {
     return {
-      subject: `Tu pedido #${orderId.slice(0, 8)} está listo`,
+      subject: `Tu pedido #${orderId.slice(0, 8)} está listo!`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> está terminado y listo para ser enviado.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya está terminado y quedó hermoso. Lo estoy preparando para el envío.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Te aviso apenas salga en camino hacia vos.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Mi Pedido', SITE_URL + '/profile')}
         </div>
@@ -222,8 +245,8 @@ export const EmailTemplates = {
     return {
       subject,
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Notificación de Admin</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">${message}</p>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Notificación del Sistema</h2>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">${message}</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ir al Panel de Admin', SITE_URL + '/admin')}
         </div>
@@ -238,15 +261,16 @@ export const EmailTemplates = {
   ): { subject: string; html: string } {
     const pdfSection = pdfUrl
       ? `<div style="text-align: center; margin: 24px 0;">
-          ${ctaButton('Ver solicitud PDF', pdfUrl)}
+          ${ctaButton('Ver tu solicitud en PDF', pdfUrl)}
         </div>`
       : '';
     return {
-      subject: `Solicitud recibida: ${title}`,
+      subject: `Recibí tu solicitud: "${title}"`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Hemos recibido tu solicitud de presupuesto para <strong>"${title}"</strong>.</p>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Será revisado en <strong>24-48 horas</strong> y recibirás una propuesta personalizada en breve.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Recibí tu solicitud de presupuesto para <strong>"${title}"</strong> y ya la tengo en carpeta.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">La voy a revisar con calma y en <strong>24-48 horas</strong> te envío una propuesta personalizada con todo el detalle.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Mientras tanto, si se te ocurre algo más, escribime con total confianza.</p>
         ${pdfSection}
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Mi Perfil', SITE_URL + '/profile')}
@@ -261,17 +285,17 @@ export const EmailTemplates = {
   ): { subject: string; html: string } {
     const pdfSection = pdfUrl
       ? `<div style="text-align: center; margin: 24px 0;">
-          ${ctaButton('Ver PDF de solicitud', pdfUrl)}
+          ${ctaButton('Ver PDF de la solicitud', pdfUrl)}
         </div>`
       : '';
     return {
-      subject: `Nueva solicitud de presupuesto — ${clientName}`,
+      subject: `Nueva solicitud de presupuesto de ${clientName}`,
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Nueva solicitud</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;"><strong>${clientName}</strong> ha enviado una nueva solicitud de presupuesto.</p>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Nueva solicitud!</h2>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;"><strong>${clientName}</strong> envió una nueva solicitud de presupuesto. Revisala y prepará la cotización.</p>
         ${pdfSection}
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Gestionar en Panel Admin', SITE_URL + '/admin')}
+          ${ctaButton('Gestionar en el Panel', SITE_URL + '/admin')}
         </div>
       `),
     };
@@ -279,11 +303,11 @@ export const EmailTemplates = {
 
   budgetAccepted(): { subject: string; html: string } {
     return {
-      subject: 'Tu presupuesto fue aceptado — ¡Empezamos!',
+      subject: 'Aceptaste el presupuesto! Empezamos',
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">¡Gracias por confiar en nosotras!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Has aceptado tu presupuesto. Tu pedido está ahora <strong>en preparación</strong>.</p>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Te avisaremos en cuanto esté listo. Si tienes dudas, no dudes en contactarnos por WhatsApp.</p>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Gracias por confiar en mí!</h2>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Aceptaste el presupuesto y eso me pone contentísima. Tu pedido ya está <strong>en preparación</strong>.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Te voy a ir avisando de cada avance. Si en algún momento querés cambiar algo o tenés dudas, no dudes en escribirme.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Mi Perfil', SITE_URL + '/profile')}
         </div>
@@ -293,13 +317,13 @@ export const EmailTemplates = {
 
   budgetRejected(): { subject: string; html: string } {
     return {
-      subject: 'Nos vemos la próxima — Marta Subliarte',
+      subject: 'Sin problema! Seguimos en contacto',
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Entendemos tu decisión</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Has rechazado el presupuesto. No te preocupes — <strong>seguimos disponibles para volver a presupuestarte</strong> cuando lo necesites.</p>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Si quieres ajustar algo o tienes preguntas, escríbenos por WhatsApp.</p>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Entiendo tu decisión</h2>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">No te preocupes para nada. Si en algún momento querés que revisemos el presupuesto, lo ajustemos o creemos algo diferente, acá estoy.</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Siempre es un gusto charlar con vos. Hasta la próxima!</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Contactar por WhatsApp', `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20quiero%20revisar%20el%20presupuesto`)}
+          ${ctaButton('Escribirme por WhatsApp', `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20quiero%20revisar%20el%20presupuesto`)}
         </div>
       `),
     };
@@ -315,25 +339,25 @@ export const EmailTemplates = {
     const discountText =
       discountType === 'percentage'
         ? `${discountValue}% de descuento`
-        : `${discountValue}€ de descuento`;
+        : `${discountValue}\u20AC de descuento`;
 
     const expiryLine = expiryDate
       ? `<p style="font-size: 14px; color: #64748b; margin: 8px 0 0;">Válido hasta: ${new Date(expiryDate).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</p>`
       : '';
 
     return {
-      subject: `¡Tenemos un regalo para ti, ${name}!`,
+      subject: `Tengo un regalo para vos, ${name}!`,
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">¡Hola ${name}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Como agradecimiento especial, te enviamos este cupón exclusivo:</p>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${name}!</h2>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Como agradecimiento especial por ser parte de esta comunidad, te quiero regalar un cupón exclusivo:</p>
         <div style="text-align: center; margin: 32px 0; padding: 24px; border: 2px dashed ${BRAND_COLOR}; border-radius: 12px; background: #f8fafc;">
           <p style="font-size: 32px; font-weight: 900; letter-spacing: 4px; color: ${BRAND_COLOR}; margin: 0;">${code}</p>
           <p style="font-size: 18px; font-weight: 700; color: #334155; margin: 8px 0 0;"><strong>${discountText}</strong></p>
           ${expiryLine}
         </div>
-        <p style="font-size: 15px; line-height: 1.6; color: #64748b; text-align: center;">Usá el código al finalizar tu compra.</p>
+        <p style="font-size: 15px; line-height: 1.7; color: #64748b; text-align: center;">Usá el código al finalizar tu compra y listo.</p>
         <div style="text-align: center; margin: 32px 0;">
-          ${ctaButton('Ir a la tienda', SITE_URL)}
+          ${ctaButton('Ir a la Tienda', SITE_URL)}
         </div>
       `),
     };
@@ -348,13 +372,14 @@ export const EmailTemplates = {
         ? messagePreview.slice(0, 200) + '...'
         : messagePreview;
     return {
-      subject: 'Tenés una nueva respuesta — Marta Subliarte',
+      subject: 'Tenés una nueva respuesta de Marta',
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${clientName}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Marta te respondió en tu conversación:</p>
-        <div style="background: ${BG_COLOR}; border-left: 4px solid ${BRAND_COLOR}; padding: 16px; margin: 16px 0; border-radius: 4px;">
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Te respondí en tu conversación:</p>
+        <div style="background: ${BG_COLOR}; border-left: 4px solid ${ACCENT_COLOR}; padding: 16px; margin: 16px 0; border-radius: 4px;">
           <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0;">${truncated}</p>
         </div>
+        <p style="font-size: 15px; line-height: 1.7; color: #64748b;">Entrá a tu perfil para ver el mensaje completo y seguir la charla.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Conversación', SITE_URL + '/profile')}
         </div>
@@ -368,17 +393,18 @@ export const EmailTemplates = {
     proposedPrice: number,
   ): { subject: string; html: string } {
     return {
-      subject: 'Respuesta a tu solicitud personalizada — Marta Subliarte',
+      subject: 'Respuesta a tu solicitud personalizada',
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${clientName}!</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">Hemos revisado tu solicitud personalizada y te tenemos una propuesta:</p>
-        <div style="background: ${BG_COLOR}; border-left: 4px solid ${BRAND_COLOR}; padding: 16px; margin: 16px 0; border-radius: 4px;">
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">Revisé tu solicitud personalizada y te cuento lo que podemos hacer:</p>
+        <div style="background: ${BG_COLOR}; border-left: 4px solid ${ACCENT_COLOR}; padding: 16px; margin: 16px 0; border-radius: 4px;">
           <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0;">${adminResponse}</p>
         </div>
         <div style="text-align: center; margin: 24px 0; padding: 16px; background: ${BG_COLOR}; border-radius: 8px;">
           <p style="font-size: 14px; color: #64748b; margin: 0 0 4px;">Precio propuesto</p>
           <p style="font-size: 28px; font-weight: 900; color: ${BRAND_COLOR}; margin: 0;">${proposedPrice.toFixed(2)} EUR</p>
         </div>
+        <p style="font-size: 15px; line-height: 1.7; color: #334155; text-align: center;">Si te interesa, respondé este email o escribime por WhatsApp y lo cerramos.</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver Mi Solicitud', SITE_URL + '/profile')}
         </div>
@@ -396,15 +422,17 @@ export const EmailTemplates = {
       ? `Nuevo producto: ${productName}`
       : `Actualización de precio: ${productName}`;
     const description = isNew
-      ? `Acabamos de agregar <strong>"${productName}"</strong> a nuestro catálogo. ¡No te lo pierdas!`
-      : `El precio de <strong>"${productName}"</strong> se actualizó. Revisá las novedades en nuestra tienda.`;
+      ? `Acabo de agregar <strong>"${productName}"</strong> al catálogo. Dale un vistazo, creo que te va a encantar!`
+      : `Actualicé el precio de <strong>"${productName}"</strong>. Pasate por la tienda a ver las novedades.`;
 
     return {
-      subject: '¡Novedades en Marta Subliarte!',
+      subject: isNew
+        ? `Nuevo en la tienda: ${productName}`
+        : `Novedad sobre ${productName}`,
       html: baseTemplate(`
         <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${subscriberName || 'suscriptor/a'}!</h2>
         <h3 style="color: #334155; font-size: 18px; margin: 0 0 12px;">${headline}</h3>
-        <p style="font-size: 16px; line-height: 1.6; color: #334155;">${description}</p>
+        <p style="font-size: 16px; line-height: 1.7; color: #334155;">${description}</p>
         <div style="text-align: center; margin: 32px 0;">
           ${ctaButton('Ver en la Tienda', SITE_URL)}
         </div>

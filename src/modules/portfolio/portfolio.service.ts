@@ -167,4 +167,45 @@ export class PortfolioService {
       );
     }
   }
+
+  /**
+   * Admin: save synced items (deduplicating by URL)
+   */
+  async saveSyncedItems(items: Array<{ title: string, description: string, image_url: string, source: string }>): Promise<number> {
+    if (!items || items.length === 0) return 0;
+    
+    let addedCount = 0;
+    const client = this.supabaseService.getAdminClient();
+
+    for (const item of items) {
+      // Check if URL exists
+      const { data: existing } = await client
+        .from('portfolio_items')
+        .select('id')
+        .eq('image_url', item.image_url)
+        .limit(1);
+
+      if (!existing || existing.length === 0) {
+        // Build portfolio payload
+        const { error } = await client
+          .from('portfolio_items')
+          .insert({
+            title: item.title,
+            description: item.description,
+            image_url: item.image_url,
+            category: item.source, // Uses category to store source
+            published: true, // Publish immediately
+            display_order: 0
+          });
+          
+        if (!error) {
+          addedCount++;
+        } else {
+          this.logger.warn(`Failed to insert synced item ${item.image_url}: ${error.message}`);
+        }
+      }
+    }
+    
+    return addedCount;
+  }
 }

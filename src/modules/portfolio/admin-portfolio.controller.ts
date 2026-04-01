@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { PortfolioService } from './portfolio.service';
+import { SocialSyncService } from './social-sync.service';
 import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
 import { UpdatePortfolioItemDto } from './dto/update-portfolio-item.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -28,7 +29,10 @@ import type { DbPortfolioItem } from '../../common/interfaces/database.interface
 @Controller('admin/portfolio')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
 export class AdminPortfolioController {
-  constructor(private readonly portfolioService: PortfolioService) {}
+  constructor(
+    private readonly portfolioService: PortfolioService,
+    private readonly socialSyncService: SocialSyncService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Listar todo el portfolio (admin)' })
@@ -66,5 +70,26 @@ export class AdminPortfolioController {
   async remove(@Param('id') id: string): Promise<{ message: string }> {
     await this.portfolioService.remove(id);
     return { message: 'Elemento de portfolio eliminado' };
+  }
+
+  @Post('sync/:platform')
+  @ApiOperation({ summary: 'Sincronizar posts de Instagram o TikTok' })
+  @ApiResponse({ status: 200, description: 'Posts sincronizados' })
+  async syncSocial(@Param('platform') platform: string): Promise<{ message: string, count: number }> {
+    let newItems: any[] = [];
+    if (platform === 'instagram') {
+      newItems = await this.socialSyncService.syncInstagram();
+    } else if (platform === 'tiktok') {
+      newItems = await this.socialSyncService.syncTikTok();
+    } else {
+      throw new Error('Platform not supported for sync');
+    }
+
+    const added = await this.portfolioService.saveSyncedItems(newItems);
+    
+    return { 
+      message: `Sincronización de ${platform} completada exitosamente.`,
+      count: added 
+    };
   }
 }

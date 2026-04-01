@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
@@ -11,6 +11,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 @Injectable()
 export class SiteConfigService {
+  private readonly logger = new Logger(SiteConfigService.name);
   private cache = new Map<string, CacheEntry>();
   private allConfigCache: { data: DbSiteConfig[]; cachedAt: number } | null =
     null;
@@ -61,9 +62,8 @@ export class SiteConfigService {
       .maybeSingle();
 
     if (error) {
-      throw new InternalServerErrorException(
-        `Error al obtener configuración (${key}): ${error.message}`,
-      );
+      this.logger.warn(`Error al obtener configuración (${key}): ${error.message}`);
+      return null;
     }
 
     const value = data?.value ?? null;

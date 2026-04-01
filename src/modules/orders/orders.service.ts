@@ -162,10 +162,15 @@ export class OrdersService {
     }
 
     // 2. Calculate total server-side
-    const subtotal = dto.items.reduce(
+    let subtotal = dto.items.reduce(
       (acc, item) => acc + (priceMap.get(item.productId) ?? 0) * item.quantity,
       0,
     );
+
+    // Apply Premium wrap charge
+    if (dto.wants_gift_wrap) {
+      subtotal += 3.50;
+    }
 
     // 3. Apply coupon if provided
     let discountAmount = 0;
@@ -201,6 +206,15 @@ export class OrdersService {
     if (dto.notes) {
       insertData.customer_notes = dto.notes;
     }
+    
+    // Concatenate premium details into notes since they might not have formal columns
+    let extendedNotes = (dto.notes ?? '') as string;
+    if (dto.wants_gift_wrap) extendedNotes += ` [Envoltorio VIP: Sí]`;
+    if (dto.multimedia_qr_url) extendedNotes += ` [Video QR: ${dto.multimedia_qr_url}]`;
+    if (extendedNotes.trim()) {
+      insertData.customer_notes = extendedNotes.trim();
+    }
+
     if (dto.couponCode) {
       insertData.coupon_code = dto.couponCode;
     }

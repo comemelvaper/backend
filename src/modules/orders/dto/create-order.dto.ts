@@ -115,4 +115,16 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(500)
   gift_message?: string;
+  @ApiPropertyOptional({
+    description: 'Booleano que indica si se pagó opción de regalo VIP',
+  })
+  @IsOptional()
+  wants_gift_wrap?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Enlace al video del QR multimedia',
+  })
+  @IsOptional()
+  @IsString()
+  multimedia_qr_url?: string;
 }

@@ -10,7 +10,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { WishlistService } from './wishlist.service';
+import { WishlistService, WishlistItem } from './wishlist.service';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 
 interface AuthenticatedRequest {
@@ -28,7 +28,7 @@ export class WishlistController {
   @Get()
   @ApiOperation({ summary: 'Obtener lista de deseos del usuario' })
   @ApiResponse({ status: 200, description: 'Lista de deseos del usuario' })
-  async getWishlist(@Req() req: AuthenticatedRequest) {
+  async getWishlist(@Req() req: AuthenticatedRequest): Promise<WishlistItem[]> {
     return this.wishlistService.getWishlist(req.user.id);
   }
 
@@ -41,7 +41,7 @@ export class WishlistController {
   async addToWishlist(
     @Param('productId') productId: string,
     @Req() req: AuthenticatedRequest,
-  ) {
+  ): Promise<WishlistItem> {
     return this.wishlistService.addToWishlist(req.user.id, productId);
   }
 

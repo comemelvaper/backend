@@ -27,7 +27,9 @@ export class ReviewsController {
   @Get(':productId')
   @ApiOperation({ summary: 'Obtener reseñas de un producto (público)' })
   @ApiResponse({ status: 200, description: 'Lista de reseñas del producto' })
-  async getReviews(@Param('productId') productId: string): Promise<ProductReview[]> {
+  async getReviews(
+    @Param('productId') productId: string,
+  ): Promise<ProductReview[]> {
     return this.reviewsService.getReviewsByProduct(productId);
   }
 
@@ -39,7 +41,7 @@ export class ReviewsController {
     @Param('productId') productId: string,
     @Body() dto: CreateReviewDto,
     @Req() req: AuthenticatedRequest,
-  ) {
+  ): Promise<ProductReview> {
     return this.reviewsService.submitReview(
       productId,
       req.user.id,
@@ -58,7 +60,7 @@ export class ReviewsController {
   async getMyReview(
     @Param('productId') productId: string,
     @Req() req: AuthenticatedRequest,
-  ) {
+  ): Promise<ProductReview> {
     return this.reviewsService.getUserReviewForProduct(productId, req.user.id);
   }
 }

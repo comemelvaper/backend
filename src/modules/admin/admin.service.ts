@@ -257,6 +257,93 @@ export class AdminService {
   }
 
   /**
+   * Dashboard KPIs: Revenue comparativo, órdenes y budgets pendientes.
+   * Ejecuta todas las queries en paralelo para minimizar latencia.
+   */
+  async getDashboardKpis(): Promise<{
+    revenueThisMonth: number;
+    revenueLastMonth: number;
+    revenueGrowth: string | null;
+    ordersThisMonth: number;
+    ordersLastMonth: number;
+    pendingBudgets: number;
+    pendingOrders: number;
+  }> {
+    const client = this.supabaseService.getAdminClient();
+    const now = new Date();
+    const startOfMonth = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      1,
+    ).toISOString();
+    const startOfLastMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() - 1,
+      1,
+    ).toISOString();
+    const endOfLastMonth = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      0,
+      23,
+      59,
+      59,
+    ).toISOString();
+
+    const [ordersThisMonth, ordersLastMonth, pendingBudgets, pendingOrders] =
+      await Promise.all([
+        client
+          .from('orders')
+          .select('total_amount', { count: 'exact' })
+          .gte('created_at', startOfMonth)
+          .neq('status', 'cancelled'),
+        client
+          .from('orders')
+          .select('total_amount', { count: 'exact' })
+          .gte('created_at', startOfLastMonth)
+          .lte('created_at', endOfLastMonth)
+          .neq('status', 'cancelled'),
+        client
+          .from('work_entries')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'pending'),
+        client
+          .from('orders')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'pending'),
+      ]);
+
+    const revenueThisMonth =
+      (ordersThisMonth.data ?? []).reduce(
+        (sum, o) => sum + ((o.total_amount as number) || 0),
+        0,
+      );
+    const revenueLastMonth =
+      (ordersLastMonth.data ?? []).reduce(
+        (sum, o) => sum + ((o.total_amount as number) || 0),
+        0,
+      );
+
+    const revenueGrowth =
+      revenueLastMonth > 0
+        ? (
+            ((revenueThisMonth - revenueLastMonth) / revenueLastMonth) *
+            100
+          ).toFixed(1)
+        : null;
+
+    return {
+      revenueThisMonth,
+      revenueLastMonth,
+      revenueGrowth,
+      ordersThisMonth: ordersThisMonth.count ?? 0,
+      ordersLastMonth: ordersLastMonth.count ?? 0,
+      pendingBudgets: pendingBudgets.count ?? 0,
+      pendingOrders: pendingOrders.count ?? 0,
+    };
+  }
+
+  /**
    * Sube una imagen al bucket de productos usando el rol de administrador.
    */
   async uploadImage(file: Express.Multer.File): Promise<string> {

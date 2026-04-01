@@ -275,6 +275,44 @@ export class NotificationsService {
     await this.emailQueue.enqueue(email, subject, html);
   }
 
+  async sendDisputeEmail(data: {
+    orderId: string;
+    reference: string;
+    userId: string;
+    reason: string;
+    description: string;
+  }): Promise<void> {
+    const reasonLabels: Record<string, string> = {
+      not_received: 'No recibió el pedido',
+      damaged: 'Llegó dañado',
+      wrong_item: 'Producto incorrecto',
+      quality: 'Problema de calidad',
+      other: 'Otro',
+    };
+
+    const emails = await this.getAdminEmails();
+    if (emails.length === 0) {
+      this.logger.warn('sendDisputeEmail: no admin emails configured — skipping');
+      return;
+    }
+
+    const subject = `⚠️ Reclamación pedido ${data.reference}`;
+    const html = `
+      <h2>Nueva reclamación recibida</h2>
+      <p><strong>Pedido:</strong> ${data.reference}</p>
+      <p><strong>ID:</strong> ${data.orderId}</p>
+      <p><strong>Usuario:</strong> ${data.userId}</p>
+      <p><strong>Motivo:</strong> ${reasonLabels[data.reason] ?? data.reason}</p>
+      <p><strong>Descripción:</strong></p>
+      <p>${data.description}</p>
+    `;
+
+    for (const email of emails) {
+      this.logger.log(`Encolando reclamación de pedido ${data.reference} para: ${email}`);
+      await this.emailQueue.enqueue(email, subject, html);
+    }
+  }
+
   async sendAdminNotification(message: string): Promise<void> {
     const emails = await this.getAdminEmails();
     if (emails.length === 0) {

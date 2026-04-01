@@ -428,6 +428,39 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  /**
+   * Valida un token de Supabase OAuth (Google/Apple) y devuelve sesión + perfil.
+   * El perfil ya fue creado por el trigger handle_new_user en Supabase.
+   * Este método solo valida el token y obtiene los datos para setear la cookie.
+   */
+  async socialSignIn(accessToken: string): Promise<AuthResult> {
+    const client = this.supabaseService.getClient();
+
+    const { data, error } = await client.auth.getUser(accessToken);
+    if (error || !data.user) {
+      this.logger.warn(`Social login failed: ${error?.message ?? 'no user'}`);
+      throw new UnauthorizedException('Token OAuth inválido o expirado');
+    }
+
+    const user = data.user;
+    const profile = await this.getUserProfile(user.id);
+
+    this.logger.log(`Social login exitoso para: ${user.email} (${user.app_metadata?.provider})`);
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        email_confirmed_at: user.email_confirmed_at,
+      },
+      session: {
+        access_token: accessToken,
+        expires_at: undefined,
+      },
+      profile: { ...profile, totp_secret: null, backup_codes: null },
+    };
+  }
+
   async register(dto: RegisterDto): Promise<SignUpResult> {
     return this.signUp(dto);
   }

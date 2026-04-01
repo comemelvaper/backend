@@ -77,35 +77,39 @@ export class PdfService {
   private addHeader(doc: PDFKit.PDFDocument): void {
     const pageW = doc.page.width;
 
-    // Elegant brand header
+    // Decorative top accent bar
+    doc.rect(0, 0, pageW, 6).fill(BRAND_ACCENT);
+
+    // Brand name
     doc
-      .fontSize(28)
+      .fontSize(30)
       .font('Helvetica-Bold')
       .fillColor(BRAND_PRIMARY)
-      .text(BUSINESS_NAME.toUpperCase(), 50, 36, { align: 'center' });
+      .text(BUSINESS_NAME.toUpperCase(), 50, 22, { align: 'center' });
 
+    // Tagline
     doc
-      .fontSize(10)
-      .font('Helvetica')
+      .fontSize(9.5)
+      .font('Helvetica-Oblique')
       .fillColor(TEXT_MUTED)
-      .text(BUSINESS_TAGLINE, 50, 68, { align: 'center' });
+      .text(BUSINESS_TAGLINE, 50, 58, { align: 'center' });
 
-    // Accent line
+    // Decorative accent line below tagline
     doc
-      .moveTo(50, 88)
-      .lineTo(pageW - 50, 88)
+      .moveTo(50, 78)
+      .lineTo(pageW - 50, 78)
       .strokeColor(BRAND_ACCENT)
-      .lineWidth(2)
+      .lineWidth(1.5)
       .stroke();
 
     // Business contact info bar
-    const contactY = 96;
+    const contactY = 85;
     doc
-      .fontSize(8)
+      .fontSize(7.5)
       .font('Helvetica')
       .fillColor(TEXT_LIGHT)
       .text(
-        `${BUSINESS_URL}  |  ${BUSINESS_PHONE}  |  ${BUSINESS_EMAIL}`,
+        `${BUSINESS_URL}  ·  ${BUSINESS_PHONE}  ·  ${BUSINESS_EMAIL}`,
         50,
         contactY,
         { align: 'center', width: pageW - 100 },
@@ -154,45 +158,74 @@ export class PdfService {
   }
 
   private addSignature(doc: PDFKit.PDFDocument, y: number): number {
-    // Decorative line
     const centerX = doc.page.width / 2;
+
+    // Rose petal decorative lines flanking the text
     doc
-      .moveTo(centerX - 60, y)
-      .lineTo(centerX + 60, y)
+      .moveTo(centerX - 80, y)
+      .lineTo(centerX - 10, y)
       .strokeColor(BRAND_ROSE)
-      .lineWidth(1)
+      .lineWidth(0.8)
+      .stroke();
+    doc
+      .moveTo(centerX + 10, y)
+      .lineTo(centerX + 80, y)
+      .strokeColor(BRAND_ROSE)
+      .lineWidth(0.8)
       .stroke();
 
-    y += 12;
+    // Small rose diamond ornament
+    doc.circle(centerX, y, 2.5).fillColor(BRAND_ROSE).fill();
+
+    y += 14;
     doc
-      .fontSize(12)
+      .fontSize(13)
       .font('Helvetica-Oblique')
       .fillColor(BRAND_ACCENT)
       .text('Con cariño, Marta', 50, y, { align: 'center' });
 
-    return y + 24;
-  }
-
-  private addFooter(doc: PDFKit.PDFDocument): void {
-    const bottomY = doc.page.height - 60;
-    const pageW = doc.page.width;
-
-    // Footer line
-    doc
-      .moveTo(50, bottomY)
-      .lineTo(pageW - 50, bottomY)
-      .strokeColor(BORDER_COLOR)
-      .lineWidth(0.5)
-      .stroke();
-
+    y += 18;
     doc
       .fontSize(8)
       .font('Helvetica')
       .fillColor(TEXT_LIGHT)
+      .text('Gracias por confiar en Marta Subliarte', 50, y, {
+        align: 'center',
+        width: doc.page.width - 100,
+      });
+
+    return y + 20;
+  }
+
+  private addFooter(doc: PDFKit.PDFDocument): void {
+    const bottomY = doc.page.height - 52;
+    const pageW = doc.page.width;
+
+    // Thin accent line above footer
+    doc
+      .moveTo(50, bottomY)
+      .lineTo(pageW - 50, bottomY)
+      .strokeColor(BRAND_ACCENT)
+      .lineWidth(0.75)
+      .stroke();
+
+    doc
+      .fontSize(7.5)
+      .font('Helvetica-Bold')
+      .fillColor(TEXT_MUTED)
+      .text(BUSINESS_NAME, 50, bottomY + 7, {
+        align: 'center',
+        width: pageW - 100,
+      });
+
+    doc
+      .fontSize(7)
+      .font('Helvetica')
+      .fillColor(TEXT_LIGHT)
       .text(
-        `${BUSINESS_NAME} — Regalos personalizados con amor | ${BUSINESS_URL}`,
+        `${BUSINESS_URL}  ·  ${BUSINESS_EMAIL}  ·  ${BUSINESS_PHONE}`,
         50,
-        bottomY + 8,
+        bottomY + 20,
         { align: 'center', width: pageW - 100 },
       );
   }

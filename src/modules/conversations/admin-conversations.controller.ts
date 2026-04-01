@@ -36,6 +36,14 @@ interface AuthenticatedRequest {
 export class AdminConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 
+  @Get('unread-count')
+  @ApiOperation({ summary: 'Contar mensajes no leídos de usuarios (admin)' })
+  @ApiResponse({ status: 200, description: 'Cantidad de mensajes no leídos' })
+  async getUnreadCount(): Promise<{ count: number }> {
+    const count = await this.conversationsService.getAdminUnreadCount();
+    return { count };
+  }
+
   @Get()
   @ApiOperation({ summary: 'Listar todas las conversaciones (admin)' })
   @ApiResponse({ status: 200, description: 'Lista de conversaciones' })

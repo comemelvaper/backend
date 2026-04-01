@@ -169,7 +169,7 @@ export class OrdersService {
 
     // Apply Premium wrap charge
     if (dto.wants_gift_wrap) {
-      subtotal += 3.50;
+      subtotal += 3.5;
     }
 
     // 3. Apply coupon if provided
@@ -206,11 +206,12 @@ export class OrdersService {
     if (dto.notes) {
       insertData.customer_notes = dto.notes;
     }
-    
+
     // Concatenate premium details into notes since they might not have formal columns
     let extendedNotes = (dto.notes ?? '') as string;
     if (dto.wants_gift_wrap) extendedNotes += ` [Envoltorio VIP: Sí]`;
-    if (dto.multimedia_qr_url) extendedNotes += ` [Video QR: ${dto.multimedia_qr_url}]`;
+    if (dto.multimedia_qr_url)
+      extendedNotes += ` [Video QR: ${dto.multimedia_qr_url}]`;
     if (extendedNotes.trim()) {
       insertData.customer_notes = extendedNotes.trim();
     }
@@ -635,5 +636,46 @@ export class OrdersService {
       data: sanitizeOrders(data as DbOrder[]),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  /**
+   * Genera el contenido CSV de todos los pedidos para exportación.
+   * Incluye BOM UTF-8 para compatibilidad con Excel.
+   */
+  async exportOrdersCsv(): Promise<string> {
+    const client = this.supabaseService.getAdminClient();
+    const { data: orders, error } = await client
+      .from('orders')
+      .select(
+        'id, status, total_amount, created_at, full_name, email, phone, address',
+      )
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      this.logger.error(`Error exporting orders CSV: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al exportar los pedidos. Intentá de nuevo.',
+      );
+    }
+
+    const rows = [
+      ['ID', 'Estado', 'Total', 'Fecha', 'Cliente', 'Email', 'Teléfono', 'Dirección'].join(','),
+      ...(orders ?? []).map((o) =>
+        [
+          o.id,
+          o.status,
+          o.total_amount,
+          new Date(o.created_at as string).toLocaleDateString('es-ES'),
+          o.full_name || '',
+          o.email || '',
+          o.phone || '',
+          o.address || '',
+        ]
+          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+          .join(','),
+      ),
+    ].join('\n');
+
+    return '\uFEFF' + rows;
   }
 }

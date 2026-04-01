@@ -3,6 +3,7 @@ import {
   IsOptional,
   IsString,
   IsArray,
+  IsUUID,
   Min,
   Max,
   MaxLength,
@@ -11,6 +12,10 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateReviewDto {
+  @ApiProperty({ description: 'UUID del producto a reseñar' })
+  @IsUUID('4', { message: 'productId debe ser un UUID válido' })
+  productId: string;
+
   @ApiProperty({ description: 'Puntuación (1-5)', minimum: 1, maximum: 5 })
   @IsNumber({}, { message: 'La puntuación debe ser un número' })
   @Min(1, { message: 'La puntuación mínima es 1' })
@@ -36,4 +41,13 @@ export class CreateReviewDto {
   @IsString({ each: true, message: 'Cada foto debe ser una URL válida' })
   @ArrayMaxSize(3, { message: 'Se permiten máximo 3 fotos' })
   photos?: string[];
+}
+
+export class AdminReplyDto {
+  @ApiProperty({ description: 'Respuesta del administrador a la reseña' })
+  @IsString({ message: 'La respuesta debe ser texto' })
+  @MaxLength(500, {
+    message: 'La respuesta no puede superar los 500 caracteres',
+  })
+  reply: string;
 }

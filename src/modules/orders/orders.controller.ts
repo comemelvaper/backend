@@ -5,12 +5,16 @@ import {
   Patch,
   Body,
   Req,
+  Res,
   Query,
   Param,
   UseGuards,
+  NotFoundException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PaymentIntentDto } from './dto/payment-intent.dto';
@@ -39,7 +43,10 @@ interface PaymentIntentResponse {
 @ApiTags('Orders')
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   /**
    * Obtiene los pedidos del usuario logueado.
@@ -110,6 +117,43 @@ export class OrdersController {
       req.user.id,
     );
     return { clientSecret };
+  }
+
+  @Post(':id/disputes')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Reportar un problema con un pedido' })
+  @ApiResponse({ status: 201, description: 'Reclamación recibida' })
+  async reportDispute(
+    @Param('id') orderId: string,
+    @Body() body: { reason: string; description: string },
+    @Req() req: AuthenticatedRequest,
+  ): Promise<{ message: string }> {
+    const order = await this.ordersService.findOrderById(orderId, req.user.id);
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+
+    await this.notificationsService.sendDisputeEmail({
+      orderId,
+      reference: order.id.slice(0, 8),
+      userId: req.user.id,
+      reason: body.reason,
+      description: body.description,
+    });
+
+    return { message: 'Reclamación recibida. Te contactaremos en menos de 24 horas.' };
+  }
+
+  @Get('admin/export/csv')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Exportar todos los pedidos como CSV (admin)' })
+  @ApiResponse({ status: 200, description: 'Archivo CSV generado' })
+  async exportOrdersCsv(@Res() res: Response): Promise<void> {
+    const csvContent = await this.ordersService.exportOrdersCsv();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="pedidos-marta.csv"',
+    );
+    res.send(csvContent);
   }
 
   @Patch(':id/status')

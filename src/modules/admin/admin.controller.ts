@@ -63,6 +63,21 @@ export class AdminController {
     private readonly uploadService: UploadService,
   ) {}
 
+  @Get('dashboard/kpis')
+  @ApiOperation({ summary: 'KPIs de revenue, pedidos y budgets (admin)' })
+  @ApiResponse({ status: 200, description: 'KPIs del mes actual vs mes anterior' })
+  async getDashboardKpis(): Promise<{
+    revenueThisMonth: number;
+    revenueLastMonth: number;
+    revenueGrowth: string | null;
+    ordersThisMonth: number;
+    ordersLastMonth: number;
+    pendingBudgets: number;
+    pendingOrders: number;
+  }> {
+    return this.adminService.getDashboardKpis();
+  }
+
   @Get('customers')
   @ApiOperation({ summary: 'Listar todos los clientes (admin, paginado)' })
   @ApiResponse({ status: 200, description: 'Lista de clientes' })

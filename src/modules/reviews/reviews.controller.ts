@@ -2,15 +2,19 @@ import {
   Controller,
   Get,
   Post,
+  Put,
+  Delete,
   Body,
   Param,
   Req,
   UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { ReviewsService, ProductReview } from './reviews.service';
-import { CreateReviewDto } from './dto/create-review.dto';
-import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
+import { ReviewsService, ProductReview, AdminReview } from './reviews.service';
+import { CreateReviewDto, AdminReplyDto } from './dto/create-review.dto';
+import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 
 interface AuthenticatedRequest {
   user: {
@@ -19,48 +23,127 @@ interface AuthenticatedRequest {
   };
 }
 
+// ─── Public controller ───────────────────────────────────────────────────────
+
 @ApiTags('Reviews')
 @Controller('reviews')
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
-  @Get(':productId')
-  @ApiOperation({ summary: 'Obtener reseñas de un producto (público)' })
+  /**
+   * GET /reviews/product/:productId
+   * Devuelve las reseñas aprobadas de un producto con el nombre del usuario.
+   */
+  @Get('product/:productId')
+  @ApiOperation({
+    summary: 'Obtener reseñas aprobadas de un producto (público)',
+  })
   @ApiResponse({ status: 200, description: 'Lista de reseñas del producto' })
-  async getReviews(
+  async getProductReviews(
     @Param('productId') productId: string,
   ): Promise<ProductReview[]> {
     return this.reviewsService.getReviewsByProduct(productId);
   }
 
-  @Post(':productId')
+  /**
+   * GET /reviews/my
+   * Devuelve todas las reseñas del usuario autenticado.
+   */
+  @Get('my')
   @UseGuards(SupabaseAuthGuard)
-  @ApiOperation({ summary: 'Enviar una reseña para un producto' })
-  @ApiResponse({ status: 201, description: 'Reseña enviada correctamente' })
-  async submitReview(
-    @Param('productId') productId: string,
+  @ApiOperation({ summary: 'Obtener mis reseñas' })
+  @ApiResponse({ status: 200, description: 'Reseñas del usuario autenticado' })
+  async getMyReviews(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<ProductReview[]> {
+    return this.reviewsService.getMyReviews(req.user.id);
+  }
+
+  /**
+   * POST /reviews
+   * Crear una reseña. Body: { productId, rating, comment?, photos? }
+   */
+  @Post()
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Crear una reseña para un producto' })
+  @ApiResponse({ status: 201, description: 'Reseña creada correctamente' })
+  async createReview(
     @Body() dto: CreateReviewDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<ProductReview> {
-    return this.reviewsService.submitReview(
-      productId,
-      req.user.id,
-      dto,
-      req.user.email,
-    );
+    return this.reviewsService.createReview(req.user.id, dto);
   }
 
-  @Get(':productId/mine')
+  /**
+   * DELETE /reviews/:id
+   * Eliminar la propia reseña. Verifica que pertenezca al usuario.
+   */
+  @Delete(':id')
   @UseGuards(SupabaseAuthGuard)
-  @ApiOperation({ summary: 'Obtener la reseña del usuario para un producto' })
-  @ApiResponse({
-    status: 200,
-    description: 'Reseña del usuario para el producto',
-  })
-  async getMyReview(
-    @Param('productId') productId: string,
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Eliminar una reseña propia' })
+  @ApiResponse({ status: 204, description: 'Reseña eliminada' })
+  async deleteMyReview(
+    @Param('id') id: string,
     @Req() req: AuthenticatedRequest,
+  ): Promise<void> {
+    return this.reviewsService.deleteMyReview(id, req.user.id);
+  }
+}
+
+// ─── Admin controller ────────────────────────────────────────────────────────
+
+@ApiTags('Admin — Reviews')
+@Controller('admin/reviews')
+@UseGuards(SupabaseAuthGuard, AdminGuard)
+export class AdminReviewsController {
+  constructor(private readonly reviewsService: ReviewsService) {}
+
+  /**
+   * GET /admin/reviews
+   * Devuelve todas las reseñas con info del producto y usuario.
+   */
+  @Get()
+  @ApiOperation({ summary: '[Admin] Obtener todas las reseñas' })
+  @ApiResponse({ status: 200, description: 'Lista completa de reseñas' })
+  async getAllReviews(): Promise<AdminReview[]> {
+    return this.reviewsService.getAllReviews();
+  }
+
+  /**
+   * PUT /admin/reviews/:id/approve
+   * Aprobar una reseña (is_approved = true).
+   */
+  @Put(':id/approve')
+  @ApiOperation({ summary: '[Admin] Aprobar una reseña' })
+  @ApiResponse({ status: 200, description: 'Reseña aprobada' })
+  async approveReview(@Param('id') id: string): Promise<ProductReview> {
+    return this.reviewsService.approveReview(id);
+  }
+
+  /**
+   * PUT /admin/reviews/:id/reply
+   * Responder a una reseña. Body: { reply: string }
+   */
+  @Put(':id/reply')
+  @ApiOperation({ summary: '[Admin] Responder a una reseña' })
+  @ApiResponse({ status: 200, description: 'Respuesta guardada' })
+  async replyToReview(
+    @Param('id') id: string,
+    @Body() dto: AdminReplyDto,
   ): Promise<ProductReview> {
-    return this.reviewsService.getUserReviewForProduct(productId, req.user.id);
+    return this.reviewsService.replyToReview(id, dto);
+  }
+
+  /**
+   * DELETE /admin/reviews/:id
+   * Eliminar cualquier reseña (sin verificar propietario).
+   */
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: '[Admin] Eliminar cualquier reseña' })
+  @ApiResponse({ status: 204, description: 'Reseña eliminada por admin' })
+  async deleteReview(@Param('id') id: string): Promise<void> {
+    return this.reviewsService.adminDeleteReview(id);
   }
 }

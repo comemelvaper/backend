@@ -246,6 +246,28 @@ export class ConversationsService {
   }
 
   /**
+   * Cuenta los mensajes no leídos enviados por usuarios (perspectiva admin).
+   * Un mensaje es "no leído para el admin" cuando sender_role = 'user' y read = false.
+   */
+  async getAdminUnreadCount(): Promise<number> {
+    const client = this.supabaseService.getAdminClient();
+    const { count, error } = await client
+      .from('conversation_messages')
+      .select('*', { count: 'exact', head: true })
+      .eq('sender_role', 'user')
+      .eq('read', false);
+
+    if (error) {
+      this.logger.error(`Error fetching unread count: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al obtener mensajes no leídos.',
+      );
+    }
+
+    return count ?? 0;
+  }
+
+  /**
    * Mark messages as read.
    */
   async markAsRead(

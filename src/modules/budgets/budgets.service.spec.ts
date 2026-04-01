@@ -242,12 +242,34 @@ describe('BudgetsService', () => {
         // Generate a valid token
         const token = (service as any).generateBudgetToken('prop-1', 'accept');
 
-        // Mock the update call
+        const mockProposal = {
+          id: 'prop-1',
+          title: 'Test',
+          guest_email: null,
+          guest_name: null,
+          profiles: { email: 'test@test.com', full_name: 'Test User' },
+        };
+
+        let fromCallIndex = 0;
         const client = {
-          from: jest.fn().mockReturnValue({
-            update: jest.fn().mockReturnValue({
-              eq: jest.fn().mockResolvedValue({ error: null }),
-            }),
+          from: jest.fn().mockImplementation(() => {
+            fromCallIndex++;
+            if (fromCallIndex === 1) {
+              // Fetch proposal for client info
+              return {
+                select: jest.fn().mockReturnValue({
+                  eq: jest.fn().mockReturnValue({
+                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                  }),
+                }),
+              };
+            }
+            // Update status
+            return {
+              update: jest.fn().mockReturnValue({
+                eq: jest.fn().mockResolvedValue({ error: null }),
+              }),
+            };
           }),
         };
         mockSupabaseService.getAdminClient.mockReturnValue(client);
@@ -255,6 +277,9 @@ describe('BudgetsService', () => {
         await service.respondToBudget('prop-1', 'accept', token);
 
         expect(client.from).toHaveBeenCalledWith('design_proposals');
+        expect(mockNotifications.sendBudgetAccepted).toHaveBeenCalledWith(
+          'test@test.com', 'Test User', 'PROP-1',
+        );
       } finally {
         if (originalSecret) {
           process.env['BUDGET_TOKEN_SECRET'] = originalSecret;
@@ -271,11 +296,32 @@ describe('BudgetsService', () => {
       try {
         const token = (service as any).generateBudgetToken('prop-1', 'reject');
 
+        const mockProposal = {
+          id: 'prop-1',
+          title: 'Test',
+          guest_email: null,
+          guest_name: null,
+          profiles: { email: 'test@test.com', full_name: 'Test User' },
+        };
+
+        let fromCallIndex = 0;
         const client = {
-          from: jest.fn().mockReturnValue({
-            update: jest.fn().mockReturnValue({
-              eq: jest.fn().mockResolvedValue({ error: null }),
-            }),
+          from: jest.fn().mockImplementation(() => {
+            fromCallIndex++;
+            if (fromCallIndex === 1) {
+              return {
+                select: jest.fn().mockReturnValue({
+                  eq: jest.fn().mockReturnValue({
+                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
+                  }),
+                }),
+              };
+            }
+            return {
+              update: jest.fn().mockReturnValue({
+                eq: jest.fn().mockResolvedValue({ error: null }),
+              }),
+            };
           }),
         };
         mockSupabaseService.getAdminClient.mockReturnValue(client);
@@ -283,6 +329,9 @@ describe('BudgetsService', () => {
         await service.respondToBudget('prop-1', 'reject', token);
 
         expect(client.from).toHaveBeenCalledWith('design_proposals');
+        expect(mockNotifications.sendBudgetRejected).toHaveBeenCalledWith(
+          'test@test.com', 'Test User', 'PROP-1',
+        );
       } finally {
         if (originalSecret) {
           process.env['BUDGET_TOKEN_SECRET'] = originalSecret;

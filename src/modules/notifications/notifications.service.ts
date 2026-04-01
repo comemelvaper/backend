@@ -102,15 +102,23 @@ export class NotificationsService {
     }
   }
 
-  async sendBudgetAccepted(email: string): Promise<void> {
+  async sendBudgetAccepted(
+    email: string,
+    name?: string,
+    reference?: string,
+  ): Promise<void> {
     this.logger.log(`Encolando aviso de presupuesto aceptado para: ${email}`);
-    const { subject, html } = EmailTemplates.budgetAccepted();
+    const { subject, html } = EmailTemplates.budgetAccepted(name, reference);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendBudgetRejected(email: string): Promise<void> {
+  async sendBudgetRejected(
+    email: string,
+    name?: string,
+    reference?: string,
+  ): Promise<void> {
     this.logger.log(`Encolando aviso de presupuesto rechazado para: ${email}`);
-    const { subject, html } = EmailTemplates.budgetRejected();
+    const { subject, html } = EmailTemplates.budgetRejected(name, reference);
     await this.emailQueue.enqueue(email, subject, html);
   }
 

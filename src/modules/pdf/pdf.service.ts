@@ -168,7 +168,7 @@ export class PdfService {
     y += 12;
     doc
       .fontSize(12)
-      .font('Times-Italic')
+      .font('Helvetica-Oblique')
       .fillColor(BRAND_ACCENT)
       .text('Con cariño, Marta', 50, y, { align: 'center' });
 
@@ -359,23 +359,18 @@ export class PdfService {
       .text('Presupuesto', 50, y);
     y += 30;
 
-    // Reference, date and client
+    // Reference and date
     doc.fontSize(9).font('Helvetica').fillColor(TEXT_MUTED);
     doc.text(`Referencia: ${data.referenceNumber}`, 50, y);
     doc.text(`Fecha: ${data.date}`, 380, y);
-    y += 14;
-    doc
-      .fillColor(TEXT_DARK)
-      .text(`Cliente: ${data.clientName}`, 50, y);
-    if (data.clientEmail) {
-      doc.text(`Email: ${data.clientEmail}`, 300, y);
-    }
-    y += 14;
-    if (data.clientPhone) {
-      doc.text(`Teléfono: ${data.clientPhone}`, 50, y);
-      y += 14;
-    }
-    y += 10;
+    y += 22;
+
+    // Client info box
+    y = this.addClientInfoBox(doc, y, {
+      name: data.clientName,
+      email: data.clientEmail,
+      phone: data.clientPhone,
+    });
 
     // ── Itemized table ──
     const col1 = 58;

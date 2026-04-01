@@ -301,11 +301,16 @@ export const EmailTemplates = {
     };
   },
 
-  budgetAccepted(): { subject: string; html: string } {
+  budgetAccepted(name?: string, reference?: string): { subject: string; html: string } {
+    const greeting = name || 'amigo/a';
+    const refLine = reference
+      ? `<p style="font-size: 14px; color: #64748b; margin: 8px 0 16px;">Referencia: <strong>${reference}</strong></p>`
+      : '';
     return {
-      subject: 'Aceptaste el presupuesto! Empezamos',
+      subject: `Aceptaste el presupuesto! Empezamos${reference ? ` (${reference})` : ''}`,
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Gracias por confiar en mí!</h2>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Gracias ${greeting}!</h2>
+        ${refLine}
         <p style="font-size: 16px; line-height: 1.7; color: #334155;">Aceptaste el presupuesto y eso me pone contentísima. Tu pedido ya está <strong>en preparación</strong>.</p>
         <p style="font-size: 16px; line-height: 1.7; color: #334155;">Te voy a ir avisando de cada avance. Si en algún momento querés cambiar algo o tenés dudas, no dudes en escribirme.</p>
         <div style="text-align: center; margin: 32px 0;">
@@ -315,11 +320,16 @@ export const EmailTemplates = {
     };
   },
 
-  budgetRejected(): { subject: string; html: string } {
+  budgetRejected(name?: string, reference?: string): { subject: string; html: string } {
+    const greeting = name || 'amigo/a';
+    const refLine = reference
+      ? `<p style="font-size: 14px; color: #64748b; margin: 8px 0 16px;">Referencia: <strong>${reference}</strong></p>`
+      : '';
     return {
-      subject: 'Sin problema! Seguimos en contacto',
+      subject: `Sin problema! Seguimos en contacto${reference ? ` (${reference})` : ''}`,
       html: baseTemplate(`
-        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Entiendo tu decisión</h2>
+        <h2 style="color: ${BRAND_COLOR}; font-size: 22px; margin: 0 0 16px;">Hola ${greeting}, entiendo tu decisión</h2>
+        ${refLine}
         <p style="font-size: 16px; line-height: 1.7; color: #334155;">No te preocupes para nada. Si en algún momento querés que revisemos el presupuesto, lo ajustemos o creemos algo diferente, acá estoy.</p>
         <p style="font-size: 16px; line-height: 1.7; color: #334155;">Siempre es un gusto charlar con vos. Hasta la próxima!</p>
         <div style="text-align: center; margin: 32px 0;">

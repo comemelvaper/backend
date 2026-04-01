@@ -113,6 +113,15 @@ export class BudgetsService {
     const newStatus = action === 'accept' ? 'accepted' : 'rejected';
     const client = this.supabaseService.getAdminClient();
 
+    // Fetch proposal to get client info for personalized notifications
+    const { data: proposal } = await client
+      .from('design_proposals')
+      .select(
+        'id, title, guest_email, guest_name, profiles(email, full_name)',
+      )
+      .eq('id', proposalId)
+      .single();
+
     const { error } = await client
       .from('design_proposals')
       .update({ status: newStatus })
@@ -125,13 +134,35 @@ export class BudgetsService {
       );
     }
 
+    const typedProposal = proposal as unknown as ProposalWithProfile | null;
+    const clientName =
+      typedProposal?.profiles?.full_name ||
+      typedProposal?.guest_name ||
+      'Cliente';
+    const clientEmail =
+      typedProposal?.profiles?.email || typedProposal?.guest_email || '';
+    const budgetRef = proposalId.slice(0, 8).toUpperCase();
+
     this.logger.log(
-      `Budget ${action === 'accept' ? 'accepted' : 'rejected'}: ref=${proposalId.slice(0, 8).toUpperCase()}`,
+      `Budget ${action === 'accept' ? 'accepted' : 'rejected'}: ref=${budgetRef}`,
     );
+
+    // Send personalized confirmation to client
+    if (clientEmail) {
+      const notifyFn =
+        action === 'accept'
+          ? this.notificationsService.sendBudgetAccepted.bind(
+              this.notificationsService,
+            )
+          : this.notificationsService.sendBudgetRejected.bind(
+              this.notificationsService,
+            );
+      notifyFn(clientEmail, clientName, budgetRef).catch(() => {});
+    }
 
     this.notificationsService
       .sendAdminNotification(
-        `El cliente ${action === 'accept' ? 'ACEPTÓ' : 'RECHAZÓ'} el presupuesto #${proposalId}.`,
+        `${clientName} ${action === 'accept' ? 'ACEPTÓ' : 'RECHAZÓ'} el presupuesto #${budgetRef}.`,
       )
       .catch(() => {});
   }
@@ -562,15 +593,16 @@ export class BudgetsService {
       typedProposal.guest_name ||
       'Cliente';
 
+    const budgetRef = proposalId.slice(0, 8).toUpperCase();
     if (status === 'accepted') {
       this.notificationsService
-        .sendBudgetAccepted(clientEmail)
+        .sendBudgetAccepted(clientEmail, clientName, budgetRef)
         .catch((err: Error) =>
           this.logger.error(`Fallo al notificar aceptación: ${err.message}`),
         );
     } else if (status === 'rejected') {
       this.notificationsService
-        .sendBudgetRejected(clientEmail)
+        .sendBudgetRejected(clientEmail, clientName, budgetRef)
         .catch((err: Error) =>
           this.logger.error(`Fallo al notificar rechazo: ${err.message}`),
         );
@@ -845,6 +877,8 @@ export class BudgetsService {
     // Generate branded budget response PDF
     const pdfBuffer = await this.pdfService.generateBudgetResponsePdf({
       clientName,
+      clientEmail: clientEmail || undefined,
+      clientPhone: (typedProposal as unknown as { phone?: string }).phone ?? undefined,
       referenceNumber: proposalId.slice(0, 8).toUpperCase(),
       items: body.items.map((i) => ({
         name: i.name,

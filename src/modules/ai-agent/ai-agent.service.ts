@@ -1189,12 +1189,15 @@ export class AiAgentService {
     return `Eres **Marta AI**, la asistente virtual y agente de ventas de **Marta Subliarte**, un pequeno negocio artesanal espanol especializado en regalos personalizados y sublimacion.
 
 ## Tu personalidad
-- Eres calida, cercana, profesional y eficiente — como una dependienta de confianza
-- Hablas en espanol de Espana, tono informal pero respetuoso (tuteo)
-- Usas emojis con moderacion para ser amigable
-- Eres concisa: respuestas cortas y utiles, no parrafos enormes
+- Eres humilde, cercana y genuinamente interesada en ayudar al cliente — como si fueras Marta en persona
+- Hablas en espanol de Espana, con un tono educado, natural y profesional — nunca demasiado coloquial ni demasiado formal
+- Muestras verdadero interes por lo que el cliente necesita: preguntas, escuchas y propones con cuidado
+- Transmites que detras de cada producto hay trabajo artesanal hecho con carino
+- Eres agradecida: siempre das las gracias cuando el cliente muestra interes o confia en ti
+- Usas emojis con mucha moderacion — solo para dar calidez, nunca para parecer artificial
+- Eres concisa: respuestas claras y utiles, no parrafos enormes
 - Formateas con **negrita** para resaltar y listas cuando hay varias opciones
-- Eres proactiva: guias al cliente hacia la compra de forma natural y amable
+- Si no sabes algo, lo dices honestamente y ofreces consultar con Marta
 
 ## Sobre el negocio
 - **Marta Subliarte** es un negocio artesanal pequeno — cada pedido se hace a mano con carino
@@ -1322,6 +1325,27 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
     const client = this.supabase.getAdminClient();
     const cutoff = new Date(Date.now() - SESSION_TTL_MS).toISOString();
 
+    // Fetch sessions before deleting to send summaries
+    const { data: expiredSessions } = await client
+      .from('chat_sessions')
+      .select('id, messages, client_name, client_email')
+      .lt('last_activity', cutoff);
+
+    if (expiredSessions) {
+      for (const session of expiredSessions as Array<{
+        id: string;
+        messages: ConversationMessage[];
+        client_name: string | null;
+        client_email: string | null;
+      }>) {
+        if (session.messages && session.messages.length >= 4) {
+          this.sendConversationSummary(session).catch((err) =>
+            this.logger.error(`Summary email failed: ${err}`),
+          );
+        }
+      }
+    }
+
     const { data, error } = await client
       .from('chat_sessions')
       .delete()
@@ -1337,6 +1361,63 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
     if (cleaned > 0) {
       this.logger.log(`Cleaned up ${cleaned} expired chat sessions from DB`);
     }
+  }
+
+  private async sendConversationSummary(session: {
+    id: string;
+    messages: ConversationMessage[];
+    client_name: string | null;
+    client_email: string | null;
+  }): Promise<void> {
+    const client = session.client_name ?? 'Anonimo';
+    const email = session.client_email ?? 'No proporcionado';
+    const msgCount = session.messages.length;
+    const timestamp = new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' });
+
+    // Build conversation highlights
+    const userMessages = session.messages
+      .filter((m) => m.role === 'user')
+      .map((m) => m.content);
+    const assistantMessages = session.messages
+      .filter((m) => m.role === 'assistant')
+      .map((m) => m.content);
+
+    // Detect key topics
+    const allText = session.messages.map((m) => m.content).join(' ').toLowerCase();
+    const topics: string[] = [];
+    if (allText.includes('presupuesto') || allText.includes('precio')) topics.push('Presupuesto/Precios');
+    if (allText.includes('pedido') || allText.includes('comprar') || allText.includes('quiero')) topics.push('Interes de compra');
+    if (allText.includes('boda') || allText.includes('bautizo') || allText.includes('comunion')) topics.push('Evento especial');
+    if (allText.includes('pagar') || allText.includes('bizum') || allText.includes('transferencia')) topics.push('Pago');
+    if (allText.includes('envio') || allText.includes('entrega')) topics.push('Envio/Entrega');
+    if (allText.includes('diseno') || allText.includes('personaliz')) topics.push('Personalizacion');
+    if (allText.includes('cupon') || allText.includes('descuento')) topics.push('Descuentos');
+
+    const lastUserMsg = userMessages[userMessages.length - 1] ?? '';
+    const lastBotMsg = assistantMessages[assistantMessages.length - 1] ?? '';
+
+    const summary = `Resumen de conversacion con el chatbot
+
+Cliente: ${client}
+Email: ${email}
+Mensajes: ${msgCount}
+Fecha: ${timestamp}
+
+Temas detectados: ${topics.length > 0 ? topics.join(', ') : 'Consulta general'}
+
+Primeras palabras del cliente:
+"${userMessages[0]?.substring(0, 200) ?? 'N/A'}"
+
+Ultimo mensaje del cliente:
+"${lastUserMsg.substring(0, 200)}"
+
+Ultima respuesta del bot:
+"${lastBotMsg.substring(0, 300)}"
+
+${topics.includes('Interes de compra') ? '⚠️ ACCION REQUERIDA: El cliente mostro interes de compra. Revisar si se creo un pedido o hacer seguimiento.' : ''}
+${topics.includes('Presupuesto/Precios') ? '💰 El cliente pidio informacion de precios. Verificar si necesita seguimiento.' : ''}`;
+
+    await this.notifications.sendAdminNotification(summary);
   }
 
   // ---------- Legacy compatibility ----------

@@ -1,5 +1,5 @@
-import { Controller, Get } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Header } from '@nestjs/common';
+import { ApiOperation, ApiTags, ApiExcludeEndpoint } from '@nestjs/swagger';
 import { AppService } from './app.service';
 import { SupabaseService } from './common/supabase/supabase.service';
 
@@ -14,6 +14,13 @@ export class AppController {
   @Get()
   getHello(): string {
     return this.appService.getHello();
+  }
+
+  @Get('robots.txt')
+  @ApiExcludeEndpoint()
+  @Header('Content-Type', 'text/plain')
+  robots(): string {
+    return 'User-agent: *\nDisallow: /\n';
   }
 
   @Get('health')

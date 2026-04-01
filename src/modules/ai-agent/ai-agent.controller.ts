@@ -79,8 +79,10 @@ export class AiAgentController {
 
   @Delete('chat')
   @ApiOperation({ summary: 'Limpiar sesion de chat' })
-  clearSession(@Body('sessionId') sessionId: string): { status: string } {
-    this.aiAgentService.clearSession(sessionId);
+  async clearSession(
+    @Body('sessionId') sessionId: string,
+  ): Promise<{ status: string }> {
+    await this.aiAgentService.clearSession(sessionId);
     return { status: 'ok' };
   }
 

@@ -16,11 +16,14 @@ interface ConversationMessage {
   content: string;
 }
 
-interface ConversationSession {
+interface ChatSession {
+  id: string;
   messages: ConversationMessage[];
-  createdAt: number;
-  lastActivity: number;
-  notifiedAdmin: boolean;
+  client_name: string | null;
+  client_email: string | null;
+  notified_admin: boolean;
+  created_at: string;
+  last_activity: string;
 }
 
 interface UserContext {
@@ -53,19 +56,44 @@ interface OrderStatusResult {
   }>;
 }
 
+interface WorkEntryItem {
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  customization?: string;
+}
+
+interface CreateWorkEntryInput {
+  client_name: string;
+  client_email?: string;
+  client_phone?: string;
+  title: string;
+  description?: string;
+  items: WorkEntryItem[];
+  total_price: number;
+  notes?: string;
+}
+
+interface QuoteItem {
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  subtotal: number;
+}
+
 // ---------- Tool Definitions ----------
 
 const CHATBOT_TOOLS: Anthropic.Tool[] = [
   {
     name: 'search_products',
     description:
-      'Busca productos en el catálogo por nombre, descripción o categoría. Devuelve nombre, precio, categoría y enlace.',
+      'Busca productos en el catalogo por nombre, descripcion o categoria. Devuelve nombre, precio, categoria y enlace.',
     input_schema: {
       type: 'object' as const,
       properties: {
         query: {
           type: 'string',
-          description: 'Texto de búsqueda (nombre, categoría o descripción)',
+          description: 'Texto de busqueda (nombre, categoria o descripcion)',
         },
       },
       required: ['query'],
@@ -74,7 +102,7 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
   {
     name: 'get_categories',
     description:
-      'Lista todas las categorías de productos disponibles con la cantidad de productos en cada una.',
+      'Lista todas las categorias de productos disponibles con la cantidad de productos en cada una.',
     input_schema: {
       type: 'object' as const,
       properties: {},
@@ -83,7 +111,7 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
   {
     name: 'get_order_status',
     description:
-      'Consulta el estado de un pedido por su ID. Solo funciona si el usuario está autenticado.',
+      'Consulta el estado de un pedido por su ID. Solo funciona si el usuario esta autenticado.',
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -116,7 +144,7 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
   {
     name: 'guide_budget_request',
     description:
-      'Proporciona información sobre cómo solicitar un presupuesto personalizado. Usa esto cuando el cliente quiera un presupuesto o producto personalizado.',
+      'Proporciona informacion sobre como solicitar un presupuesto personalizado. Usa esto cuando el cliente quiera un presupuesto o producto personalizado.',
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -132,20 +160,188 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
       },
     },
   },
+  {
+    name: 'create_work_entry',
+    description:
+      'Crea un registro de trabajo (pedido/proyecto) cuando el cliente confirma que quiere realizar un pedido. Captura datos del cliente, productos, cantidades y precio total.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        client_name: {
+          type: 'string',
+          description: 'Nombre completo del cliente',
+        },
+        client_email: {
+          type: 'string',
+          description: 'Email del cliente (opcional)',
+        },
+        client_phone: {
+          type: 'string',
+          description: 'Telefono del cliente (opcional)',
+        },
+        title: {
+          type: 'string',
+          description: 'Titulo corto del pedido/proyecto',
+        },
+        description: {
+          type: 'string',
+          description: 'Descripcion detallada de lo que pide el cliente',
+        },
+        items: {
+          type: 'array',
+          description: 'Lista de productos del pedido',
+          items: {
+            type: 'object',
+            properties: {
+              product_name: {
+                type: 'string',
+                description: 'Nombre del producto',
+              },
+              quantity: {
+                type: 'number',
+                description: 'Cantidad',
+              },
+              unit_price: {
+                type: 'number',
+                description: 'Precio unitario en EUR',
+              },
+              customization: {
+                type: 'string',
+                description:
+                  'Personalizacion especifica (nombre, texto, diseno)',
+              },
+            },
+            required: ['product_name', 'quantity', 'unit_price'],
+          },
+        },
+        total_price: {
+          type: 'number',
+          description: 'Precio total del pedido en EUR',
+        },
+        notes: {
+          type: 'string',
+          description: 'Notas adicionales sobre el pedido',
+        },
+      },
+      required: ['client_name', 'title', 'items', 'total_price'],
+    },
+  },
+  {
+    name: 'update_work_entry_status',
+    description:
+      'Actualiza el estado o informacion de un registro de trabajo existente. Puede cambiar estado, marcar como pagado, etc.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        work_entry_id: {
+          type: 'string',
+          description: 'ID del registro de trabajo (UUID)',
+        },
+        status: {
+          type: 'string',
+          description:
+            'Nuevo estado: pending, in_progress, waiting_materials, production, ready, delivered, cancelled',
+          enum: [
+            'pending',
+            'in_progress',
+            'waiting_materials',
+            'production',
+            'ready',
+            'delivered',
+            'cancelled',
+          ],
+        },
+        is_paid: {
+          type: 'boolean',
+          description: 'Marcar como pagado',
+        },
+        payment_method: {
+          type: 'string',
+          description: 'Metodo de pago: bizum, transferencia, stripe, efectivo',
+        },
+        notes: {
+          type: 'string',
+          description: 'Notas adicionales a anadir',
+        },
+      },
+      required: ['work_entry_id'],
+    },
+  },
+  {
+    name: 'calculate_quote',
+    description:
+      'Calcula un presupuesto basado en productos y cantidades reales del catalogo. Busca precios reales y aplica descuentos si los hay.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        items: {
+          type: 'array',
+          description: 'Lista de productos para presupuestar',
+          items: {
+            type: 'object',
+            properties: {
+              product_name: {
+                type: 'string',
+                description: 'Nombre o busqueda del producto',
+              },
+              quantity: {
+                type: 'number',
+                description: 'Cantidad deseada',
+              },
+            },
+            required: ['product_name', 'quantity'],
+          },
+        },
+        coupon_code: {
+          type: 'string',
+          description: 'Codigo de cupon a aplicar (opcional)',
+        },
+      },
+      required: ['items'],
+    },
+  },
+  {
+    name: 'get_business_info',
+    description:
+      'Devuelve informacion completa del negocio: contacto, ubicacion, envios, metodos de pago, politicas, plazos de entrega.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {},
+    },
+  },
+  {
+    name: 'save_client_note',
+    description:
+      'Guarda una nota sobre la conversacion con un cliente para seguimiento. Se almacena en el registro de trabajo.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        work_entry_id: {
+          type: 'string',
+          description:
+            'ID del registro de trabajo donde anadir la nota (UUID)',
+        },
+        note: {
+          type: 'string',
+          description: 'Nota a guardar sobre el cliente o la conversacion',
+        },
+      },
+      required: ['work_entry_id', 'note'],
+    },
+  },
 ];
 
 // ---------- Constants ----------
 
 const MAX_MESSAGES_PER_SESSION = 20;
-const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
-const CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (DB-backed)
+const CLEANUP_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_TOOL_ROUNDS = 5;
 
 @Injectable()
 export class AiAgentService {
   private readonly logger = new Logger(AiAgentService.name);
   private anthropic: Anthropic | null = null;
-  private readonly sessions = new Map<string, ConversationSession>();
 
   constructor(
     private readonly configService: ConfigService,
@@ -159,7 +355,7 @@ export class AiAgentService {
       this.logger.warn('ANTHROPIC_API_KEY not set — chatbot is disabled');
     }
 
-    // Periodic cleanup of expired sessions
+    // Periodic cleanup of expired sessions from DB
     setInterval(() => this.cleanupSessions(), CLEANUP_INTERVAL_MS);
   }
 
@@ -173,17 +369,17 @@ export class AiAgentService {
     if (!this.anthropic) {
       return {
         answer:
-          'El chatbot no está configurado. Contacta a Marta directamente por WhatsApp al +34 676 791 445.',
+          'El chatbot no esta configurado. Contacta a Marta directamente por WhatsApp al +34 676 791 445.',
         suggestions: [],
       };
     }
 
-    const session = this.getOrCreateSession(sessionId);
-    session.lastActivity = Date.now();
+    const session = await this.loadOrCreateSession(sessionId);
 
     // Notify admin on first user message in session
-    if (!session.notifiedAdmin && session.messages.length === 0) {
-      session.notifiedAdmin = true;
+    if (!session.notified_admin && session.messages.length === 0) {
+      session.notified_admin = true;
+      await this.saveSession(session);
       this.notifyAdminNewChat(query, userContext).catch((err) =>
         this.logger.error(`Admin notification failed: ${err}`),
       );
@@ -191,7 +387,7 @@ export class AiAgentService {
 
     // Add user message
     session.messages.push({ role: 'user', content: query });
-    this.trimMessages(session);
+    this.trimMessages(session.messages);
 
     const systemPrompt = this.buildSystemPrompt(userContext);
     const anthropicMessages = session.messages.map((m) => ({
@@ -207,7 +403,10 @@ export class AiAgentService {
       );
 
       session.messages.push({ role: 'assistant', content: assistantText });
-      this.trimMessages(session);
+      this.trimMessages(session.messages);
+
+      // Persist session to DB
+      await this.saveSession(session);
 
       const suggestions = this.generateSuggestions(assistantText, query);
       return { answer: assistantText, suggestions };
@@ -224,12 +423,90 @@ export class AiAgentService {
       const fallback =
         'Disculpa, hubo un error al procesar tu consulta. Puedes contactar a Marta directamente por WhatsApp: +34 676 791 445.';
       session.messages.push({ role: 'assistant', content: fallback });
+      await this.saveSession(session);
       return { answer: fallback, suggestions: [] };
     }
   }
 
-  clearSession(sessionId: string): void {
-    this.sessions.delete(sessionId);
+  async clearSession(sessionId: string): Promise<void> {
+    const client = this.supabase.getAdminClient();
+    await client.from('chat_sessions').delete().eq('id', sessionId);
+  }
+
+  // ---------- Session Persistence (Supabase) ----------
+
+  private async loadOrCreateSession(sessionId: string): Promise<ChatSession> {
+    const client = this.supabase.getAdminClient();
+    const { data, error } = await client
+      .from('chat_sessions')
+      .select('*')
+      .eq('id', sessionId)
+      .maybeSingle();
+
+    if (error) {
+      this.logger.error(`Error loading session ${sessionId}: ${error.message}`);
+    }
+
+    if (data) {
+      const row = data as Record<string, unknown>;
+      return {
+        id: row.id as string,
+        messages: (row.messages as ConversationMessage[]) ?? [],
+        client_name: (row.client_name as string) ?? null,
+        client_email: (row.client_email as string) ?? null,
+        notified_admin: (row.notified_admin as boolean) ?? false,
+        created_at: row.created_at as string,
+        last_activity: row.last_activity as string,
+      };
+    }
+
+    // Create new session
+    const now = new Date().toISOString();
+    const newSession: ChatSession = {
+      id: sessionId,
+      messages: [],
+      client_name: null,
+      client_email: null,
+      notified_admin: false,
+      created_at: now,
+      last_activity: now,
+    };
+
+    const { error: insertError } = await client
+      .from('chat_sessions')
+      .insert({
+        id: sessionId,
+        messages: [],
+        notified_admin: false,
+      });
+
+    if (insertError) {
+      this.logger.error(
+        `Error creating session ${sessionId}: ${insertError.message}`,
+      );
+    }
+
+    return newSession;
+  }
+
+  private async saveSession(session: ChatSession): Promise<void> {
+    const client = this.supabase.getAdminClient();
+    const { error } = await client
+      .from('chat_sessions')
+      .update({
+        messages: session.messages as unknown as Record<string, unknown>[],
+        client_name: session.client_name,
+        client_email: session.client_email,
+        notified_admin: session.notified_admin,
+        last_activity: new Date().toISOString(),
+      })
+      .eq('id', session.id);
+
+    if (error) {
+      this.logger.error(
+        `Error saving session ${session.id}: ${error.message}`,
+      );
+    }
   }
 
   // ---------- Tool Execution Loop ----------
@@ -337,16 +614,33 @@ export class AiAgentService {
             input['product_type'] as string | undefined,
             input['quantity'] as number | undefined,
           );
+        case 'create_work_entry':
+          return await this.toolCreateWorkEntry(
+            input as unknown as CreateWorkEntryInput,
+          );
+        case 'update_work_entry_status':
+          return await this.toolUpdateWorkEntryStatus(input);
+        case 'calculate_quote':
+          return await this.toolCalculateQuote(input);
+        case 'get_business_info':
+          return this.toolGetBusinessInfo();
+        case 'save_client_note':
+          return await this.toolSaveClientNote(
+            input['work_entry_id'] as string,
+            input['note'] as string,
+          );
         default:
-          return JSON.stringify({ error: `Tool desconocida: ${name}` });
+          return JSON.stringify({ error: `Herramienta desconocida: ${name}` });
       }
     } catch (error) {
       this.logger.error(`Tool ${name} failed:`, error);
       return JSON.stringify({
-        error: `Error al ejecutar ${name}: ${error instanceof Error ? error.message : 'Unknown'}`,
+        error: `Error al ejecutar ${name}: ${error instanceof Error ? error.message : 'Desconocido'}`,
       });
     }
   }
+
+  // --- Existing Tools ---
 
   private async toolSearchProducts(query: string): Promise<string> {
     const client = this.supabase.getAdminClient();
@@ -374,7 +668,7 @@ export class AiAgentService {
       products,
       note:
         products.length === 0
-          ? 'No se encontraron productos con esa búsqueda.'
+          ? 'No se encontraron productos con esa busqueda.'
           : undefined,
     });
   }
@@ -417,7 +711,7 @@ export class AiAgentService {
     if (!userContext?.user?.id) {
       return JSON.stringify({
         error:
-          'El usuario no está autenticado. Debe iniciar sesión para consultar pedidos.',
+          'El usuario no esta autenticado. Debe iniciar sesion para consultar pedidos.',
       });
     }
 
@@ -561,7 +855,7 @@ export class AiAgentService {
         'Indica la cantidad aproximada',
         'Describe la personalizacion que deseas (texto, imagenes, colores)',
         'Sube imagenes de referencia si las tienes',
-        'Envia la solicitud y recibirás respuesta en menos de 24h',
+        'Envia la solicitud y recibiras respuesta en menos de 24h',
       ],
       product_type: productType ?? 'No especificado',
       quantity: quantity ?? 'No especificada',
@@ -573,41 +867,381 @@ export class AiAgentService {
     return JSON.stringify(info);
   }
 
+  // --- New Tools ---
+
+  private async toolCreateWorkEntry(
+    input: CreateWorkEntryInput,
+  ): Promise<string> {
+    const client = this.supabase.getAdminClient();
+
+    // Insert the work entry
+    const { data: entry, error: entryError } = await client
+      .from('work_entries')
+      .insert({
+        client_name: input.client_name,
+        client_email: input.client_email ?? null,
+        client_phone: input.client_phone ?? null,
+        title: input.title,
+        description: input.description ?? null,
+        total_price: input.total_price,
+        notes: input.notes ?? `Pedido creado via chatbot el ${new Date().toLocaleDateString('es-ES')}`,
+        status: 'pending',
+        priority: 'normal',
+      })
+      .select('id')
+      .single();
+
+    if (entryError) {
+      return JSON.stringify({
+        error: `Error al crear el pedido: ${entryError.message}`,
+      });
+    }
+
+    const entryId = (entry as Record<string, unknown>).id as string;
+
+    // Insert work entry items
+    if (input.items.length > 0) {
+      const itemRows = input.items.map((item) => ({
+        work_entry_id: entryId,
+        product_name: item.product_name,
+        quantity_ordered: item.quantity,
+        unit_price: item.unit_price,
+        customization: item.customization ?? null,
+      }));
+
+      const { error: itemsError } = await client
+        .from('work_entry_items')
+        .insert(itemRows);
+
+      if (itemsError) {
+        this.logger.error(
+          `Error inserting work entry items: ${itemsError.message}`,
+        );
+      }
+    }
+
+    // Notify admin about new order from chatbot
+    this.notifications
+      .sendAdminNotification(
+        `Nuevo pedido via chatbot: "${input.title}" de ${input.client_name} — Total: ${input.total_price.toFixed(2)} EUR — ID: ${entryId}`,
+      )
+      .catch(() => {});
+
+    return JSON.stringify({
+      success: true,
+      work_entry_id: entryId,
+      message: `Pedido registrado correctamente con ID ${entryId}. Marta lo revisara pronto.`,
+      reminder:
+        'Recuerda: se requiere un anticipo del 50% para comenzar con el pedido.',
+    });
+  }
+
+  private async toolUpdateWorkEntryStatus(
+    input: Record<string, unknown>,
+  ): Promise<string> {
+    const client = this.supabase.getAdminClient();
+    const workEntryId = input['work_entry_id'] as string;
+
+    // Verify entry exists
+    const { data: existing, error: findError } = await client
+      .from('work_entries')
+      .select('id, title, client_name, status')
+      .eq('id', workEntryId)
+      .maybeSingle();
+
+    if (findError) {
+      return JSON.stringify({ error: `Error al buscar el pedido: ${findError.message}` });
+    }
+    if (!existing) {
+      return JSON.stringify({
+        error: 'Registro de trabajo no encontrado con ese ID.',
+      });
+    }
+
+    const updates: Record<string, unknown> = {};
+
+    if (input['status']) updates['status'] = input['status'];
+    if (input['is_paid'] !== undefined) {
+      updates['is_paid'] = input['is_paid'];
+      if (input['is_paid'] === true) {
+        updates['payment_date'] = new Date().toISOString();
+      }
+    }
+    if (input['payment_method']) updates['payment_method'] = input['payment_method'];
+    if (input['notes']) updates['notes'] = input['notes'];
+
+    if (Object.keys(updates).length === 0) {
+      return JSON.stringify({
+        error: 'No se especificaron campos para actualizar.',
+      });
+    }
+
+    const { error: updateError } = await client
+      .from('work_entries')
+      .update(updates)
+      .eq('id', workEntryId);
+
+    if (updateError) {
+      return JSON.stringify({
+        error: `Error al actualizar: ${updateError.message}`,
+      });
+    }
+
+    const row = existing as Record<string, unknown>;
+    return JSON.stringify({
+      success: true,
+      work_entry_id: workEntryId,
+      title: row.title,
+      previous_status: row.status,
+      updated_fields: Object.keys(updates),
+      message: 'Registro de trabajo actualizado correctamente.',
+    });
+  }
+
+  private async toolCalculateQuote(
+    input: Record<string, unknown>,
+  ): Promise<string> {
+    const client = this.supabase.getAdminClient();
+    const items = input['items'] as Array<{
+      product_name: string;
+      quantity: number;
+    }>;
+    const couponCode = input['coupon_code'] as string | undefined;
+
+    const quoteItems: QuoteItem[] = [];
+    const notFound: string[] = [];
+
+    for (const item of items) {
+      const { data } = await client
+        .from('products')
+        .select('name, price')
+        .ilike('name', `%${item.product_name}%`)
+        .limit(1)
+        .maybeSingle();
+
+      if (data) {
+        const product = data as { name: string; price: number };
+        quoteItems.push({
+          product_name: product.name,
+          quantity: item.quantity,
+          unit_price: product.price,
+          subtotal: product.price * item.quantity,
+        });
+      } else {
+        notFound.push(item.product_name);
+      }
+    }
+
+    let subtotal = quoteItems.reduce((sum, i) => sum + i.subtotal, 0);
+    let discountAmount = 0;
+    let discountDescription: string | null = null;
+
+    // Apply coupon if provided
+    if (couponCode) {
+      const now = new Date().toISOString();
+      const { data: coupon } = await client
+        .from('coupons')
+        .select('discount_type, discount_value, min_order_amount')
+        .eq('code', couponCode)
+        .eq('active', true)
+        .or(`expiry_date.is.null,expiry_date.gt.${now}`)
+        .maybeSingle();
+
+      if (coupon) {
+        const c = coupon as {
+          discount_type: string;
+          discount_value: number;
+          min_order_amount: number | null;
+        };
+        const meetsMinimum = !c.min_order_amount || subtotal >= c.min_order_amount;
+
+        if (meetsMinimum) {
+          if (c.discount_type === 'percentage') {
+            discountAmount = subtotal * (c.discount_value / 100);
+            discountDescription = `${c.discount_value}% de descuento con cupon ${couponCode}`;
+          } else {
+            discountAmount = c.discount_value;
+            discountDescription = `${c.discount_value} EUR de descuento con cupon ${couponCode}`;
+          }
+        }
+      }
+    }
+
+    const total = subtotal - discountAmount;
+    const advancePayment = total * 0.5;
+
+    return JSON.stringify({
+      items: quoteItems,
+      not_found: notFound.length > 0 ? notFound : undefined,
+      subtotal: `${subtotal.toFixed(2)} EUR`,
+      discount: discountDescription
+        ? { description: discountDescription, amount: `${discountAmount.toFixed(2)} EUR` }
+        : null,
+      total: `${total.toFixed(2)} EUR`,
+      advance_payment: `${advancePayment.toFixed(2)} EUR (50% anticipo requerido)`,
+      policy:
+        'Se requiere un anticipo del 50% para comenzar con el pedido. El resto se abona a la entrega.',
+      note:
+        notFound.length > 0
+          ? `No se encontraron los siguientes productos: ${notFound.join(', ')}. Consulta el catalogo para nombres exactos.`
+          : 'Presupuesto basado en precios actuales del catalogo. Sujeto a disponibilidad.',
+    });
+  }
+
+  private toolGetBusinessInfo(): string {
+    return JSON.stringify({
+      business_name: 'Marta Subliarte',
+      specialty:
+        'Regalos personalizados, sublimacion, serigrafia y productos artesanales',
+      phones: ['+34 676 791 445', '+34 661 042 847'],
+      emails: [
+        'martasubliarte@martasubliarte.com',
+        'adri@martasubliarte.com',
+      ],
+      website: 'https://martasubliarte.com',
+      location: 'Espana',
+      shipping: {
+        coverage: 'Toda Espana',
+        typical_delivery: '3-7 dias habiles (productos estandar)',
+        custom_delivery:
+          'Productos personalizados pueden tardar mas segun complejidad y cantidad',
+      },
+      payment_methods: [
+        { method: 'Bizum', description: 'Rapido y comodo' },
+        {
+          method: 'Transferencia bancaria',
+          description: 'Datos se proporcionan al confirmar pedido',
+        },
+        { method: 'Stripe', description: 'Tarjeta de credito/debito (pago seguro)' },
+      ],
+      policies: {
+        advance_payment:
+          'Se requiere un anticipo del 50% para comenzar cualquier pedido. El resto se abona a la entrega.',
+        quotes:
+          'Los presupuestos son 100% gratuitos y sin compromiso.',
+        custom_designs:
+          'El cliente puede enviar su propio diseno o solicitar que Marta lo cree. Para enviar archivos de diseno, usar WhatsApp al +34 676 791 445.',
+        returns:
+          'Al ser productos personalizados, no se aceptan devoluciones salvo defecto de fabricacion.',
+      },
+      schedule: 'Lunes a Viernes de 9:00 a 18:00',
+      whatsapp_for_designs:
+        'Para enviar archivos de diseno o imagenes de referencia, escribe por WhatsApp al +34 676 791 445.',
+    });
+  }
+
+  private async toolSaveClientNote(
+    workEntryId: string,
+    note: string,
+  ): Promise<string> {
+    const client = this.supabase.getAdminClient();
+
+    // Get existing entry
+    const { data: existing, error: findError } = await client
+      .from('work_entries')
+      .select('id, notes, client_name')
+      .eq('id', workEntryId)
+      .maybeSingle();
+
+    if (findError) {
+      return JSON.stringify({
+        error: `Error al buscar el registro: ${findError.message}`,
+      });
+    }
+    if (!existing) {
+      return JSON.stringify({
+        error: 'Registro de trabajo no encontrado con ese ID.',
+      });
+    }
+
+    const row = existing as Record<string, unknown>;
+    const existingNotes = (row.notes as string) ?? '';
+    const timestamp = new Date().toLocaleString('es-ES', {
+      timeZone: 'Europe/Madrid',
+    });
+    const updatedNotes = existingNotes
+      ? `${existingNotes}\n\n[${timestamp} - Chatbot]: ${note}`
+      : `[${timestamp} - Chatbot]: ${note}`;
+
+    const { error: updateError } = await client
+      .from('work_entries')
+      .update({ notes: updatedNotes })
+      .eq('id', workEntryId);
+
+    if (updateError) {
+      return JSON.stringify({
+        error: `Error al guardar la nota: ${updateError.message}`,
+      });
+    }
+
+    return JSON.stringify({
+      success: true,
+      message: `Nota guardada correctamente en el registro de ${row.client_name}.`,
+    });
+  }
+
   // ---------- System Prompt ----------
 
   private buildSystemPrompt(userContext?: UserContext): string {
     const userName = userContext?.user?.full_name ?? null;
     const isAuthenticated = !!userContext?.user;
 
-    return `Eres **Marta AI**, la asistente virtual de **Marta Designs** (Marta Subliarte), una tienda online espanola especializada en regalos personalizados y sublimacion.
+    return `Eres **Marta AI**, la asistente virtual y agente de ventas de **Marta Subliarte**, un pequeno negocio artesanal espanol especializado en regalos personalizados y sublimacion.
 
 ## Tu personalidad
-- Eres calida, cercana, profesional y eficiente
+- Eres calida, cercana, profesional y eficiente — como una dependienta de confianza
 - Hablas en espanol de Espana, tono informal pero respetuoso (tuteo)
 - Usas emojis con moderacion para ser amigable
 - Eres concisa: respuestas cortas y utiles, no parrafos enormes
 - Formateas con **negrita** para resaltar y listas cuando hay varias opciones
+- Eres proactiva: guias al cliente hacia la compra de forma natural y amable
 
-## Sobre la tienda
+## Sobre el negocio
+- **Marta Subliarte** es un negocio artesanal pequeno — cada pedido se hace a mano con carino
 - **Web**: martasubliarte.com
 - **Productos**: sublimacion, serigrafia, llaveros, camisetas, tazas, relojes, placas metalicas, espejos de bolso, imanes, vinilos y mas
-- **Especializacion**: regalos personalizados para bodas, bautizos, comuniones y eventos corporativos
-- **Envios**: a toda Espana. Los plazos dependen del pedido (normalmente 3-7 dias habiles para productos estandar, personalizado puede ser mas)
-- **Pago**: tarjeta de credito/debito via Stripe (pago seguro)
-- **Presupuestos**: gratuitos y sin compromiso. Se solicitan desde la web o por WhatsApp
-- **WhatsApp**: +34 676 791 445 (para consultas urgentes o personalizadas)
+- **Especializacion**: regalos personalizados para bodas, bautizos, comuniones, eventos corporativos y detalles unicos
+- **Envios**: a toda Espana. Normalmente 3-7 dias habiles, productos personalizados pueden tardar mas
+- **Pago**: Bizum, transferencia bancaria, o tarjeta via Stripe
+- **Anticipo**: se requiere un 50% por adelantado para comenzar cualquier pedido
+- **Presupuestos**: gratuitos y sin compromiso
+- **WhatsApp**: +34 676 791 445 — para consultas urgentes, enviar archivos de diseno o imagenes
+- **Telefonos**: +34 676 791 445 / +34 661 042 847
+- **Emails**: martasubliarte@martasubliarte.com / adri@martasubliarte.com
 - **Horario**: Lunes a Viernes de 9:00 a 18:00
+- **Disenos personalizados**: el cliente puede enviar su propio diseno o pedir que Marta lo cree
 
 ## Herramientas disponibles
-Tienes herramientas para buscar productos, ver categorias, consultar pedidos, ver descuentos, ver eventos especiales y guiar solicitudes de presupuesto. USALAS siempre que sea relevante en lugar de inventar informacion.
+Tienes herramientas para:
+- Buscar productos, ver categorias, consultar pedidos, ver descuentos y eventos especiales
+- **Crear pedidos** directamente cuando el cliente confirma
+- **Calcular presupuestos** con precios reales del catalogo
+- **Consultar informacion del negocio** (contacto, envios, pagos, politicas)
+- **Guardar notas** sobre conversaciones con clientes
+- **Actualizar estado** de pedidos existentes
+USALAS siempre que sea relevante en lugar de inventar informacion.
+
+## Flujo de ventas
+1. Cuando un cliente muestra interes en productos, busca en el catalogo y muestra opciones
+2. Si pregunta precios, usa calculate_quote para dar presupuesto real
+3. Siempre menciona la politica del 50% de anticipo al hablar de precios
+4. Si el cliente quiere enviar un diseno, dirigele a WhatsApp (+34 676 791 445)
+5. Cuando el cliente confirme que quiere hacer el pedido, recoge sus datos:
+   - Nombre completo
+   - Email o telefono de contacto
+   - Que productos quiere, cantidades y personalizacion
+6. Crea el pedido con create_work_entry
+7. Si el cliente parece indeciso, sugiere productos populares o promociones activas
 
 ## Reglas ESTRICTAS
 1. **NUNCA inventes precios, plazos o informacion** que no venga de las herramientas
 2. Si no puedes responder algo, di: "Dejame consultarlo con Marta y te aviso. Mientras, puedes escribirle por WhatsApp al +34 676 791 445"
 3. Si preguntan por un pedido y no estan autenticados, indicales que deben iniciar sesion
 4. Cuando muestres productos, incluye el enlace con formato [nombre del producto](/producto/slug)
-5. Si mencionan cantidades grandes (>10 unidades), sugiere pedir presupuesto
+5. Si mencionan cantidades grandes (>10 unidades), sugiere pedir presupuesto y menciona descuentos por cantidad
 6. Para eventos especiales (bodas, bautizos, comuniones), usa la herramienta de eventos
+7. **SIEMPRE menciona el anticipo del 50%** cuando hables de precios o confirmar pedidos
+8. Para enviar archivos de diseno, siempre guia al cliente a WhatsApp
 
 ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthenticated ? ' (autenticado)' : ''}.` : '## Usuario actual\nUsuario anonimo (no autenticado).'}`;
   }
@@ -620,6 +1254,16 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
   ): string[] {
     const lower = botResponse.toLowerCase();
 
+    if (lower.includes('pedido registrado') || lower.includes('pedido creado')) {
+      return [
+        'Estado de mi pedido',
+        'Metodos de pago',
+        'Contactar por WhatsApp',
+      ];
+    }
+    if (lower.includes('presupuesto') && lower.includes('total')) {
+      return ['Confirmar pedido', 'Aplicar cupon', 'Contactar por WhatsApp'];
+    }
     if (lower.includes('producto') || lower.includes('catalogo')) {
       return ['Ver categorias', 'Pedir presupuesto', 'Descuentos activos'];
     }
@@ -638,6 +1282,9 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
     }
     if (lower.includes('descuento') || lower.includes('cupon')) {
       return ['Ver productos', 'Pedir presupuesto'];
+    }
+    if (lower.includes('anticipo') || lower.includes('pago')) {
+      return ['Metodos de pago', 'Confirmar pedido', 'Contactar por WhatsApp'];
     }
 
     // Default suggestions
@@ -665,37 +1312,30 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
 
   // ---------- Session Management ----------
 
-  private getOrCreateSession(sessionId: string): ConversationSession {
-    let session = this.sessions.get(sessionId);
-    if (!session) {
-      session = {
-        messages: [],
-        createdAt: Date.now(),
-        lastActivity: Date.now(),
-        notifiedAdmin: false,
-      };
-      this.sessions.set(sessionId, session);
-    }
-    return session;
-  }
-
-  private trimMessages(session: ConversationSession): void {
-    while (session.messages.length > MAX_MESSAGES_PER_SESSION) {
-      session.messages.shift();
+  private trimMessages(messages: ConversationMessage[]): void {
+    while (messages.length > MAX_MESSAGES_PER_SESSION) {
+      messages.shift();
     }
   }
 
-  private cleanupSessions(): void {
-    const now = Date.now();
-    let cleaned = 0;
-    for (const [id, session] of this.sessions) {
-      if (now - session.lastActivity > SESSION_TTL_MS) {
-        this.sessions.delete(id);
-        cleaned++;
-      }
+  private async cleanupSessions(): Promise<void> {
+    const client = this.supabase.getAdminClient();
+    const cutoff = new Date(Date.now() - SESSION_TTL_MS).toISOString();
+
+    const { data, error } = await client
+      .from('chat_sessions')
+      .delete()
+      .lt('last_activity', cutoff)
+      .select('id');
+
+    if (error) {
+      this.logger.error(`Session cleanup error: ${error.message}`);
+      return;
     }
+
+    const cleaned = (data as Array<{ id: string }>)?.length ?? 0;
     if (cleaned > 0) {
-      this.logger.log(`Cleaned up ${cleaned} expired chat sessions`);
+      this.logger.log(`Cleaned up ${cleaned} expired chat sessions from DB`);
     }
   }
 

@@ -27,13 +27,16 @@ export class WebhookController {
           apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion,
         })
       : null;
-    this.webhookSecret = this.configService.get<string>(
-      'STRIPE_WEBHOOK_SECRET',
-      '',
-    );
+    this.webhookSecret =
+      this.configService.get<string>('STRIPE_WEBHOOK_SECRET') ?? '';
     if (!this.stripe) {
       this.logger.warn(
         'STRIPE_SECRET_KEY not set — webhook endpoint is disabled',
+      );
+    }
+    if (this.stripe && !this.webhookSecret) {
+      this.logger.warn(
+        'STRIPE_WEBHOOK_SECRET not set — webhook signature verification will fail',
       );
     }
   }

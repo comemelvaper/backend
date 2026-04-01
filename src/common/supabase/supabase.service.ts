@@ -17,16 +17,21 @@ export class SupabaseService {
   getClient(): SupabaseClient {
     if (this.clientInstance) return this.clientInstance;
 
-    this.clientInstance = createClient(
-      this.configService.get<string>('SUPABASE_URL', ''),
-      this.configService.get<string>('SUPABASE_KEY', ''),
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false,
-        },
+    const url = this.configService.get<string>('SUPABASE_URL');
+    const key = this.configService.get<string>('SUPABASE_KEY');
+
+    if (!url || !key) {
+      throw new Error(
+        'SUPABASE_URL and SUPABASE_KEY environment variables are required',
+      );
+    }
+
+    this.clientInstance = createClient(url, key, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
       },
-    );
+    });
 
     this.logger.log('Supabase Client Initialized (anon/public key)');
     return this.clientInstance;
@@ -41,16 +46,23 @@ export class SupabaseService {
   getAdminClient(): SupabaseClient {
     if (this.adminClientInstance) return this.adminClientInstance;
 
-    this.adminClientInstance = createClient(
-      this.configService.get<string>('SUPABASE_URL', ''),
-      this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY', ''),
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false,
-        },
-      },
+    const url = this.configService.get<string>('SUPABASE_URL');
+    const serviceRoleKey = this.configService.get<string>(
+      'SUPABASE_SERVICE_ROLE_KEY',
     );
+
+    if (!url || !serviceRoleKey) {
+      throw new Error(
+        'SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY environment variables are required',
+      );
+    }
+
+    this.adminClientInstance = createClient(url, serviceRoleKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    });
 
     this.logger.log(
       'Supabase Admin Client Initialized (service_role, RLS bypass)',

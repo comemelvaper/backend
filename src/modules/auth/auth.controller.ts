@@ -26,7 +26,6 @@ import type { DbProfile } from '../../common/interfaces/database.interfaces';
 interface LoginResponse {
   user: { id: string; email?: string; email_confirmed_at?: string };
   profile: DbProfile;
-  access_token: string;
   expires_at?: number;
   message: string;
   requires_2fa?: boolean;
@@ -96,20 +95,18 @@ export class AuthController {
       return {
         user: data.user,
         profile: data.profile,
-        access_token: '',
         message: 'Se requiere verificación 2FA',
         requires_2fa: true,
         temp_token: data.temp_token,
       };
     }
 
-    // Opcional: seguimos seteando la cookie como respaldo (Defense in Depth)
+    // Seteamos la cookie httpOnly — el token NUNCA se expone en el body
     this.authService.setSessionCookie(res, data.session.access_token);
 
     return {
       user: data.user,
       profile: data.profile,
-      access_token: data.session.access_token,
       expires_at: data.session.expires_at,
       message: 'Login exitoso',
     };
@@ -260,13 +257,12 @@ export class AuthController {
   ): Promise<LoginResponse> {
     const data = await this.authService.verify2FA(dto.tempToken, dto.token);
 
-    // Set cookie after successful 2FA verification
+    // Seteamos la cookie httpOnly — el token NUNCA se expone en el body
     this.authService.setSessionCookie(res, data.session.access_token);
 
     return {
       user: data.user,
       profile: data.profile,
-      access_token: data.session.access_token,
       expires_at: data.session.expires_at,
       message: 'Login exitoso con 2FA',
     };

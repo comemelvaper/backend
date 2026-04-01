@@ -36,6 +36,8 @@ export interface WorkEntry {
   materials_arrived: boolean;
   materials_cost: number;
   total_price: number;
+  amount_paid: number;
+  amount_remaining: number;
   is_paid: boolean;
   payment_method: string | null;
   payment_date: string | null;
@@ -141,6 +143,7 @@ export class WorkTrackerService {
         materials_arrived: dto.materials_arrived ?? false,
         materials_cost: dto.materials_cost ?? 0,
         total_price: dto.total_price ?? 0,
+        amount_paid: dto.amount_paid ?? 0,
         is_paid: dto.is_paid ?? false,
         payment_method: dto.payment_method ?? null,
         delivery_method: dto.delivery_method ?? null,
@@ -200,6 +203,7 @@ export class WorkTrackerService {
     if (dto.materials_arrived !== undefined) updateData['materials_arrived'] = dto.materials_arrived;
     if (dto.materials_cost !== undefined) updateData['materials_cost'] = dto.materials_cost;
     if (dto.total_price !== undefined) updateData['total_price'] = dto.total_price;
+    if (dto.amount_paid !== undefined) updateData['amount_paid'] = dto.amount_paid;
     if (dto.is_paid !== undefined) updateData['is_paid'] = dto.is_paid;
     if (dto.payment_method !== undefined) updateData['payment_method'] = dto.payment_method;
     if (dto.payment_date !== undefined) updateData['payment_date'] = dto.payment_date;

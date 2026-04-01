@@ -85,6 +85,11 @@ export class CreateWorkEntryDto {
   total_price?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  amount_paid?: number;
+
+  @IsOptional()
   @IsBoolean()
   is_paid?: boolean;
 

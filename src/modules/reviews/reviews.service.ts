@@ -92,7 +92,12 @@ export class ReviewsService {
       .eq('is_approved', true)
       .order('created_at', { ascending: false });
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.warn(
+        `getReviewsByProduct: Supabase error for productId=${productId} — ${error.message}`,
+      );
+      return [];
+    }
     const rows = (data as unknown[]) ?? [];
     const userIds = rows.map(
       (r) => (r as Record<string, unknown>)['user_id'] as string,
@@ -112,7 +117,12 @@ export class ReviewsService {
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.warn(
+        `getMyReviews: Supabase error for userId=${userId} — ${error.message}`,
+      );
+      return [];
+    }
     const rows = (data as unknown[]) ?? [];
     const userNameMap = await this.fetchUserNames([userId]);
     return rows.map((r) => mapToProductReview(r, userNameMap));
@@ -197,7 +207,10 @@ export class ReviewsService {
       .select(`${REVIEW_SELECT}, product_id`)
       .order('created_at', { ascending: false });
 
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      this.logger.warn(`getAllReviews: Supabase error — ${error.message}`);
+      return [];
+    }
 
     const rows = (data as unknown[]) ?? [];
 

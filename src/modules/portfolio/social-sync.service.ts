@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  InternalServerErrorException,
-  ConflictException,
-} from '@nestjs/common';
+import { Injectable, Logger, ConflictException } from '@nestjs/common';
 
 export interface InstagramUnavailableResult {
   unavailable: true;
@@ -66,7 +61,9 @@ export class SocialSyncService {
 
   private isInCooldown(): boolean {
     if (!this.lastInstagramBlockedAt) return false;
-    return Date.now() - this.lastInstagramBlockedAt.getTime() < this.COOLDOWN_MS;
+    return (
+      Date.now() - this.lastInstagramBlockedAt.getTime() < this.COOLDOWN_MS
+    );
   }
 
   constructor(
@@ -136,7 +133,9 @@ export class SocialSyncService {
   async syncInstagram(): Promise<SyncedPost[] | InstagramUnavailableResult> {
     if (this.isInCooldown()) {
       const remaining = Math.ceil(
-        (this.COOLDOWN_MS - (Date.now() - this.lastInstagramBlockedAt!.getTime())) / 60000,
+        (this.COOLDOWN_MS -
+          (Date.now() - this.lastInstagramBlockedAt!.getTime())) /
+          60000,
       );
       this.logger.warn(
         `Instagram sync skipped — cooldown active (${remaining} min remaining).`,
@@ -158,9 +157,15 @@ export class SocialSyncService {
 
     if (!user || !pass) {
       this.syncLock = false;
-      throw new InternalServerErrorException(
-        'Instagram credentials not configured. Set INSTAGRAM_USERNAME and INSTAGRAM_PASSWORD environment variables.',
+      this.logger.warn(
+        'Instagram sync skipped: INSTAGRAM_USERNAME or INSTAGRAM_PASSWORD not configured.',
       );
+      return {
+        unavailable: true,
+        code: 'INSTAGRAM_UNAVAILABLE' as const,
+        message:
+          'Instagram no configurado. Configure las credenciales en las variables de entorno.',
+      };
     }
 
     let browser: PuppeteerBrowser | undefined;
@@ -286,9 +291,8 @@ export class SocialSyncService {
 
     const user = this.config.get<string>('TIKTOK_USERNAME');
     if (!user) {
-      throw new InternalServerErrorException(
-        'TikTok username not configured. Set TIKTOK_USERNAME environment variable.',
-      );
+      this.logger.warn('TikTok sync skipped: TIKTOK_USERNAME not configured.');
+      return [];
     }
 
     let browser: PuppeteerBrowser | undefined;
@@ -375,10 +379,10 @@ export class SocialSyncService {
 
       return posts;
     } catch (error: unknown) {
-      this.logger.error(`Failed to sync TikTok: ${(error as Error).message}`);
-      throw new InternalServerErrorException(
-        'Error sincronizando TikTok. Revisar protección antibot.',
+      this.logger.warn(
+        `TikTok sync blocked (antibot/network): ${(error as Error).message}. Returning empty result.`,
       );
+      return [];
     } finally {
       if (page) await page.close().catch(() => undefined);
       if (browser) await browser.close();

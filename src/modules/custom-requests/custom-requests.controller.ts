@@ -64,7 +64,7 @@ export class CustomRequestsController {
   }
 
   @Post('guest')
-  @Throttle({ default: { ttl: 900000, limit: 5 } })
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
   @ApiOperation({ summary: 'Crear solicitud personalizada (invitado)' })
   @ApiResponse({ status: 201, description: 'Solicitud creada' })
   async createGuest(

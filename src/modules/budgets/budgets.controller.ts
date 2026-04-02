@@ -201,7 +201,7 @@ export class BudgetsController {
    * Upload images for a quote request (no auth required — guests can use this).
    */
   @Post('upload-images')
-  @Throttle({ default: { ttl: 900000, limit: 5 } })
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
   @UseInterceptors(FilesInterceptor('files', 10))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
@@ -230,7 +230,7 @@ export class BudgetsController {
    * Solicitar un presupuesto como invitado (sin autenticación).
    */
   @Post('request-guest')
-  @Throttle({ default: { ttl: 900000, limit: 5 } })
+  @Throttle({ short: { ttl: 900000, limit: 5 } })
   @ApiOperation({
     summary: 'Solicitar un presupuesto como invitado (sin auth)',
   })

@@ -6,6 +6,7 @@ import {
   Body,
   Param,
   Query,
+  Req,
   Res,
   HttpCode,
   HttpStatus,
@@ -13,7 +14,7 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
   OutreachService,
@@ -103,11 +104,24 @@ export class OutreachController {
   @ApiOperation({
     summary: 'SSE: stream de logs en tiempo real de una campaña',
   })
-  streamCampaignLogs(@Param('id') id: string, @Res() res: Response): void {
+  streamCampaignLogs(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): void {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
-    res.setHeader('Access-Control-Allow-Origin', '*');
+
+    const allowedOrigins = [
+      'https://www.martasubliarte.com',
+      'https://martasubliarte.com',
+    ];
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+    }
+
     res.flushHeaders();
 
     const stream = this.outreach.getOrCreateStream(id);

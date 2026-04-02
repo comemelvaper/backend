@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
@@ -30,26 +26,32 @@ export class SiteConfigService {
       return this.allConfigCache.data;
     }
 
-    const client = this.supabase.getAdminClient();
-    const { data, error } = await client
-      .from('site_config')
-      .select('key, value, updated_at');
+    try {
+      const client = this.supabase.getAdminClient();
+      const { data, error } = await client
+        .from('site_config')
+        .select('key, value, updated_at');
 
-    if (error) {
-      throw new InternalServerErrorException(
-        `Error al obtener configuración: ${error.message}`,
+      if (error) {
+        this.logger.warn(`Error al obtener configuración: ${error.message}`);
+        return [];
+      }
+
+      const result = (data ?? []) as DbSiteConfig[];
+      this.allConfigCache = { data: result, cachedAt: Date.now() };
+
+      // Also populate individual key cache
+      for (const item of result) {
+        this.cache.set(item.key, { value: item.value, cachedAt: Date.now() });
+      }
+
+      return result;
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Unexpected error getting all config: ${(err as Error).message}`,
       );
+      return [];
     }
-
-    const result = (data ?? []) as DbSiteConfig[];
-    this.allConfigCache = { data: result, cachedAt: Date.now() };
-
-    // Also populate individual key cache
-    for (const item of result) {
-      this.cache.set(item.key, { value: item.value, cachedAt: Date.now() });
-    }
-
-    return result;
   }
 
   async getConfig(key: string): Promise<string | null> {
@@ -58,23 +60,30 @@ export class SiteConfigService {
       return cached.value;
     }
 
-    const client = this.supabase.getAdminClient();
-    const { data, error } = await client
-      .from('site_config')
-      .select('value')
-      .eq('key', key)
-      .maybeSingle();
+    try {
+      const client = this.supabase.getAdminClient();
+      const { data, error } = await client
+        .from('site_config')
+        .select('value')
+        .eq('key', key)
+        .maybeSingle();
 
-    if (error) {
+      if (error) {
+        this.logger.warn(
+          `Error al obtener configuración (${key}): ${error.message}`,
+        );
+        return null;
+      }
+
+      const value = data?.value ?? null;
+      this.cache.set(key, { value, cachedAt: Date.now() });
+      return value;
+    } catch (err: unknown) {
       this.logger.warn(
-        `Error al obtener configuración (${key}): ${error.message}`,
+        `Unexpected error getting config (${key}): ${(err as Error).message}`,
       );
       return null;
     }
-
-    const value = data?.value ?? null;
-    this.cache.set(key, { value, cachedAt: Date.now() });
-    return value;
   }
 
   /**

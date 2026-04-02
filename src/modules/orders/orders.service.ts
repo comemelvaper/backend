@@ -659,7 +659,16 @@ export class OrdersService {
     }
 
     const rows = [
-      ['ID', 'Estado', 'Total', 'Fecha', 'Cliente', 'Email', 'Teléfono', 'Dirección'].join(','),
+      [
+        'ID',
+        'Estado',
+        'Total',
+        'Fecha',
+        'Cliente',
+        'Email',
+        'Teléfono',
+        'Dirección',
+      ].join(','),
       ...(orders ?? []).map((o) =>
         [
           o.id,

@@ -313,16 +313,14 @@ export class AdminService {
           .eq('status', 'pending'),
       ]);
 
-    const revenueThisMonth =
-      (ordersThisMonth.data ?? []).reduce(
-        (sum, o) => sum + ((o.total_amount as number) || 0),
-        0,
-      );
-    const revenueLastMonth =
-      (ordersLastMonth.data ?? []).reduce(
-        (sum, o) => sum + ((o.total_amount as number) || 0),
-        0,
-      );
+    const revenueThisMonth = (ordersThisMonth.data ?? []).reduce(
+      (sum, o) => sum + ((o.total_amount as number) || 0),
+      0,
+    );
+    const revenueLastMonth = (ordersLastMonth.data ?? []).reduce(
+      (sum, o) => sum + ((o.total_amount as number) || 0),
+      0,
+    );
 
     const revenueGrowth =
       revenueLastMonth > 0

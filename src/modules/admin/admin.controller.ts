@@ -65,7 +65,10 @@ export class AdminController {
 
   @Get('dashboard/kpis')
   @ApiOperation({ summary: 'KPIs de revenue, pedidos y budgets (admin)' })
-  @ApiResponse({ status: 200, description: 'KPIs del mes actual vs mes anterior' })
+  @ApiResponse({
+    status: 200,
+    description: 'KPIs del mes actual vs mes anterior',
+  })
   async getDashboardKpis(): Promise<{
     revenueThisMonth: number;
     revenueLastMonth: number;

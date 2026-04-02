@@ -445,7 +445,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const user = data.user;
     const profile = await this.getUserProfile(user.id);
 
-    this.logger.log(`Social login exitoso para: ${user.email} (${user.app_metadata?.provider})`);
+    this.logger.log(
+      `Social login exitoso para: ${user.email} (${user.app_metadata?.provider})`,
+    );
 
     return {
       user: {

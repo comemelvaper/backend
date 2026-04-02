@@ -1,4 +1,8 @@
-import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { ImportCompaniesDto } from './dto/outreach.dto';

@@ -292,7 +292,9 @@ export class NotificationsService {
 
     const emails = await this.getAdminEmails();
     if (emails.length === 0) {
-      this.logger.warn('sendDisputeEmail: no admin emails configured — skipping');
+      this.logger.warn(
+        'sendDisputeEmail: no admin emails configured — skipping',
+      );
       return;
     }
 
@@ -308,7 +310,9 @@ export class NotificationsService {
     `;
 
     for (const email of emails) {
-      this.logger.log(`Encolando reclamación de pedido ${data.reference} para: ${email}`);
+      this.logger.log(
+        `Encolando reclamación de pedido ${data.reference} para: ${email}`,
+      );
       await this.emailQueue.enqueue(email, subject, html);
     }
   }

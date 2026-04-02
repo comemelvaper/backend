@@ -139,7 +139,9 @@ export class OrdersController {
       description: body.description,
     });
 
-    return { message: 'Reclamación recibida. Te contactaremos en menos de 24 horas.' };
+    return {
+      message: 'Reclamación recibida. Te contactaremos en menos de 24 horas.',
+    };
   }
 
   @Get('admin/export/csv')

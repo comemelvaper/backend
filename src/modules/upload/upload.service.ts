@@ -76,7 +76,7 @@ export class UploadService {
   async uploadReviewPhotos(files: Express.Multer.File[]): Promise<string[]> {
     const client = this.supabaseService.getAdminClient();
     const urls: string[] = [];
-    
+
     for (const file of files) {
       if (!file) continue;
       const ext = file.originalname.split('.').pop();
@@ -91,13 +91,15 @@ export class UploadService {
         });
 
       if (error) {
-        throw new InternalServerErrorException(`Error uploading review photo: ${error.message}`);
+        throw new InternalServerErrorException(
+          `Error uploading review photo: ${error.message}`,
+        );
       }
-      
+
       const { data } = client.storage.from('client-designs').getPublicUrl(path);
       urls.push(data.publicUrl);
     }
-    
+
     return urls;
   }
 }

@@ -121,7 +121,9 @@ export class AuthController {
    */
   @Post('social-login')
   @Throttle({ short: { ttl: 60000, limit: 10 } })
-  @ApiOperation({ summary: 'Iniciar sesión con proveedor social (Google/Apple)' })
+  @ApiOperation({
+    summary: 'Iniciar sesión con proveedor social (Google/Apple)',
+  })
   @ApiResponse({ status: 200, description: 'Login social exitoso' })
   @ApiResponse({ status: 401, description: 'Token OAuth inválido' })
   async socialLogin(

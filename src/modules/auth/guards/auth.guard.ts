@@ -95,8 +95,7 @@ export class AdminGuard implements CanActivate {
     }
 
     // Verify account is not disabled in the profiles table.
-    // NOTE: Requires `is_disabled` (boolean, default false) column on the `profiles` table.
-    // TODO: Add migration: ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_disabled boolean NOT NULL DEFAULT false;
+    // Migration: supabase/migrations/20260403100000_add_is_disabled_to_profiles.sql
     try {
       const client = this.supabaseService.getAdminClient();
       const { data: profile, error } = await client
@@ -109,23 +108,17 @@ export class AdminGuard implements CanActivate {
         this.logger.warn(
           `Could not verify admin account status for user ${user.id}: ${error.message}`,
         );
-        // Fail open only if the column doesn't exist yet (schema not migrated)
-        if (
-          error.message.includes('column') ||
-          error.message.includes('is_disabled')
-        ) {
-          return true;
-        }
         throw new ForbiddenException(
           'No se pudo verificar el estado de la cuenta.',
         );
       }
 
       if ((profile as { is_disabled?: boolean })?.is_disabled === true) {
-        throw new ForbiddenException('Admin access revoked');
+        throw new UnauthorizedException('Cuenta deshabilitada');
       }
     } catch (e) {
-      if (e instanceof ForbiddenException) throw e;
+      if (e instanceof ForbiddenException || e instanceof UnauthorizedException)
+        throw e;
       this.logger.error(
         `AdminGuard DB check failed: ${e instanceof Error ? e.message : String(e)}`,
       );

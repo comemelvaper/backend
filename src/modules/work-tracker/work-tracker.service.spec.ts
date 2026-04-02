@@ -4,6 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { WorkTrackerService } from './work-tracker.service';
+import type { CreateWorkEntryDto } from './dto/create-work-entry.dto';
+import type { UpdateWorkEntryDto } from './dto/update-work-entry.dto';
+import type { WorkEntryItemDto } from './dto/create-work-entry.dto';
+import type { UpdateWorkEntryItemDto } from './dto/update-work-entry.dto';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 describe('WorkTrackerService', () => {
@@ -12,7 +16,9 @@ describe('WorkTrackerService', () => {
   let mockAdminClient: Record<string, jest.Mock>;
   let mockSupabaseService: Record<string, jest.Mock>;
 
-  const buildMockChain = (terminalResult?: unknown) => {
+  const buildMockChain = (
+    terminalResult?: unknown,
+  ): Record<string, jest.Mock> => {
     const chain: Record<string, jest.Mock> = {
       from: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
@@ -279,7 +285,7 @@ describe('WorkTrackerService', () => {
         ],
       };
 
-      const result = await service.create(dto as any);
+      const result = await service.create(dto as unknown as CreateWorkEntryDto);
 
       expect(result).toBeDefined();
       expect(client.from).toHaveBeenCalledWith('work_entries');
@@ -306,9 +312,9 @@ describe('WorkTrackerService', () => {
         items: [],
       };
 
-      await expect(service.create(dto as any)).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(
+        service.create(dto as unknown as CreateWorkEntryDto),
+      ).rejects.toThrow(InternalServerErrorException);
     });
   });
 
@@ -351,7 +357,9 @@ describe('WorkTrackerService', () => {
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await service.update('1', { is_completed: true } as any);
+      await service.update('1', {
+        is_completed: true,
+      } as unknown as UpdateWorkEntryDto);
 
       expect(capturedUpdate).not.toBeNull();
       expect(capturedUpdate!['is_completed']).toBe(true);
@@ -388,7 +396,9 @@ describe('WorkTrackerService', () => {
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await service.update('1', { is_completed: false } as any);
+      await service.update('1', {
+        is_completed: false,
+      } as unknown as UpdateWorkEntryDto);
 
       expect(capturedUpdate!['completed_at']).toBeNull();
     });
@@ -406,7 +416,9 @@ describe('WorkTrackerService', () => {
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
       await expect(
-        service.update('1', { client_name: 'Nuevo' } as any),
+        service.update('1', {
+          client_name: 'Nuevo',
+        } as unknown as UpdateWorkEntryDto),
       ).rejects.toThrow(InternalServerErrorException);
     });
   });
@@ -483,7 +495,7 @@ describe('WorkTrackerService', () => {
       const result = await service.addItem('1', {
         product_name: 'Taza',
         quantity_ordered: 5,
-      } as any);
+      } as unknown as WorkEntryItemDto);
 
       expect(result.product_name).toBe('Taza');
     });
@@ -511,7 +523,7 @@ describe('WorkTrackerService', () => {
 
       const result = await service.updateItem('item-1', {
         quantity_completed: 5,
-      } as any);
+      } as unknown as UpdateWorkEntryItemDto);
 
       expect(result.quantity_completed).toBe(5);
     });
@@ -534,7 +546,9 @@ describe('WorkTrackerService', () => {
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
       await expect(
-        service.updateItem('item-1', { quantity_completed: 5 } as any),
+        service.updateItem('item-1', {
+          quantity_completed: 5,
+        } as unknown as UpdateWorkEntryItemDto),
       ).rejects.toThrow(InternalServerErrorException);
     });
   });

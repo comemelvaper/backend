@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { WorkTrackerService } from './work-tracker.service';
+import type { WorkEntry, WorkEntryItem } from './work-tracker.service';
+import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import {
   CreateWorkEntryDto,
   WorkEntryItemDto,
@@ -35,7 +37,7 @@ export class WorkTrackerController {
     @Query('limit') limit?: string,
     @Query('search') search?: string,
     @Query('showCompleted') showCompleted?: string,
-  ) {
+  ): Promise<PaginatedResponse<WorkEntry>> {
     return this.workTrackerService.findAll(
       page ? parseInt(page, 10) : 1,
       limit ? parseInt(limit, 10) : 20,
@@ -46,13 +48,13 @@ export class WorkTrackerController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Obtener un registro de trabajo' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<WorkEntry> {
     return this.workTrackerService.findOne(id);
   }
 
   @Post()
   @ApiOperation({ summary: 'Crear registro de trabajo' })
-  create(@Body() dto: CreateWorkEntryDto) {
+  create(@Body() dto: CreateWorkEntryDto): Promise<WorkEntry> {
     return this.workTrackerService.create(dto);
   }
 
@@ -61,13 +63,13 @@ export class WorkTrackerController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateWorkEntryDto,
-  ) {
+  ): Promise<WorkEntry> {
     return this.workTrackerService.update(id, dto);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar registro de trabajo' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.workTrackerService.remove(id);
   }
 
@@ -76,7 +78,7 @@ export class WorkTrackerController {
   addItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() item: WorkEntryItemDto,
-  ) {
+  ): Promise<WorkEntryItem> {
     return this.workTrackerService.addItem(id, item);
   }
 
@@ -85,13 +87,13 @@ export class WorkTrackerController {
   updateItem(
     @Param('itemId', ParseUUIDPipe) itemId: string,
     @Body() dto: UpdateWorkEntryItemDto,
-  ) {
+  ): Promise<WorkEntryItem> {
     return this.workTrackerService.updateItem(itemId, dto);
   }
 
   @Delete('items/:itemId')
   @ApiOperation({ summary: 'Eliminar item de registro' })
-  removeItem(@Param('itemId', ParseUUIDPipe) itemId: string) {
+  removeItem(@Param('itemId', ParseUUIDPipe) itemId: string): Promise<void> {
     return this.workTrackerService.removeItem(itemId);
   }
 }

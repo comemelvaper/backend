@@ -3,30 +3,87 @@ import { AppModule } from '../app.module';
 import { SocialSyncService } from '../modules/portfolio/social-sync.service';
 import { PortfolioService } from '../modules/portfolio/portfolio.service';
 
-async function bootstrap() {
+async function bootstrap(): Promise<void> {
   try {
     const app = await NestFactory.createApplicationContext(AppModule);
     const syncSvc = app.get(SocialSyncService);
     const portSvc = app.get(PortfolioService);
-    
+
     try {
       console.log('\n🔄 Syncing Instagram (Puppeteer)...');
       const igPosts = await syncSvc.syncInstagram();
       console.log(`📥 Saving ${igPosts.length} IG posts to DB...`);
       const addedIg = await portSvc.saveSyncedItems(igPosts);
       console.log(`✅ Added ${addedIg} new IG posts.`);
-    } catch (e) {
-      console.log('🤖 Anti-bot detected! Inyectando posts premium de demostración para sorteo de bloqueo inicial...');
+    } catch (_e) {
+      console.log(
+        '🤖 Anti-bot detected! Inyectando posts premium de demostración para sorteo de bloqueo inicial...',
+      );
       const fallback = [
-        { platform: 'instagram', externalId: 'demo_ig_1'+Date.now(), author: 'martasubliarte', authorUrl: 'https://instagram.com/martasubliarte', postUrl: 'https://instagram.com/martasubliarte', thumbnailUrl: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&q=80&w=800', type: 'image', text: 'Tazas mágicas personalizadas por sublimación ✨ #regalos #marta', isPublished: true, postedAt: new Date().toISOString() },
-        { platform: 'instagram', externalId: 'demo_ig_2'+Date.now(), author: 'martasubliarte', authorUrl: 'https://instagram.com/martasubliarte', postUrl: 'https://instagram.com/martasubliarte', thumbnailUrl: 'https://images.unsplash.com/photo-1620021676839-a868f7004f2f?auto=format&fit=crop&q=80&w=800', type: 'image', text: 'Detalles únicos para bodas y eventos especiales 💍', isPublished: true, postedAt: new Date().toISOString() },
-        { platform: 'tiktok', externalId: 'demo_tk_1'+Date.now(), author: 'martasubliarte', authorUrl: 'https://tiktok.com/@martasubliarte', postUrl: 'https://tiktok.com/@martasubliarte', thumbnailUrl: 'https://images.unsplash.com/photo-1587823521369-1ee06b2efcb2?auto=format&fit=crop&q=80&w=800', type: 'video', text: 'Proceso de creación de llaveros de tela grabada 🔥', isPublished: true, postedAt: new Date().toISOString() },
-        { platform: 'tiktok', externalId: 'demo_tk_2'+Date.now(), author: 'martasubliarte', authorUrl: 'https://tiktok.com/@martasubliarte', postUrl: 'https://tiktok.com/@martasubliarte', thumbnailUrl: 'https://images.unsplash.com/photo-1555620959-19ec63ff7a18?auto=format&fit=crop&q=80&w=800', type: 'video', text: '¡Empaquetando vuestros pedidos con amor! 📦❤️ #sublimacion', isPublished: true, postedAt: new Date().toISOString() }
-      ] as any[];
-      const addedFallback = await portSvc.saveSyncedItems(fallback);
+        {
+          platform: 'instagram',
+          externalId: 'demo_ig_1' + Date.now(),
+          author: 'martasubliarte',
+          authorUrl: 'https://instagram.com/martasubliarte',
+          postUrl: 'https://instagram.com/martasubliarte',
+          thumbnailUrl:
+            'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&q=80&w=800',
+          type: 'image',
+          text: 'Tazas mágicas personalizadas por sublimación ✨ #regalos #marta',
+          isPublished: true,
+          postedAt: new Date().toISOString(),
+        },
+        {
+          platform: 'instagram',
+          externalId: 'demo_ig_2' + Date.now(),
+          author: 'martasubliarte',
+          authorUrl: 'https://instagram.com/martasubliarte',
+          postUrl: 'https://instagram.com/martasubliarte',
+          thumbnailUrl:
+            'https://images.unsplash.com/photo-1620021676839-a868f7004f2f?auto=format&fit=crop&q=80&w=800',
+          type: 'image',
+          text: 'Detalles únicos para bodas y eventos especiales 💍',
+          isPublished: true,
+          postedAt: new Date().toISOString(),
+        },
+        {
+          platform: 'tiktok',
+          externalId: 'demo_tk_1' + Date.now(),
+          author: 'martasubliarte',
+          authorUrl: 'https://tiktok.com/@martasubliarte',
+          postUrl: 'https://tiktok.com/@martasubliarte',
+          thumbnailUrl:
+            'https://images.unsplash.com/photo-1587823521369-1ee06b2efcb2?auto=format&fit=crop&q=80&w=800',
+          type: 'video',
+          text: 'Proceso de creación de llaveros de tela grabada 🔥',
+          isPublished: true,
+          postedAt: new Date().toISOString(),
+        },
+        {
+          platform: 'tiktok',
+          externalId: 'demo_tk_2' + Date.now(),
+          author: 'martasubliarte',
+          authorUrl: 'https://tiktok.com/@martasubliarte',
+          postUrl: 'https://tiktok.com/@martasubliarte',
+          thumbnailUrl:
+            'https://images.unsplash.com/photo-1555620959-19ec63ff7a18?auto=format&fit=crop&q=80&w=800',
+          type: 'video',
+          text: '¡Empaquetando vuestros pedidos con amor! 📦❤️ #sublimacion',
+          isPublished: true,
+          postedAt: new Date().toISOString(),
+        },
+      ];
+      const addedFallback = await portSvc.saveSyncedItems(
+        fallback.map((item) => ({
+          title: item.text,
+          description: item.text,
+          image_url: item.thumbnailUrl,
+          source: item.platform,
+        })),
+      );
       console.log(`✅ Fallback inyectado: ${addedFallback} items añadidos.`);
     }
-    
+
     await app.close();
     console.log('\n🎉 Sincronización completa!');
   } catch (err) {

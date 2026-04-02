@@ -75,8 +75,10 @@ export class AdminPortfolioController {
   @Post('sync/:platform')
   @ApiOperation({ summary: 'Sincronizar posts de Instagram o TikTok' })
   @ApiResponse({ status: 200, description: 'Posts sincronizados' })
-  async syncSocial(@Param('platform') platform: string): Promise<{ message: string, count: number }> {
-    let newItems: any[] = [];
+  async syncSocial(
+    @Param('platform') platform: string,
+  ): Promise<{ message: string; count: number }> {
+    let newItems: import('./social-sync.service').SyncedPost[] = [];
     if (platform === 'instagram') {
       newItems = await this.socialSyncService.syncInstagram();
     } else if (platform === 'tiktok') {
@@ -86,10 +88,10 @@ export class AdminPortfolioController {
     }
 
     const added = await this.portfolioService.saveSyncedItems(newItems);
-    
-    return { 
+
+    return {
       message: `Sincronización de ${platform} completada exitosamente.`,
-      count: added 
+      count: added,
     };
   }
 }

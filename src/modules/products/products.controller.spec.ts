@@ -3,6 +3,8 @@ import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { AuthService } from '../auth/auth.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
+import type { CreateProductDto } from './dto/create-product.dto';
+import type { UpdateProductDto } from './dto/update-product.dto';
 
 describe('ProductsController', () => {
   let controller: ProductsController;
@@ -142,7 +144,7 @@ describe('ProductsController', () => {
       const result = await controller.create({
         name: 'Camiseta Custom',
         price: 25,
-      } as any);
+      } as unknown as CreateProductDto);
 
       expect(result.message).toBe('Producto creado correctamente');
       expect(result.name).toBe('Camiseta Custom');
@@ -156,7 +158,9 @@ describe('ProductsController', () => {
       const updated = { ...mockProduct, price: 20 };
       mockProductsService.update.mockResolvedValue(updated);
 
-      const result = await controller.update('1', { price: 20 } as any);
+      const result = await controller.update('1', {
+        price: 20,
+      } as unknown as UpdateProductDto);
 
       expect(result.message).toBe('Producto actualizado');
       expect(mockProductsService.update).toHaveBeenCalledWith('1', {
@@ -172,7 +176,9 @@ describe('ProductsController', () => {
       const updated = { ...mockProduct, stock: 50 };
       mockProductsService.update.mockResolvedValue(updated);
 
-      const result = await controller.partialUpdate('1', { stock: 50 } as any);
+      const result = await controller.partialUpdate('1', {
+        stock: 50,
+      } as unknown as UpdateProductDto);
 
       expect(result.message).toBe('Producto actualizado');
     });

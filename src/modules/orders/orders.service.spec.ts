@@ -1,11 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  InternalServerErrorException,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OrdersService } from './orders.service';
+import type { CreateOrderDto } from './dto/create-order.dto';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -21,7 +18,7 @@ describe('OrdersService', () => {
   let mockPdfService: Record<string, jest.Mock>;
   let mockCouponsService: Record<string, jest.Mock>;
 
-  const buildMockClient = () => {
+  const buildMockClient = (): Record<string, jest.Mock | object> => {
     const chain: Record<string, jest.Mock | object> = {
       from: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
@@ -116,10 +113,8 @@ describe('OrdersService', () => {
         created_at: new Date().toISOString(),
       };
 
-      let fromCallIndex = 0;
       const client = {
         from: jest.fn().mockImplementation((table: string) => {
-          fromCallIndex++;
           if (table === 'products') {
             return {
               select: jest.fn().mockReturnValue({
@@ -164,7 +159,10 @@ describe('OrdersService', () => {
         ],
       };
 
-      const result = await service.saveOrder(dto as any, 'user-1');
+      const result = await service.saveOrder(
+        dto as unknown as CreateOrderDto,
+        'user-1',
+      );
 
       expect(result).toBeDefined();
       expect(result.id).toBe('order-1');
@@ -242,7 +240,10 @@ describe('OrdersService', () => {
         items: [{ productId: 'prod-1', quantity: 1 }],
       };
 
-      const result = await service.saveOrder(dto as any, 'user-1');
+      const result = await service.saveOrder(
+        dto as unknown as CreateOrderDto,
+        'user-1',
+      );
 
       expect(result).toBeDefined();
       expect(mockCouponsService.validateCoupon).toHaveBeenCalledWith(
@@ -273,9 +274,9 @@ describe('OrdersService', () => {
         items: [{ productId: 'nonexistent', quantity: 1 }],
       };
 
-      await expect(service.saveOrder(dto as any, 'user-1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.saveOrder(dto as unknown as CreateOrderDto, 'user-1'),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

@@ -11,7 +11,9 @@ describe('AiAgentService', () => {
   let mockNotifications: Record<string, jest.Mock>;
   let mockConfigService: Record<string, jest.Mock>;
 
-  const buildMockAdminClient = (overrides: Record<string, unknown> = {}) => {
+  const buildMockAdminClient = (
+    overrides: Record<string, unknown> = {},
+  ): Record<string, jest.Mock> => {
     const chain: Record<string, jest.Mock> = {
       from: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
@@ -98,7 +100,9 @@ describe('AiAgentService (con Anthropic mock)', () => {
   let mockSupabaseService: Record<string, jest.Mock>;
   let mockNotifications: Record<string, jest.Mock>;
 
-  const buildMockAdminClient = (overrides: Record<string, unknown> = {}) => {
+  const buildMockAdminClient = (
+    overrides: Record<string, unknown> = {},
+  ): Record<string, jest.Mock> => {
     const chain: Record<string, jest.Mock> = {
       from: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
@@ -178,7 +182,8 @@ describe('AiAgentService (con Anthropic mock)', () => {
         },
       };
       // Access private field
-      (service as any).anthropic = anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
+        anthropicMock;
 
       const mockClientForUpdate = buildMockAdminClient();
       // After loading session, chat will call saveSession which uses getAdminClient again
@@ -222,7 +227,8 @@ describe('AiAgentService (con Anthropic mock)', () => {
           }),
         },
       };
-      (service as any).anthropic = anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
+        anthropicMock;
 
       const result = await service.chat('existing-session', 'Otra pregunta');
 
@@ -246,7 +252,8 @@ describe('AiAgentService (con Anthropic mock)', () => {
           create: jest.fn().mockRejectedValue(new Error('API rate limit')),
         },
       };
-      (service as any).anthropic = anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
+        anthropicMock;
 
       const result = await service.chat('session-err', 'Hola');
 
@@ -267,7 +274,8 @@ describe('AiAgentService (con Anthropic mock)', () => {
           create: jest.fn().mockRejectedValue(new Error('API rate limit')),
         },
       };
-      (service as any).anthropic = anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
+        anthropicMock;
 
       await service.chat('session-err', 'Mi consulta');
 
@@ -331,7 +339,8 @@ describe('AiAgentService (con Anthropic mock)', () => {
           }),
         },
       };
-      (service as any).anthropic = anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
+        anthropicMock;
 
       const result = await service.chat('session-tools', 'Buscame tazas');
 

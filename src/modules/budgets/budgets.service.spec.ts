@@ -18,7 +18,9 @@ describe('BudgetsService', () => {
   let mockAudit: Record<string, jest.Mock>;
   let mockPdfService: Record<string, jest.Mock>;
 
-  const buildMockClient = (overrides: Record<string, unknown> = {}) => {
+  const buildMockClient = (
+    overrides: Record<string, unknown> = {},
+  ): Record<string, unknown> => {
     const storageFrom = jest.fn().mockReturnValue({
       upload: jest.fn().mockResolvedValue({ error: null }),
       getPublicUrl: jest.fn().mockReturnValue({
@@ -257,7 +259,11 @@ describe('BudgetsService', () => {
 
       try {
         // Generate a valid token
-        const token = (service as any).generateBudgetToken('prop-1', 'accept');
+        const token = (
+          service as unknown as {
+            generateBudgetToken: (id: string, action: string) => string;
+          }
+        ).generateBudgetToken('prop-1', 'accept');
 
         const mockProposal = {
           id: 'prop-1',
@@ -315,7 +321,11 @@ describe('BudgetsService', () => {
       process.env['BUDGET_TOKEN_SECRET'] = 'test-secret-key';
 
       try {
-        const token = (service as any).generateBudgetToken('prop-1', 'reject');
+        const token = (
+          service as unknown as {
+            generateBudgetToken: (id: string, action: string) => string;
+          }
+        ).generateBudgetToken('prop-1', 'reject');
 
         const mockProposal = {
           id: 'prop-1',
@@ -388,7 +398,11 @@ describe('BudgetsService', () => {
       process.env['BUDGET_TOKEN_SECRET'] = 'test-secret-key';
 
       try {
-        const token = (service as any).generateBudgetToken('prop-1', 'accept');
+        const token = (
+          service as unknown as {
+            generateBudgetToken: (id: string, action: string) => string;
+          }
+        ).generateBudgetToken('prop-1', 'accept');
         await expect(
           service.respondToBudget('prop-1', 'delete', token),
         ).rejects.toThrow(BadRequestException);

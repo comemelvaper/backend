@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
+import type { RegisterDto } from './dto/register.dto';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
   UnauthorizedException,
   BadRequestException,
-  InternalServerErrorException,
   HttpException,
 } from '@nestjs/common';
 
@@ -331,7 +331,7 @@ describe('AuthService', () => {
         password: 'SecurePass123!',
         fullName: 'Nuevo User',
         phone: '+34666777888',
-      } as any);
+      } as unknown as RegisterDto);
 
       expect(result.user.id).toBe('new-user-1');
       expect(result.message).toContain('Cuenta creada');
@@ -349,7 +349,7 @@ describe('AuthService', () => {
           email: 'existing@test.com',
           password: 'pass',
           fullName: 'Test',
-        } as any),
+        } as unknown as RegisterDto),
       ).rejects.toThrow(BadRequestException);
     });
   });

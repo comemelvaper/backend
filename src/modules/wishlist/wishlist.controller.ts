@@ -4,6 +4,7 @@ import {
   Post,
   Delete,
   Param,
+  Body,
   Req,
   UseGuards,
   HttpCode,
@@ -34,14 +35,14 @@ export class WishlistController {
     return this.wishlistService.getWishlist(req.user.id);
   }
 
-  @Post(':productId')
+  @Post()
   @ApiOperation({ summary: 'Agregar producto a la lista de deseos' })
   @ApiResponse({
     status: 201,
     description: 'Producto agregado a la lista de deseos',
   })
   async addToWishlist(
-    @Param('productId') productId: string,
+    @Body('product_id') productId: string,
     @Req() req: AuthenticatedRequest,
   ): Promise<WishlistItem> {
     return this.wishlistService.addToWishlist(req.user.id, productId);

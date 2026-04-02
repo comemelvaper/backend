@@ -32,6 +32,6 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ['dist/**', 'node_modules/**', 'eslint.config.mjs', '**/*.spec.ts'],
+    ignores: ['dist/**', 'node_modules/**', 'eslint.config.mjs', '**/*.spec.ts', 'test/**'],
   },
 );

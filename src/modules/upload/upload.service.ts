@@ -102,10 +102,10 @@ export class UploadService {
       this.validateExtension(file.originalname, file.mimetype);
       const ext = file.originalname.split('.').pop();
       const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
-      const path = `review-photos/${fileName}`;
+      const path = fileName;
 
       const { error } = await client.storage
-        .from('client-designs')
+        .from('review-photos')
         .upload(path, file.buffer, {
           contentType: file.mimetype,
           upsert: false,
@@ -117,7 +117,7 @@ export class UploadService {
         );
       }
 
-      const { data } = client.storage.from('client-designs').getPublicUrl(path);
+      const { data } = client.storage.from('review-photos').getPublicUrl(path);
       urls.push(data.publicUrl);
     }
 

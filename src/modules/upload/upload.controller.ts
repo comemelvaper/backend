@@ -73,9 +73,8 @@ export class UploadController {
   @ApiOperation({ summary: 'Upload multiple review photos (max 3)' })
   async uploadReviewPhotos(
     @UploadedFiles() files: Express.Multer.File[],
-  ): Promise<{ data: string[] }> {
+  ): Promise<string[]> {
     const defaultFiles = files || [];
-    const urls = await this.uploadService.uploadReviewPhotos(defaultFiles);
-    return { data: urls };
+    return this.uploadService.uploadReviewPhotos(defaultFiles);
   }
 }

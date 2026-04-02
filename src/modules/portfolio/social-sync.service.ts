@@ -63,20 +63,21 @@ export class SocialSyncService {
 
   /**
    * Downloads a CDN image and uploads it to Supabase Storage.
-   * Returns the permanent public URL. Falls back to the original CDN URL on error.
+   * Returns the permanent public URL, or null if the image cannot be fetched or stored.
+   * NEVER returns the original CDN URL — those expire and must not reach the DB.
    */
   private async uploadImageToStorage(
     cdnUrl: string,
     source: 'instagram' | 'tiktok',
     index: number,
-  ): Promise<string> {
+  ): Promise<string | null> {
     try {
       const response = await fetch(cdnUrl);
       if (!response.ok) {
         this.logger.warn(
-          `Could not download image from ${cdnUrl}: HTTP ${response.status}`,
+          `Could not download image from ${cdnUrl}: HTTP ${response.status} — skipping post`,
         );
-        return cdnUrl;
+        return null;
       }
 
       const contentType = response.headers.get('content-type') ?? 'image/jpeg';
@@ -100,9 +101,9 @@ export class SocialSyncService {
 
       if (error) {
         this.logger.warn(
-          `Failed to upload image to storage (${storagePath}): ${error.message}`,
+          `Failed to upload image to storage (${storagePath}): ${error.message} — skipping post`,
         );
-        return cdnUrl;
+        return null;
       }
 
       const {
@@ -113,9 +114,9 @@ export class SocialSyncService {
       return publicUrl;
     } catch (err: unknown) {
       this.logger.warn(
-        `Image upload error for ${cdnUrl}: ${(err as Error).message}`,
+        `Image upload error for ${cdnUrl}: ${(err as Error).message} — skipping post`,
       );
-      return cdnUrl;
+      return null;
     }
   }
 
@@ -215,16 +216,23 @@ export class SocialSyncService {
         `Found ${rawPosts.length} Instagram posts. Uploading images to Supabase Storage...`,
       );
 
-      // Upload each CDN image to permanent storage
-      const posts: SyncedPost[] = await Promise.all(
-        rawPosts.map(async (post, index) => ({
-          ...post,
-          image_url: await this.uploadImageToStorage(
+      // Upload each CDN image to permanent storage; discard posts whose upload fails
+      const uploadResults = await Promise.all(
+        rawPosts.map(async (post, index) => {
+          const permanentUrl = await this.uploadImageToStorage(
             post.image_url,
             'instagram',
             index,
-          ),
-        })),
+          );
+          if (!permanentUrl) return null;
+          return { ...post, image_url: permanentUrl } satisfies SyncedPost;
+        }),
+      );
+
+      const posts = uploadResults.filter((p): p is SyncedPost => p !== null);
+
+      this.logger.log(
+        `${posts.length}/${rawPosts.length} Instagram posts successfully stored in Supabase Storage.`,
       );
 
       return posts;
@@ -315,16 +323,23 @@ export class SocialSyncService {
         `Found ${rawPosts.length} TikTok posts. Uploading images to Supabase Storage...`,
       );
 
-      // Upload each CDN image to permanent storage
-      const posts: SyncedPost[] = await Promise.all(
-        rawPosts.map(async (post, index) => ({
-          ...post,
-          image_url: await this.uploadImageToStorage(
+      // Upload each CDN image to permanent storage; discard posts whose upload fails
+      const uploadResults = await Promise.all(
+        rawPosts.map(async (post, index) => {
+          const permanentUrl = await this.uploadImageToStorage(
             post.image_url,
             'tiktok',
             index,
-          ),
-        })),
+          );
+          if (!permanentUrl) return null;
+          return { ...post, image_url: permanentUrl } satisfies SyncedPost;
+        }),
+      );
+
+      const posts = uploadResults.filter((p): p is SyncedPost => p !== null);
+
+      this.logger.log(
+        `${posts.length}/${rawPosts.length} TikTok posts successfully stored in Supabase Storage.`,
       );
 
       return posts;

@@ -60,6 +60,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 interface PortfolioItem {
   id: string;
   image_url: string;
+  published: boolean;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -143,7 +144,7 @@ async function main(): Promise<void> {
   // We fetch all and filter in memory to avoid complex OR chains with LIKE
   const { data: allItems, error: fetchError } = await supabase
     .from('portfolio_items')
-    .select('id, image_url')
+    .select('id, image_url, published')
     .order('created_at', { ascending: true });
 
   if (fetchError) {
@@ -166,7 +167,7 @@ async function main(): Promise<void> {
 
   let migrated = 0;
   let failed = 0;
-  let skipped = 0;
+  let unpublished = 0;
 
   for (const item of cdnItems) {
     const result = await migrateImage(item.id, item.image_url);
@@ -179,8 +180,28 @@ async function main(): Promise<void> {
         result.error.includes('404');
 
       if (isExpired) {
-        console.log(`[✗] ${item.id}: URL expired, skipping`);
-        skipped++;
+        // Mark as unpublished so broken images never appear on the site
+        if (item.published) {
+          const { error: unpubError } = await supabase
+            .from('portfolio_items')
+            .update({ published: false })
+            .eq('id', item.id);
+
+          if (unpubError) {
+            console.log(
+              `[✗] ${item.id}: URL expired AND failed to unpublish — ${unpubError.message}`,
+            );
+            failed++;
+          } else {
+            console.log(`[~] ${item.id}: URL expired — marked as unpublished`);
+            unpublished++;
+          }
+        } else {
+          console.log(
+            `[~] ${item.id}: URL expired — already unpublished, nothing to do`,
+          );
+          unpublished++;
+        }
       } else {
         console.log(`[✗] ${item.id}: ${result.error}`);
         failed++;
@@ -188,10 +209,10 @@ async function main(): Promise<void> {
       continue;
     }
 
-    // Update the DB record
+    // Update the DB record with the new permanent URL
     const { error: updateError } = await supabase
       .from('portfolio_items')
-      .update({ image_url: result.newUrl })
+      .update({ image_url: result.newUrl, published: true })
       .eq('id', item.id);
 
     if (updateError) {
@@ -209,10 +230,10 @@ async function main(): Promise<void> {
   // ─── Summary ──────────────────────────────────────────────────────────────
   console.log('');
   console.log('=== Summary ===');
-  console.log(`  Migrated : ${migrated}`);
-  console.log(`  Failed   : ${failed}`);
-  console.log(`  Skipped  : ${skipped} (expired CDN URLs)`);
-  console.log(`  Total    : ${cdnItems.length}`);
+  console.log(`  Migrated    : ${migrated}`);
+  console.log(`  Unpublished : ${unpublished} (expired CDN URLs — hidden from site)`);
+  console.log(`  Failed      : ${failed}`);
+  console.log(`  Total       : ${cdnItems.length}`);
   console.log('');
 
   if (failed > 0) {
@@ -220,7 +241,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  if (migrated > 0) {
+  if (migrated > 0 || unpublished > 0) {
     console.log('[OK] Migration complete.');
   }
 }

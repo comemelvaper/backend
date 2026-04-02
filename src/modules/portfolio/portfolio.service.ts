@@ -168,8 +168,22 @@ export class PortfolioService {
     }
   }
 
+  /** Patterns that identify transient Instagram/Facebook CDN URLs */
+  private readonly CDN_URL_PATTERNS = [
+    'cdninstagram',
+    'scontent-',
+    'scontent.',
+    'fbcdn.net',
+  ];
+
+  private isCdnUrl(url: string): boolean {
+    return this.CDN_URL_PATTERNS.some((pattern) => url.includes(pattern));
+  }
+
   /**
-   * Admin: save synced items (deduplicating by URL)
+   * Admin: save synced items (deduplicating by URL).
+   * Items whose image_url is still a transient CDN URL are rejected to prevent
+   * broken images from ever reaching the database.
    */
   async saveSyncedItems(
     items: Array<{
@@ -185,7 +199,15 @@ export class PortfolioService {
     const client = this.supabaseService.getAdminClient();
 
     for (const item of items) {
-      // Check if URL exists
+      // Guard: never persist transient Instagram/Facebook CDN URLs
+      if (this.isCdnUrl(item.image_url)) {
+        this.logger.warn(
+          `Rejected CDN URL for item "${item.title}" — image was not successfully uploaded to Supabase Storage: ${item.image_url}`,
+        );
+        continue;
+      }
+
+      // Check if URL already exists (deduplication)
       const { data: existing } = await client
         .from('portfolio_items')
         .select('id')
@@ -193,13 +215,12 @@ export class PortfolioService {
         .limit(1);
 
       if (!existing || existing.length === 0) {
-        // Build portfolio payload
         const { error } = await client.from('portfolio_items').insert({
           title: item.title,
           description: item.description,
           image_url: item.image_url,
           category: item.source, // Uses category to store source
-          published: true, // Publish immediately
+          published: true,
           display_order: 0,
         });
 

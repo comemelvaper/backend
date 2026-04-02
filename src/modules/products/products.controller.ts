@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ProductsService } from './products.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -33,6 +34,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Listar productos (paginado, filtros)' })
   @ApiResponse({ status: 200, description: 'Catálogo de productos' })
   async findAllPaginated(
@@ -46,6 +48,7 @@ export class ProductsController {
   }
 
   @Get(':id')
+  @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Obtener un producto por ID' })
   @ApiResponse({ status: 200, description: 'Detalle del producto' })
   async findOne(@Param('id') id: string): Promise<SanitizedProduct> {
@@ -54,6 +57,7 @@ export class ProductsController {
   }
 
   @Get('slug/:slug')
+  @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Obtener un producto por slug' })
   @ApiResponse({ status: 200, description: 'Detalle del producto' })
   async findBySlug(@Param('slug') slug: string): Promise<SanitizedProduct> {

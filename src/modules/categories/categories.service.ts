@@ -1,10 +1,13 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 export interface Category {
@@ -20,16 +23,24 @@ export interface Category {
 const CATEGORY_COLUMNS =
   'id, name, slug, description, image_url, background_image_url, created_at';
 
+const CACHE_KEY_ALL = 'categories:all';
+
 @Injectable()
 export class CategoriesService {
   private readonly logger = new Logger(CategoriesService.name);
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+  ) {}
 
   private readonly UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   async findAll(): Promise<Category[]> {
+    const cached = await this.cacheManager.get<Category[]>(CACHE_KEY_ALL);
+    if (cached) return cached;
+
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('categories')
@@ -40,7 +51,9 @@ export class CategoriesService {
         'Error al cargar las categorías. Intentá de nuevo.',
       );
     }
-    return data as Category[];
+    const result = data as Category[];
+    await this.cacheManager.set(CACHE_KEY_ALL, result, 300_000);
+    return result;
   }
 
   async findOne(slugOrId: string): Promise<Category> {

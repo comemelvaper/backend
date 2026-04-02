@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { PortfolioService } from './portfolio.service';
 import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
@@ -26,6 +27,7 @@ export class PortfolioController {
   constructor(private readonly portfolioService: PortfolioService) {}
 
   @Get()
+  @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Listar portfolio publicado (público)' })
   @ApiResponse({ status: 200, description: 'Portfolio publicado' })
   async findPublished(): Promise<DbPortfolioItem[]> {

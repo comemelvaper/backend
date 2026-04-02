@@ -30,6 +30,7 @@ import { CustomRequestsModule } from './modules/custom-requests/custom-requests.
 import { WorkTrackerModule } from './modules/work-tracker/work-tracker.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
+import { SitemapModule } from './modules/sitemap/sitemap.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
@@ -67,6 +68,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     WorkTrackerModule,
     WishlistModule,
     ReviewsModule,
+    SitemapModule,
   ],
   controllers: [AppController],
   providers: [

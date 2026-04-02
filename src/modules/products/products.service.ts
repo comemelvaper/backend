@@ -1,10 +1,13 @@
 import {
+  Inject,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
   Logger,
 } from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
@@ -18,6 +21,7 @@ export class ProductsService {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
   async findAll(): Promise<DbProduct[]> {
@@ -39,6 +43,11 @@ export class ProductsService {
   async findAllPaginated(
     filter: ProductFilterDto,
   ): Promise<PaginatedResponse<DbProduct>> {
+    const cacheKey = `products:paginated:${JSON.stringify(filter)}`;
+    const cached =
+      await this.cacheManager.get<PaginatedResponse<DbProduct>>(cacheKey);
+    if (cached) return cached;
+
     const client = this.supabaseService.getAdminClient();
     const page = filter.page ?? 1;
     const limit = filter.limit ?? 20;
@@ -78,10 +87,12 @@ export class ProductsService {
     }
 
     const total = count ?? 0;
-    return {
+    const result: PaginatedResponse<DbProduct> = {
       data: data as DbProduct[],
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+    await this.cacheManager.set(cacheKey, result, 300_000);
+    return result;
   }
 
   async findOne(id: string): Promise<DbProduct> {

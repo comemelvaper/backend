@@ -12,12 +12,12 @@ export class LoginDto {
   @ApiProperty({
     example: 'secret123',
     description: 'Contraseña',
-    minLength: 4,
-    maxLength: 10,
+    minLength: 8,
+    maxLength: 128,
   })
   @IsString()
-  @Length(4, 10, {
-    message: 'La contraseña debe tener entre 4 y 10 caracteres',
+  @Length(8, 128, {
+    message: 'La contraseña debe tener entre 8 y 128 caracteres',
   })
   password: string;
 }

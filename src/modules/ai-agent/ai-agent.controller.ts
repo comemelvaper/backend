@@ -10,6 +10,7 @@ import {
   ForbiddenException,
   Logger,
   Req,
+  OnModuleInit,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { AiAgentService } from './ai-agent.service';
@@ -42,7 +43,7 @@ interface WhatsAppEntry {
 
 @ApiTags('AiAgent')
 @Controller('ai-agent')
-export class AiAgentController {
+export class AiAgentController implements OnModuleInit {
   private readonly logger = new Logger(AiAgentController.name);
 
   constructor(
@@ -50,6 +51,23 @@ export class AiAgentController {
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
   ) {}
+
+  /**
+   * Fail-fast: in production, WHATSAPP_APP_SECRET MUST be set before the app accepts traffic.
+   * Without it, incoming WhatsApp webhooks cannot be verified and would be processed unsigned.
+   */
+  onModuleInit(): void {
+    const isProd = this.configService.get<string>('NODE_ENV') === 'production';
+    if (isProd) {
+      const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET');
+      if (!appSecret) {
+        throw new Error(
+          '[AiAgentController] FATAL: WHATSAPP_APP_SECRET environment variable is required in production. ' +
+            'Set it before deploying to prevent unsigned webhook processing.',
+        );
+      }
+    }
+  }
 
   @Post('chat')
   @Throttle({ short: { ttl: 60000, limit: 15 } })

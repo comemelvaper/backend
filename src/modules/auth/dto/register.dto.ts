@@ -38,10 +38,10 @@ export class RegisterDto {
   @IsEmail({}, { message: 'Email inválido' })
   email: string;
 
-  @ApiProperty({ description: 'Contraseña', minLength: 6, maxLength: 10 })
+  @ApiProperty({ description: 'Contraseña', minLength: 8, maxLength: 128 })
   @IsString()
-  @Length(6, 10, {
-    message: 'La contraseña debe tener entre 6 y 10 caracteres',
+  @Length(8, 128, {
+    message: 'La contraseña debe tener entre 8 y 128 caracteres',
   })
   password: string;
 

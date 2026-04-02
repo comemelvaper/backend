@@ -188,10 +188,21 @@ export class BudgetsController {
     const frontendUrl =
       process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
     try {
-      await this.budgetsService.respondToBudget(id, action, token);
-      const message =
-        action === 'accept' ? 'presupuesto-aceptado' : 'presupuesto-rechazado';
-      res.redirect(`${frontendUrl}/presupuesto-confirmado?status=${message}`);
+      const checkoutUrl = await this.budgetsService.respondToBudget(
+        id,
+        action,
+        token,
+      );
+      if (checkoutUrl) {
+        // Accepted + has price → redirect to Stripe hosted checkout
+        res.redirect(checkoutUrl);
+      } else {
+        const message =
+          action === 'accept'
+            ? 'presupuesto-aceptado'
+            : 'presupuesto-rechazado';
+        res.redirect(`${frontendUrl}/presupuesto-confirmado?status=${message}`);
+      }
     } catch {
       res.redirect(`${frontendUrl}/presupuesto-confirmado?status=error`);
     }

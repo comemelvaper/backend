@@ -73,15 +73,34 @@ export class WebhookController {
       return { received: false };
     }
 
+    const eventAge = Date.now() / 1000 - event.created;
+    if (eventAge > 300) {
+      // 5 minutes
+      this.logger.warn('Stale webhook event rejected');
+      return { received: true };
+    }
+
     switch (event.type) {
       case 'payment_intent.succeeded': {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         if (paymentIntent.metadata?.type === 'budget') {
           await this.ordersService.handleBudgetPaymentSuccess(paymentIntent.id);
-          this.logger.log(`Budget payment succeeded: ${paymentIntent.id}`);
+          this.logger.log(`Budget payment succeeded (PI): ${paymentIntent.id}`);
         } else {
           await this.ordersService.handlePaymentSuccess(paymentIntent.id);
           this.logger.log(`Order payment succeeded: ${paymentIntent.id}`);
+        }
+        break;
+      }
+      case 'checkout.session.completed': {
+        const session = event.data.object as Stripe.Checkout.Session;
+        if (session.metadata?.type === 'budget' && session.metadata.budgetId) {
+          await this.ordersService.handleBudgetCheckoutSuccess(
+            session.metadata.budgetId,
+          );
+          this.logger.log(
+            `Budget checkout completed: ${session.metadata.budgetId}`,
+          );
         }
         break;
       }

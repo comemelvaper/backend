@@ -178,6 +178,18 @@ export class AdminService {
     const coupon = await this.couponsService.findOne(dto.couponId);
     const adminClient = this.supabaseService.getAdminClient();
 
+    // Batch-fetch all profiles in a single query to avoid N+1
+    const { data: allProfiles } = await adminClient
+      .from('profiles')
+      .select('id, full_name')
+      .in('id', dto.userIds);
+    const profileMap = new Map<string, string>(
+      (allProfiles ?? []).map((p: { id: string; full_name: string | null }) => [
+        p.id,
+        p.full_name ?? 'Cliente',
+      ]),
+    );
+
     const results = await Promise.allSettled(
       dto.userIds.map(async (userId) => {
         const { data: authUser, error } =
@@ -189,15 +201,7 @@ export class AdminService {
           throw new Error(`User ${userId} has no email`);
         }
 
-        const { data: profiles } = await adminClient
-          .from('profiles')
-          .select('full_name')
-          .eq('id', userId)
-          .single();
-
-        const name =
-          (profiles as { full_name: string | null } | null)?.full_name ??
-          'Cliente';
+        const name = profileMap.get(userId) ?? 'Cliente';
         await this.notificationsService.sendCouponGift(
           authUser.user.email,
           name,
@@ -238,22 +242,10 @@ export class AdminService {
 
   /**
    * Obtiene la configuración global del sitio.
+   * Delegated to SiteConfigService so the 1-hour in-memory cache is hit first.
    */
   async getSiteConfig(key: string): Promise<string | null> {
-    const client = this.supabaseService.getAdminClient();
-    const { data, error } = await client
-      .from('site_config')
-      .select('value')
-      .eq('key', key)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') return null; // No encontrado
-      throw new InternalServerErrorException(
-        `Error al obtener configuración: ${error.message}`,
-      );
-    }
-    return data?.value || null;
+    return this.siteConfigService.getConfig(key);
   }
 
   /**

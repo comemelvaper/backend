@@ -22,6 +22,7 @@ export interface DbProfile {
   totp_secret: string | null;
   backup_codes: string[] | null;
   design_preferences: DbDesignPreferences | null;
+  is_disabled?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -95,6 +96,7 @@ export interface DbDesignProposal {
   accepted_at: string | null;
   rejected_at: string | null;
   rejection_reason: string | null;
+  product_id: string | null;
   payment_intent_id?: string | null;
   created_at: string;
   updated_at?: string;
@@ -109,8 +111,11 @@ export interface DbProduct {
   category: string;
   images: string[];
   stock: number;
+  featured: boolean;
   created_at: string;
   updated_at?: string;
+  avg_rating?: number;
+  review_count?: number;
 }
 
 export interface DbOrderItem {
@@ -126,7 +131,7 @@ export interface DbCategory {
   id: string;
   name: string;
   slug: string;
-  description: string | null;
+  description: string;
   image_url: string | null;
   background_image_url: string | null;
   created_at: string;
@@ -184,7 +189,7 @@ export interface DbNewsletterSubscriber {
   subscribed_at: string;
   unsubscribed_at: string | null;
   active: boolean;
-  source: string | null;
+  source: string;
 }
 
 export interface DbNewsletterCampaign {
@@ -192,7 +197,7 @@ export interface DbNewsletterCampaign {
   subject: string;
   html_content: string;
   plain_text: string | null;
-  status: 'draft' | 'sending' | 'sent' | 'failed';
+  status: 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed';
   scheduled_at: string | null;
   sent_at: string | null;
   total_recipients: number;
@@ -206,7 +211,7 @@ export interface DbNewsletterSendLog {
   id: string;
   campaign_id: string;
   subscriber_id: string;
-  status: 'sent' | 'failed' | 'pending';
+  status: 'sent' | 'failed' | 'pending' | 'bounced';
   sent_at: string | null;
   error_message: string | null;
   created_at: string;
@@ -243,7 +248,7 @@ export interface DbConversation {
   id: string;
   user_id: string;
   subject: string;
-  status: 'open' | 'closed';
+  status: 'open' | 'closed' | 'archived';
   created_at: string;
   updated_at: string;
 }

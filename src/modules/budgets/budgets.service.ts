@@ -3,6 +3,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -78,16 +79,26 @@ export class BudgetsService {
       : null;
   }
 
+  private getBudgetSecret(): string {
+    const secret = this.configService.get<string>('BUDGET_TOKEN_SECRET');
+    if (!secret || secret === 'placeholder') {
+      throw new Error('BUDGET_TOKEN_SECRET must be configured');
+    }
+    return secret;
+  }
+
   private generateBudgetToken(
     proposalId: string,
     action: 'accept' | 'reject',
   ): string {
-    const secret = process.env['BUDGET_TOKEN_SECRET'];
-    if (!secret) {
-      throw new Error('BUDGET_TOKEN_SECRET env var is required');
-    }
-    const payload = `${proposalId}:${action}`;
-    return crypto.createHmac('sha256', secret).update(payload).digest('hex');
+    const secret = this.getBudgetSecret();
+    const timestamp = Date.now();
+    const payload = `${proposalId}:${action}:${timestamp}`;
+    const hmac = crypto
+      .createHmac('sha256', secret)
+      .update(payload)
+      .digest('hex');
+    return `${hmac}:${timestamp}`;
   }
 
   private validateBudgetToken(
@@ -96,25 +107,71 @@ export class BudgetsService {
     token: string,
   ): boolean {
     if (action !== 'accept' && action !== 'reject') return false;
-    const expected = this.generateBudgetToken(
-      proposalId,
-      action as 'accept' | 'reject',
-    );
+    const secret = this.getBudgetSecret();
+
+    const parts = token.split(':');
+    // New format: `<hmac>:<timestamp>`  (2 parts)
+    // Old format: `<hex>` (1 part — no timestamp, treat as expired after 30-day grace)
+    if (parts.length === 2) {
+      const [providedHmac, tsStr] = parts;
+      const timestamp = parseInt(tsStr, 10);
+      if (isNaN(timestamp)) return false;
+
+      const tokenAge = Date.now() - timestamp;
+      if (tokenAge > 7 * 24 * 60 * 60 * 1000) {
+        throw new ForbiddenException('Token expirado');
+      }
+
+      const payload = `${proposalId}:${action}:${timestamp}`;
+      const expected = crypto
+        .createHmac('sha256', secret)
+        .update(payload)
+        .digest('hex');
+      try {
+        return crypto.timingSafeEqual(
+          Buffer.from(providedHmac, 'hex'),
+          Buffer.from(expected, 'hex'),
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    // Old format (no timestamp) — 30-day grace period from deploy, then expire
+    // We cannot know when it was issued so we reject it after the grace window.
+    // Grace: allow if token matches the old HMAC (no timestamp in payload)
+    const GRACE_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
+    const deployTime = new Date('2026-04-02').getTime(); // update on next deploy
+    if (Date.now() - deployTime > GRACE_PERIOD_MS) {
+      throw new ForbiddenException('Token expirado');
+    }
+
+    const oldPayload = `${proposalId}:${action}`;
+    const oldExpected = crypto
+      .createHmac('sha256', secret)
+      .update(oldPayload)
+      .digest('hex');
     try {
       return crypto.timingSafeEqual(
         Buffer.from(token, 'hex'),
-        Buffer.from(expected, 'hex'),
+        Buffer.from(oldExpected, 'hex'),
       );
     } catch {
       return false;
     }
   }
 
+  /**
+   * Handles budget response via HMAC signed email link.
+   * When accepting a budget with a final_price, creates a Stripe Checkout Session
+   * and returns the hosted checkout URL so the user pays immediately from the email.
+   * Returns null for rejections or when Stripe is not configured.
+   */
   async respondToBudget(
     proposalId: string,
     action: string,
     token: string,
-  ): Promise<void> {
+  ): Promise<string | null> {
     if (!this.validateBudgetToken(proposalId, action, token)) {
       throw new BadRequestException(
         'El enlace de respuesta es inválido o ya fue utilizado.',
@@ -124,12 +181,24 @@ export class BudgetsService {
     const newStatus = action === 'accept' ? 'accepted' : 'rejected';
     const client = this.supabaseService.getAdminClient();
 
-    // Fetch proposal to get client info for personalized notifications
     const { data: proposal } = await client
       .from('design_proposals')
-      .select('id, title, guest_email, guest_name, profiles(email, full_name)')
+      .select(
+        'id, title, final_price, status, guest_email, guest_name, profiles(email, full_name)',
+      )
       .eq('id', proposalId)
       .single();
+
+    // Idempotency: don't re-process if already accepted/rejected
+    const typedProposal = proposal as unknown as
+      | (ProposalWithProfile & { final_price: number | null; status: string })
+      | null;
+    if (typedProposal?.status === newStatus) {
+      this.logger.log(
+        `Budget ${proposalId} already in status ${newStatus}, skipping`,
+      );
+      return null;
+    }
 
     const { error } = await client
       .from('design_proposals')
@@ -143,7 +212,6 @@ export class BudgetsService {
       );
     }
 
-    const typedProposal = proposal as unknown as ProposalWithProfile | null;
     const clientName =
       typedProposal?.profiles?.full_name ||
       typedProposal?.guest_name ||
@@ -156,7 +224,6 @@ export class BudgetsService {
       `Budget ${action === 'accept' ? 'accepted' : 'rejected'}: ref=${budgetRef}`,
     );
 
-    // Send personalized confirmation to client
     if (clientEmail) {
       const notifyFn =
         action === 'accept'
@@ -174,6 +241,54 @@ export class BudgetsService {
         `${clientName} ${action === 'accept' ? 'ACEPTÓ' : 'RECHAZÓ'} el presupuesto #${budgetRef}.`,
       )
       .catch(() => {});
+
+    // When accepted with a price → create Stripe Checkout Session (hosted payment page)
+    if (
+      action === 'accept' &&
+      typedProposal?.final_price &&
+      typedProposal.final_price > 0 &&
+      this.stripe
+    ) {
+      try {
+        const frontendUrl =
+          this.configService.get<string>('FRONTEND_URL') ??
+          'https://martasubliarte.com';
+
+        const session = await this.stripe.checkout.sessions.create({
+          mode: 'payment',
+          line_items: [
+            {
+              price_data: {
+                currency: 'eur',
+                product_data: {
+                  name: `Presupuesto personalizado #${budgetRef}`,
+                  description: typedProposal.title ?? undefined,
+                },
+                unit_amount: Math.round(typedProposal.final_price * 100),
+              },
+              quantity: 1,
+            },
+          ],
+          customer_email: clientEmail || undefined,
+          success_url: `${frontendUrl}/presupuesto-confirmado?status=pagado&budget=${proposalId}`,
+          cancel_url: `${frontendUrl}/presupuesto-confirmado?status=presupuesto-aceptado`,
+          metadata: { type: 'budget', budgetId: proposalId },
+          locale: 'es',
+        });
+
+        this.logger.log(
+          `Stripe Checkout Session created for budget ${proposalId}: ${session.id}`,
+        );
+        return session.url;
+      } catch (err) {
+        this.logger.error(
+          `Stripe error creating Checkout Session for budget ${proposalId}: ${err instanceof Error ? err.message : 'Unknown'}`,
+        );
+        // Non-fatal: budget is accepted, payment will be handled manually
+      }
+    }
+
+    return null;
   }
 
   private async generateRequestPdf(

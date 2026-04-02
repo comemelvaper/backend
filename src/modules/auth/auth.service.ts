@@ -289,7 +289,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     } else if (!profileData) {
       this.recordFailedAttempt(email);
       this.recordLoginAttemptToDb(email, false, ip, userAgent).catch(() => {});
-      throw new UnauthorizedException('No existe una cuenta con ese email');
+      throw new UnauthorizedException('Email o contraseña incorrectos');
     }
 
     const { data, error } = await client.auth.signInWithPassword({
@@ -308,9 +308,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         );
       }
 
-      // If we are here and the error is Invalid credentials, it's definitely the password
+      // If we are here and the error is Invalid credentials, return generic message
       if (error.message.includes('Invalid login credentials')) {
-        throw new UnauthorizedException('La contraseña es incorrecta');
+        throw new UnauthorizedException('Email o contraseña incorrectos');
       }
 
       throw new UnauthorizedException(

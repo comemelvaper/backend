@@ -2,8 +2,10 @@ import {
   Injectable,
   Logger,
   InternalServerErrorException,
+  ConflictException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 
 // Require the stealth plugin to avoid anti-bot detections
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -38,6 +40,7 @@ interface PuppeteerPage {
     options?: Record<string, unknown>,
   ) => Promise<void>;
   evaluate: <T>(fn: () => T) => Promise<T>;
+  close: () => Promise<void>;
 }
 
 interface PuppeteerBrowser {
@@ -45,25 +48,95 @@ interface PuppeteerBrowser {
   close: () => Promise<void>;
 }
 
+const STORAGE_BUCKET = 'product-images';
+const STORAGE_PREFIX = 'portfolio';
+
 @Injectable()
 export class SocialSyncService {
   private readonly logger = new Logger(SocialSyncService.name);
+  private syncLock = false;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly supabaseService: SupabaseService,
+  ) {}
+
+  /**
+   * Downloads a CDN image and uploads it to Supabase Storage.
+   * Returns the permanent public URL. Falls back to the original CDN URL on error.
+   */
+  private async uploadImageToStorage(
+    cdnUrl: string,
+    source: 'instagram' | 'tiktok',
+    index: number,
+  ): Promise<string> {
+    try {
+      const response = await fetch(cdnUrl);
+      if (!response.ok) {
+        this.logger.warn(
+          `Could not download image from ${cdnUrl}: HTTP ${response.status}`,
+        );
+        return cdnUrl;
+      }
+
+      const contentType = response.headers.get('content-type') ?? 'image/jpeg';
+      const ext = contentType.includes('png')
+        ? 'png'
+        : contentType.includes('webp')
+          ? 'webp'
+          : 'jpg';
+      const fileName = `${source}_${Date.now()}_${index}.${ext}`;
+      const storagePath = `${STORAGE_PREFIX}/${fileName}`;
+
+      const imageBuffer = Buffer.from(await response.arrayBuffer());
+
+      const client = this.supabaseService.getAdminClient();
+      const { error } = await client.storage
+        .from(STORAGE_BUCKET)
+        .upload(storagePath, imageBuffer, {
+          contentType,
+          upsert: false,
+        });
+
+      if (error) {
+        this.logger.warn(
+          `Failed to upload image to storage (${storagePath}): ${error.message}`,
+        );
+        return cdnUrl;
+      }
+
+      const {
+        data: { publicUrl },
+      } = client.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath);
+
+      this.logger.log(`Uploaded ${cdnUrl} → ${publicUrl}`);
+      return publicUrl;
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Image upload error for ${cdnUrl}: ${(err as Error).message}`,
+      );
+      return cdnUrl;
+    }
+  }
 
   async syncInstagram(): Promise<SyncedPost[]> {
+    if (this.syncLock) throw new ConflictException('Sync already in progress');
+    this.syncLock = true;
+
     this.logger.log('Starting Instagram sync with Puppeteer (stealth)...');
 
     const user = this.config.get<string>('INSTAGRAM_USERNAME');
     const pass = this.config.get<string>('INSTAGRAM_PASSWORD');
 
     if (!user || !pass) {
+      this.syncLock = false;
       throw new InternalServerErrorException(
         'Instagram credentials not configured. Set INSTAGRAM_USERNAME and INSTAGRAM_PASSWORD environment variables.',
       );
     }
 
     let browser: PuppeteerBrowser | undefined;
+    let page: PuppeteerPage | undefined;
     try {
       browser = (await puppeteer.launch({
         headless: 'new',
@@ -73,7 +146,7 @@ export class SocialSyncService {
           '--disable-blink-features=AutomationControlled',
         ],
       })) as PuppeteerBrowser;
-      const page = await browser.newPage();
+      page = await browser.newPage();
 
       // Navigate to login
       await page.goto('https://www.instagram.com/accounts/login/', {
@@ -111,7 +184,7 @@ export class SocialSyncService {
 
       // Wait for login to complete
       await page
-        .waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 })
+        .waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 })
         .catch(() => {
           /* navigation may not fire on challenge screens */
         });
@@ -126,7 +199,7 @@ export class SocialSyncService {
       await page.waitForSelector('article img', { timeout: 15000 });
 
       // Extract latest 12 posts from DOM
-      const posts = await page.evaluate((): SyncedPost[] => {
+      const rawPosts = await page.evaluate((): SyncedPost[] => {
         const imgs = Array.from(
           document.querySelectorAll('article img'),
         ) as HTMLImageElement[];
@@ -138,7 +211,22 @@ export class SocialSyncService {
         }));
       });
 
-      this.logger.log(`Found ${posts.length} Instagram posts.`);
+      this.logger.log(
+        `Found ${rawPosts.length} Instagram posts. Uploading images to Supabase Storage...`,
+      );
+
+      // Upload each CDN image to permanent storage
+      const posts: SyncedPost[] = await Promise.all(
+        rawPosts.map(async (post, index) => ({
+          ...post,
+          image_url: await this.uploadImageToStorage(
+            post.image_url,
+            'instagram',
+            index,
+          ),
+        })),
+      );
+
       return posts;
     } catch (error: unknown) {
       this.logger.error(
@@ -148,7 +236,9 @@ export class SocialSyncService {
         'Error sincronizando Instagram. Verifique credenciales o protección antibot.',
       );
     } finally {
+      if (page) await page.close().catch(() => undefined);
       if (browser) await browser.close();
+      this.syncLock = false;
     }
   }
 
@@ -163,6 +253,7 @@ export class SocialSyncService {
     }
 
     let browser: PuppeteerBrowser | undefined;
+    let page: PuppeteerPage | undefined;
     try {
       browser = (await puppeteer.launch({
         headless: 'new',
@@ -172,7 +263,7 @@ export class SocialSyncService {
           '--disable-blink-features=AutomationControlled',
         ],
       })) as PuppeteerBrowser;
-      const page = await browser.newPage();
+      page = await browser.newPage();
 
       // TikTok login is heavily protected via slide captchas.
       // We rely on public profile scraping instead, extracting cover images directly.
@@ -200,7 +291,7 @@ export class SocialSyncService {
       await page.waitForSelector('a[href*="/video/"] img', { timeout: 15000 });
 
       // Extract latest videos
-      const posts = await page.evaluate((): SyncedPost[] => {
+      const rawPosts = await page.evaluate((): SyncedPost[] => {
         const links = Array.from(
           document.querySelectorAll('a[href*="/video/"]'),
         ) as HTMLAnchorElement[];
@@ -220,7 +311,22 @@ export class SocialSyncService {
         return results.slice(0, 12);
       });
 
-      this.logger.log(`Found ${posts.length} TikTok posts.`);
+      this.logger.log(
+        `Found ${rawPosts.length} TikTok posts. Uploading images to Supabase Storage...`,
+      );
+
+      // Upload each CDN image to permanent storage
+      const posts: SyncedPost[] = await Promise.all(
+        rawPosts.map(async (post, index) => ({
+          ...post,
+          image_url: await this.uploadImageToStorage(
+            post.image_url,
+            'tiktok',
+            index,
+          ),
+        })),
+      );
+
       return posts;
     } catch (error: unknown) {
       this.logger.error(`Failed to sync TikTok: ${(error as Error).message}`);
@@ -228,6 +334,7 @@ export class SocialSyncService {
         'Error sincronizando TikTok. Revisar protección antibot.',
       );
     } finally {
+      if (page) await page.close().catch(() => undefined);
       if (browser) await browser.close();
     }
   }

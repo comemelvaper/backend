@@ -1,4 +1,4 @@
-import { IsOptional, IsInt, Min, Max, IsString, IsIn } from 'class-validator';
+import { IsOptional, IsInt, Min, Max, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -30,9 +30,17 @@ export class PaginationDto {
   @ApiPropertyOptional({
     description: 'Campo de ordenamiento',
     default: 'created_at',
+    enum: [
+      'created_at',
+      'updated_at',
+      'name',
+      'price',
+      'total_amount',
+      'status',
+    ],
   })
   @IsOptional()
-  @IsString()
+  @IsIn(['created_at', 'updated_at', 'name', 'price', 'total_amount', 'status'])
   sortBy?: string = 'created_at';
 
   @ApiPropertyOptional({

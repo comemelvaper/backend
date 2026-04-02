@@ -1,11 +1,29 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  BadRequestException,
+} from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 @Injectable()
 export class UploadService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
+  private validateExtension(originalname: string, mimetype: string): void {
+    const ext = originalname.split('.').pop()?.toLowerCase();
+    const validExts: Record<string, string[]> = {
+      'image/jpeg': ['jpg', 'jpeg'],
+      'image/png': ['png'],
+      'image/webp': ['webp'],
+      'image/gif': ['gif'],
+    };
+    if (!ext || !validExts[mimetype]?.includes(ext)) {
+      throw new BadRequestException('File extension does not match MIME type');
+    }
+  }
+
   async uploadClientFile(file: Express.Multer.File): Promise<string> {
+    this.validateExtension(file.originalname, file.mimetype);
     const client = this.supabaseService.getAdminClient();
     const ext = file.originalname.split('.').pop();
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
@@ -28,6 +46,7 @@ export class UploadService {
   }
 
   async uploadBudgetFile(file: Express.Multer.File): Promise<string> {
+    this.validateExtension(file.originalname, file.mimetype);
     const client = this.supabaseService.getAdminClient();
     const ext = file.originalname.split('.').pop();
     const fileName = `manual_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
@@ -51,6 +70,7 @@ export class UploadService {
   }
 
   async uploadGuestFile(file: Express.Multer.File): Promise<string> {
+    this.validateExtension(file.originalname, file.mimetype);
     const client = this.supabaseService.getAdminClient();
     const ext = file.originalname.split('.').pop();
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
@@ -79,6 +99,7 @@ export class UploadService {
 
     for (const file of files) {
       if (!file) continue;
+      this.validateExtension(file.originalname, file.mimetype);
       const ext = file.originalname.split('.').pop();
       const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
       const path = `review-photos/${fileName}`;

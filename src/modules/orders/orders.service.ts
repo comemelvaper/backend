@@ -110,7 +110,9 @@ export class OrdersService {
         amount: Math.round(order.total_amount * 100),
         currency: 'eur',
         automatic_payment_methods: { enabled: true },
-        metadata: { orderId: order.id, userId },
+        // NOTE: userId intentionally excluded from metadata to avoid leaking internal IDs in Stripe logs.
+        // User ownership is verified server-side via the orders table (user_id column).
+        metadata: { orderId: order.id },
       });
 
       // 3. Store payment_intent_id for idempotency
@@ -274,15 +276,27 @@ export class OrdersService {
     return sanitizeOrder(order as DbOrder);
   }
 
-  async findByUserId(userId: string): Promise<SanitizedOrder[]> {
+  /**
+   * @deprecated Use findByUserIdPaginated instead — this method fetches without a mandatory limit.
+   * Kept for internal use only. MAX 100 rows enforced to prevent runaway queries.
+   */
+  async findByUserId(
+    userId: string,
+    options: { page?: number; limit?: number } = {},
+  ): Promise<SanitizedOrder[]> {
     const client = this.supabaseService.getAdminClient();
+    const limit = Math.min(options.limit ?? 20, 100);
+    const page = options.page ?? 1;
+    const offset = (page - 1) * limit;
+
     const { data, error } = await client
       .from('orders')
       .select(
         'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
       )
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
 
     if (error) throw new InternalServerErrorException(error.message);
     return sanitizeOrders(data as DbOrder[]);
@@ -498,6 +512,41 @@ export class OrdersService {
 
     this.logger.log(
       `Budget payment succeeded: budgetId=${budget.id} → in_progress`,
+    );
+  }
+
+  /**
+   * Handle successful Checkout Session payment for a budget.
+   * Called when user pays via Stripe hosted checkout (HMAC email link flow).
+   */
+  async handleBudgetCheckoutSuccess(budgetId: string): Promise<void> {
+    const client = this.supabaseService.getAdminClient();
+
+    const { data: budget, error } = await client
+      .from('design_proposals')
+      .select('id, status')
+      .eq('id', budgetId)
+      .single();
+
+    if (error || !budget) {
+      this.logger.warn(`No budget found for checkout: budgetId=${budgetId}`);
+      return;
+    }
+
+    if (budget.status !== 'accepted') {
+      this.logger.log(
+        `Budget ${budget.id} already in status: ${budget.status}, skipping`,
+      );
+      return;
+    }
+
+    await client
+      .from('design_proposals')
+      .update({ status: 'in_progress' })
+      .eq('id', budget.id);
+
+    this.logger.log(
+      `Budget checkout paid: budgetId=${budget.id} → in_progress`,
     );
   }
 

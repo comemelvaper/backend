@@ -52,7 +52,7 @@ export class CategoriesService {
       );
     }
     const result = data as Category[];
-    await this.cacheManager.set(CACHE_KEY_ALL, result, 300_000);
+    await this.cacheManager.set(CACHE_KEY_ALL, result, 86_400_000); // 24h
     return result;
   }
 
@@ -110,6 +110,7 @@ export class CategoriesService {
         'Error al crear la categoría. Intentá de nuevo.',
       );
     }
+    await this.cacheManager.del(CACHE_KEY_ALL);
     return data as Category;
   }
 
@@ -145,6 +146,7 @@ export class CategoriesService {
       );
     }
     if (!data) throw new NotFoundException('La categoría no existe');
+    await this.cacheManager.del(CACHE_KEY_ALL);
     return data as Category;
   }
 
@@ -182,6 +184,7 @@ export class CategoriesService {
         'Error al eliminar la categoría. Intentá de nuevo.',
       );
     }
+    await this.cacheManager.del(CACHE_KEY_ALL);
   }
 
   async unlinkProducts(id: string): Promise<{ unlinked: number }> {

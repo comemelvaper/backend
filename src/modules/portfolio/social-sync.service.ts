@@ -32,7 +32,6 @@ interface PuppeteerPage {
     options?: Record<string, unknown>,
   ) => Promise<void>;
   waitForNavigation: (options?: Record<string, unknown>) => Promise<void>;
-  waitForTimeout: (timeout: number) => Promise<void>;
   type: (
     selector: string,
     text: string,
@@ -82,12 +81,12 @@ export class SocialSyncService {
       });
 
       // Add human-like delay before interacting
-      await page.waitForTimeout(2000 + Math.floor(Math.random() * 1000));
+      await new Promise(r => setTimeout(r, 2000 + Math.floor(Math.random() * 1000)));
 
       // Handle optional cookie popup if it exists
       try {
         await page.click('button._a9--._ap36._a9_0');
-        await page.waitForTimeout(500);
+        await new Promise(r => setTimeout(r, 500));
       } catch (_ignored) {
         // No cookie banner present — continue
       }
@@ -97,11 +96,11 @@ export class SocialSyncService {
       await page.type('input[name="username"]', user, {
         delay: 80 + Math.floor(Math.random() * 50),
       });
-      await page.waitForTimeout(300 + Math.floor(Math.random() * 300));
+      await new Promise(r => setTimeout(r, 300 + Math.floor(Math.random() * 300)));
       await page.type('input[name="password"]', pass, {
         delay: 80 + Math.floor(Math.random() * 50),
       });
-      await page.waitForTimeout(500 + Math.floor(Math.random() * 300));
+      await new Promise(r => setTimeout(r, 500 + Math.floor(Math.random() * 300)));
       await page.click('button[type="submit"]');
 
       // Wait for login to complete
@@ -110,7 +109,7 @@ export class SocialSyncService {
         .catch(() => {
           /* navigation may not fire on challenge screens */
         });
-      await page.waitForTimeout(3000 + Math.floor(Math.random() * 1000));
+      await new Promise(r => setTimeout(r, 3000 + Math.floor(Math.random() * 1000)));
 
       // Go directly to the profile
       await page.goto(`https://www.instagram.com/${user}/`, {

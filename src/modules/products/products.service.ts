@@ -57,7 +57,7 @@ export class ProductsService {
     let query = client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
         { count: 'exact' },
       );
 
@@ -66,11 +66,32 @@ export class ProductsService {
       query = query.eq('category', filter.category);
     }
 
-    // Aplicar Filtro por Búsqueda (nombre o descripción)
+    // Aplicar Filtro por Búsqueda (nombre)
+    // Searching description too produces false positives for short queries
+    // (e.g. "ta" matches "artesanal" in dozens of descriptions).
     if (filter.search) {
-      query = query.or(
-        `name.ilike.%${filter.search}%,description.ilike.%${filter.search}%`,
-      );
+      query = query.ilike('name', `%${filter.search}%`);
+    }
+
+    // Recipient filter — tags is a text[] column, use @> (contains)
+    if (filter.recipient) {
+      query = query.contains('tags', [filter.recipient]);
+    }
+
+    // Occasion filter — same tags array
+    if (filter.occasion) {
+      query = query.contains('tags', [filter.occasion]);
+    }
+
+    // Budget filter — price range
+    if (filter.budget) {
+      if (filter.budget === '0-30') {
+        query = query.gte('price', 0).lte('price', 30);
+      } else if (filter.budget === '30-60') {
+        query = query.gte('price', 30).lte('price', 60);
+      } else if (filter.budget === '60+') {
+        query = query.gte('price', 60);
+      }
     }
 
     // Ordenamiento y Rango
@@ -102,7 +123,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
       )
       .eq('id', id)
       .maybeSingle();
@@ -125,7 +146,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
       )
       .eq('slug', slug)
       .limit(1)
@@ -210,6 +231,7 @@ export class ProductsService {
       'category',
       'images',
       'stock',
+      'tags',
     ]);
     const updatePayload: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(product)) {

@@ -94,7 +94,7 @@ async function bootstrap(): Promise<void> {
       ) {
         callback(null, true);
       } else {
-        callback(new Error('Origin not allowed by CORS'));
+        callback(null, false);
       }
     },
     credentials: true,

@@ -8,6 +8,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Header,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { WishlistService, WishlistItem } from './wishlist.service';
@@ -26,6 +27,7 @@ export class WishlistController {
   constructor(private readonly wishlistService: WishlistService) {}
 
   @Get()
+  @Header('Cache-Control', 'private, max-age=5, stale-while-revalidate=10')
   @ApiOperation({ summary: 'Obtener lista de deseos del usuario' })
   @ApiResponse({ status: 200, description: 'Lista de deseos del usuario' })
   async getWishlist(@Req() req: AuthenticatedRequest): Promise<WishlistItem[]> {

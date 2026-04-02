@@ -53,17 +53,19 @@ export class AiAgentController implements OnModuleInit {
   ) {}
 
   /**
-   * Fail-fast: in production, WHATSAPP_APP_SECRET MUST be set before the app accepts traffic.
-   * Without it, incoming WhatsApp webhooks cannot be verified and would be processed unsigned.
+   * Warn if WHATSAPP_APP_SECRET is missing in production.
+   * The webhook handler at verifyWebhookSignature() already returns 401 without this secret.
+   * Crashing the whole app at startup for a missing integration secret is too aggressive —
+   * the security boundary is enforced per-request, not at module init.
    */
   onModuleInit(): void {
     const isProd = this.configService.get<string>('NODE_ENV') === 'production';
     if (isProd) {
       const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET');
       if (!appSecret) {
-        throw new Error(
-          '[AiAgentController] FATAL: WHATSAPP_APP_SECRET environment variable is required in production. ' +
-            'Set it before deploying to prevent unsigned webhook processing.',
+        console.warn(
+          '[AiAgentController] WARNING: WHATSAPP_APP_SECRET is not set. ' +
+            'WhatsApp webhook signature verification is disabled — all webhook calls will return 401.',
         );
       }
     }

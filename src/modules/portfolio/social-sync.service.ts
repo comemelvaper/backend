@@ -4,6 +4,12 @@ import {
   InternalServerErrorException,
   ConflictException,
 } from '@nestjs/common';
+
+export interface InstagramUnavailableResult {
+  unavailable: true;
+  code: 'INSTAGRAM_UNAVAILABLE' | 'INSTAGRAM_COOLDOWN';
+  message: string;
+}
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
@@ -55,6 +61,13 @@ const STORAGE_PREFIX = 'portfolio';
 export class SocialSyncService {
   private readonly logger = new Logger(SocialSyncService.name);
   private syncLock = false;
+  private lastInstagramBlockedAt: Date | null = null;
+  private readonly COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
+
+  private isInCooldown(): boolean {
+    if (!this.lastInstagramBlockedAt) return false;
+    return Date.now() - this.lastInstagramBlockedAt.getTime() < this.COOLDOWN_MS;
+  }
 
   constructor(
     private readonly config: ConfigService,
@@ -120,7 +133,21 @@ export class SocialSyncService {
     }
   }
 
-  async syncInstagram(): Promise<SyncedPost[]> {
+  async syncInstagram(): Promise<SyncedPost[] | InstagramUnavailableResult> {
+    if (this.isInCooldown()) {
+      const remaining = Math.ceil(
+        (this.COOLDOWN_MS - (Date.now() - this.lastInstagramBlockedAt!.getTime())) / 60000,
+      );
+      this.logger.warn(
+        `Instagram sync skipped — cooldown active (${remaining} min remaining).`,
+      );
+      return {
+        unavailable: true,
+        code: 'INSTAGRAM_COOLDOWN',
+        message: `Instagram sync en cooldown. Reintentando automáticamente en ${remaining} minutos.`,
+      };
+    }
+
     if (this.syncLock) throw new ConflictException('Sync already in progress');
     this.syncLock = true;
 
@@ -237,12 +264,16 @@ export class SocialSyncService {
 
       return posts;
     } catch (error: unknown) {
-      this.logger.error(
-        `Failed to sync Instagram: ${(error as Error).message}`,
+      this.lastInstagramBlockedAt = new Date();
+      this.logger.warn(
+        `Instagram sync blocked (antibot/login wall): ${(error as Error).message}. Cooldown activated for 1 hour.`,
       );
-      throw new InternalServerErrorException(
-        'Error sincronizando Instagram. Verifique credenciales o protección antibot.',
-      );
+      return {
+        unavailable: true,
+        code: 'INSTAGRAM_UNAVAILABLE',
+        message:
+          'Instagram sync temporalmente no disponible (protección antibot activa). Las fotos del portfolio se mantienen del último sync exitoso.',
+      };
     } finally {
       if (page) await page.close().catch(() => undefined);
       if (browser) await browser.close();

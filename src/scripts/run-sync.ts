@@ -1,6 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
-import { SocialSyncService } from '../modules/portfolio/social-sync.service';
+import {
+  SocialSyncService,
+  type InstagramUnavailableResult,
+  type SyncedPost,
+} from '../modules/portfolio/social-sync.service';
 import { PortfolioService } from '../modules/portfolio/portfolio.service';
 
 async function bootstrap(): Promise<void> {
@@ -9,13 +13,17 @@ async function bootstrap(): Promise<void> {
     const syncSvc = app.get(SocialSyncService);
     const portSvc = app.get(PortfolioService);
 
-    try {
-      console.log('\n🔄 Syncing Instagram (Puppeteer)...');
-      const igPosts = await syncSvc.syncInstagram();
+    const igResult = await syncSvc.syncInstagram();
+    const igUnavailable = (igResult as InstagramUnavailableResult).unavailable;
+    if (!igUnavailable) {
+      const igPosts = igResult as SyncedPost[];
+      console.log(`\n🔄 Syncing Instagram (Puppeteer)...`);
       console.log(`📥 Saving ${igPosts.length} IG posts to DB...`);
       const addedIg = await portSvc.saveSyncedItems(igPosts);
       console.log(`✅ Added ${addedIg} new IG posts.`);
-    } catch (_e) {
+    } else {
+      const unavailable = igResult as InstagramUnavailableResult;
+      console.log(`\n⚠️ Instagram unavailable (${unavailable.code}): ${unavailable.message}`);
       console.log(
         '🤖 Anti-bot detected! Inyectando posts premium de demostración para sorteo de bloqueo inicial...',
       );

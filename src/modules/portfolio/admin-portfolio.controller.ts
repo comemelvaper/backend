@@ -20,6 +20,7 @@ import type {
   PaginatedResponse,
 } from '../../common/dto/pagination.dto';
 import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
+import type { InstagramUnavailableResult } from './social-sync.service';
 
 /**
  * Admin alias controller: forwards /admin/portfolio/* to PortfolioService.
@@ -77,10 +78,20 @@ export class AdminPortfolioController {
   @ApiResponse({ status: 200, description: 'Posts sincronizados' })
   async syncSocial(
     @Param('platform') platform: string,
-  ): Promise<{ message: string; count: number }> {
+  ): Promise<{ success: boolean; message: string; count: number; code?: string }> {
     let newItems: import('./social-sync.service').SyncedPost[] = [];
     if (platform === 'instagram') {
-      newItems = await this.socialSyncService.syncInstagram();
+      const result = await this.socialSyncService.syncInstagram();
+      if ((result as InstagramUnavailableResult).unavailable) {
+        const unavailable = result as InstagramUnavailableResult;
+        return {
+          success: false,
+          message: unavailable.message,
+          count: 0,
+          code: unavailable.code,
+        };
+      }
+      newItems = result as import('./social-sync.service').SyncedPost[];
     } else if (platform === 'tiktok') {
       newItems = await this.socialSyncService.syncTikTok();
     } else {
@@ -90,6 +101,7 @@ export class AdminPortfolioController {
     const added = await this.portfolioService.saveSyncedItems(newItems);
 
     return {
+      success: true,
       message: `Sincronización de ${platform} completada exitosamente.`,
       count: added,
     };

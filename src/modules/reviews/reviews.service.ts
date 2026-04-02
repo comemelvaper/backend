@@ -26,34 +26,59 @@ export interface AdminReview extends ProductReview {
   product_name: string | null;
 }
 
-/** Helper: map a raw Supabase row (with joined relations) to ProductReview */
-function mapToProductReview(row: unknown): ProductReview {
+/** Helper: map a raw Supabase row to ProductReview. user_name is injected separately. */
+function mapToProductReview(
+  row: unknown,
+  userNameMap?: Map<string, string | null>,
+): ProductReview {
   const r = row as Record<string, unknown>;
-  const profile = r['profiles'] as { full_name: string | null } | null;
+  const userId = r['user_id'] as string;
   return {
     id: r['id'] as string,
     product_id: r['product_id'] as string,
-    user_id: r['user_id'] as string,
+    user_id: userId,
     rating: r['rating'] as number,
     comment: (r['comment'] as string | null) ?? null,
     photos: (r['photos'] as string[] | null) ?? null,
     is_approved: r['is_approved'] as boolean,
     admin_reply: (r['admin_reply'] as string | null) ?? null,
     created_at: r['created_at'] as string,
-    user_name: profile?.full_name ?? null,
+    user_name: userNameMap?.get(userId) ?? null,
   };
 }
 
-const REVIEW_SELECT = `
-  id, product_id, user_id, rating, comment, photos, is_approved, admin_reply, created_at,
-  profiles!product_reviews_user_id_fkey(full_name)
-`.trim();
+/** Base columns for product_reviews — NO profile join to avoid FK schema-cache issues */
+const REVIEW_SELECT =
+  'id, product_id, user_id, rating, comment, photos, is_approved, admin_reply, created_at';
 
 @Injectable()
 export class ReviewsService {
   private readonly logger = new Logger(ReviewsService.name);
 
   constructor(private readonly supabaseService: SupabaseService) {}
+
+  /** Fetch a map of { userId → full_name } for the given user IDs. */
+  private async fetchUserNames(
+    userIds: string[],
+  ): Promise<Map<string, string | null>> {
+    const unique = [...new Set(userIds)];
+    if (unique.length === 0) return new Map();
+
+    const client = this.supabaseService.getAdminClient();
+    const { data } = await client
+      .from('profiles')
+      .select('id, full_name')
+      .in('id', unique);
+
+    const map = new Map<string, string | null>();
+    for (const row of (data ?? []) as {
+      id: string;
+      full_name: string | null;
+    }[]) {
+      map.set(row.id, row.full_name);
+    }
+    return map;
+  }
 
   // ─── Public ────────────────────────────────────────────────────────────────
 
@@ -68,7 +93,12 @@ export class ReviewsService {
       .order('created_at', { ascending: false });
 
     if (error) throw new InternalServerErrorException(error.message);
-    return ((data as unknown[]) ?? []).map(mapToProductReview);
+    const rows = (data as unknown[]) ?? [];
+    const userIds = rows.map(
+      (r) => (r as Record<string, unknown>)['user_id'] as string,
+    );
+    const userNameMap = await this.fetchUserNames(userIds);
+    return rows.map((r) => mapToProductReview(r, userNameMap));
   }
 
   // ─── Authenticated ─────────────────────────────────────────────────────────
@@ -83,7 +113,9 @@ export class ReviewsService {
       .order('created_at', { ascending: false });
 
     if (error) throw new InternalServerErrorException(error.message);
-    return ((data as unknown[]) ?? []).map(mapToProductReview);
+    const rows = (data as unknown[]) ?? [];
+    const userNameMap = await this.fetchUserNames([userId]);
+    return rows.map((r) => mapToProductReview(r, userNameMap));
   }
 
   async createReview(
@@ -123,7 +155,8 @@ export class ReviewsService {
     this.logger.log(
       `Review created: productId=${dto.productId}, userId=${userId}, rating=${dto.rating}`,
     );
-    return mapToProductReview(data);
+    const userNameMap = await this.fetchUserNames([userId]);
+    return mapToProductReview(data, userNameMap);
   }
 
   async deleteMyReview(reviewId: string, userId: string): Promise<void> {
@@ -161,19 +194,42 @@ export class ReviewsService {
 
     const { data, error } = await client
       .from('product_reviews')
-      .select(
-        `${REVIEW_SELECT}, products!product_reviews_product_id_fkey(name)`,
-      )
+      .select(`${REVIEW_SELECT}, product_id`)
       .order('created_at', { ascending: false });
 
     if (error) throw new InternalServerErrorException(error.message);
 
-    return ((data as unknown[]) ?? []).map((row: unknown) => {
+    const rows = (data as unknown[]) ?? [];
+
+    // Fetch user names and product names separately to avoid FK schema-cache issues
+    const userIds = rows.map(
+      (r) => (r as Record<string, unknown>)['user_id'] as string,
+    );
+    const productIds = [
+      ...new Set(
+        rows.map((r) => (r as Record<string, unknown>)['product_id'] as string),
+      ),
+    ];
+
+    const [userNameMap, productsData] = await Promise.all([
+      this.fetchUserNames(userIds),
+      productIds.length > 0
+        ? client.from('products').select('id, name').in('id', productIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const productNameMap = new Map<string, string | null>(
+      (
+        (productsData as { data: { id: string; name: string | null }[] | null })
+          .data ?? []
+      ).map((p) => [p.id, p.name]),
+    );
+
+    return rows.map((row: unknown) => {
       const r = row as Record<string, unknown>;
-      const product = r['products'] as { name: string | null } | null;
       return {
-        ...mapToProductReview(row),
-        product_name: product?.name ?? null,
+        ...mapToProductReview(row, userNameMap),
+        product_name: productNameMap.get(r['product_id'] as string) ?? null,
       };
     });
   }
@@ -192,7 +248,9 @@ export class ReviewsService {
     if (!data) throw new NotFoundException('Reseña no encontrada');
 
     this.logger.log(`Review approved: id=${reviewId}`);
-    return mapToProductReview(data);
+    const r = data as Record<string, unknown>;
+    const userNameMap = await this.fetchUserNames([r['user_id'] as string]);
+    return mapToProductReview(data, userNameMap);
   }
 
   async replyToReview(
@@ -212,7 +270,9 @@ export class ReviewsService {
     if (!data) throw new NotFoundException('Reseña no encontrada');
 
     this.logger.log(`Admin replied to review: id=${reviewId}`);
-    return mapToProductReview(data);
+    const r = data as Record<string, unknown>;
+    const userNameMap = await this.fetchUserNames([r['user_id'] as string]);
+    return mapToProductReview(data, userNameMap);
   }
 
   async adminDeleteReview(reviewId: string): Promise<void> {

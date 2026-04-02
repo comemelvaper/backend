@@ -38,9 +38,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.getResponse()
         : 'Internal Server Error';
 
-    this.logger.error(
-      `Status: ${status} Error: ${JSON.stringify(rawResponse)} Path: ${request.url}`,
-    );
+    // 5xx → ERROR (real failures that need attention)
+    // 4xx → DEBUG (expected client errors — 401 on /auth/session is normal for anonymous users)
+    if (status >= 500) {
+      this.logger.error(
+        `[${request.method}] ${request.url} ${status} — ${JSON.stringify(rawResponse)}`,
+        exception instanceof Error ? exception.stack : String(exception),
+      );
+    } else {
+      this.logger.debug(`[${request.method}] ${request.url} ${status}`);
+    }
 
     const errorMessage = this.getHumanMessage(exception, rawResponse, status);
 

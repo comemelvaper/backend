@@ -57,7 +57,7 @@ export class ProductsService {
     let query = client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
         { count: 'exact' },
       );
 
@@ -88,7 +88,9 @@ export class ProductsService {
 
     const total = count ?? 0;
     const result: PaginatedResponse<DbProduct> = {
-      data: data as DbProduct[],
+      data: (
+        data as (DbProduct & { product_reviews?: { rating: number }[] })[]
+      ).map(this.attachRatingStats),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
     await this.cacheManager.set(cacheKey, result, 300_000);
@@ -100,7 +102,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
       )
       .eq('id', id)
       .maybeSingle();
@@ -113,7 +115,9 @@ export class ProductsService {
       throw new NotFoundException(
         'El producto que buscás no existe o fue eliminado',
       );
-    return data as DbProduct;
+    return this.attachRatingStats(
+      data as DbProduct & { product_reviews?: { rating: number }[] },
+    );
   }
 
   async findBySlug(slug: string): Promise<DbProduct> {
@@ -121,7 +125,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
       )
       .eq('slug', slug)
       .limit(1)
@@ -135,7 +139,9 @@ export class ProductsService {
       throw new NotFoundException(
         'El producto que buscás no existe o fue eliminado',
       );
-    return data as DbProduct;
+    return this.attachRatingStats(
+      data as DbProduct & { product_reviews?: { rating: number }[] },
+    );
   }
 
   /**
@@ -295,6 +301,19 @@ export class ProductsService {
     this.logger.log(
       `Queued ${changeType} notifications for ${subscribers.length} subscribers (product: ${productName})`,
     );
+  }
+
+  private attachRatingStats(
+    product: DbProduct & { product_reviews?: { rating: number }[] },
+  ): DbProduct {
+    const { product_reviews, ...rest } = product;
+    const reviews = product_reviews ?? [];
+    const review_count = reviews.length;
+    const avg_rating =
+      review_count > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / review_count
+        : 0;
+    return { ...rest, avg_rating, review_count };
   }
 
   private generateSlug(name: string): string {

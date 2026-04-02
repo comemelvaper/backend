@@ -12,8 +12,13 @@ export type SanitizedOrder = Omit<DbOrder, 'payment_intent_id' | 'user_id'>;
 export type SanitizedBudget = Omit<DbDesignProposal, 'user_id'> & {
   profile?: { full_name: string | null; email: string };
 };
-export interface SanitizedProduct extends Omit<DbProduct, 'stock'> {
+export interface SanitizedProduct extends Omit<
+  DbProduct,
+  'stock' | 'avg_rating' | 'review_count'
+> {
   inStock: boolean;
+  averageRating?: number;
+  reviewCount?: number;
 }
 
 export function sanitizeOrder(order: DbOrder): SanitizedOrder {
@@ -61,11 +66,13 @@ export function sanitizeBudgets(
 }
 
 export function sanitizeProduct(product: DbProduct): SanitizedProduct {
-  const { stock, ...safe } = product;
+  const { stock, avg_rating, review_count, ...safe } = product;
   return {
     ...safe,
     images: Array.isArray(safe.images) ? safe.images : [],
     inStock: typeof stock === 'number' ? stock > 0 : true,
+    ...(avg_rating !== undefined && { averageRating: Number(avg_rating) }),
+    ...(review_count !== undefined && { reviewCount: Number(review_count) }),
   };
 }
 

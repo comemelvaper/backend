@@ -76,8 +76,13 @@ export class WebhookController {
     switch (event.type) {
       case 'payment_intent.succeeded': {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
-        await this.ordersService.handlePaymentSuccess(paymentIntent.id);
-        this.logger.log(`Payment succeeded: ${paymentIntent.id}`);
+        if (paymentIntent.metadata?.type === 'budget') {
+          await this.ordersService.handleBudgetPaymentSuccess(paymentIntent.id);
+          this.logger.log(`Budget payment succeeded: ${paymentIntent.id}`);
+        } else {
+          await this.ordersService.handlePaymentSuccess(paymentIntent.id);
+          this.logger.log(`Order payment succeeded: ${paymentIntent.id}`);
+        }
         break;
       }
       case 'payment_intent.payment_failed': {

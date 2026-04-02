@@ -457,6 +457,50 @@ export class OrdersService {
     );
   }
 
+  /**
+   * Handle successful payment for a budget via Stripe webhook.
+   * Updates design_proposal status to 'in_progress'.
+   */
+  async handleBudgetPaymentSuccess(paymentIntentId: string): Promise<void> {
+    const client = this.supabaseService.getAdminClient();
+
+    const { data: budget, error } = await client
+      .from('design_proposals')
+      .select('id, status, title')
+      .eq('payment_intent_id', paymentIntentId)
+      .single();
+
+    if (error || !budget) {
+      this.logger.warn(
+        `No budget found for payment_intent: ${paymentIntentId}`,
+      );
+      return;
+    }
+
+    if (budget.status !== 'accepted') {
+      this.logger.log(
+        `Budget ${budget.id} already in status: ${budget.status}, skipping`,
+      );
+      return;
+    }
+
+    const { error: updateError } = await client
+      .from('design_proposals')
+      .update({ status: 'in_progress' })
+      .eq('id', budget.id);
+
+    if (updateError) {
+      this.logger.error(
+        `Failed to update budget ${budget.id}: ${updateError.message}`,
+      );
+      return;
+    }
+
+    this.logger.log(
+      `Budget payment succeeded: budgetId=${budget.id} → in_progress`,
+    );
+  }
+
   async findByUserIdPaginated(
     userId: string,
     pagination: PaginationDto,

@@ -95,6 +95,7 @@ export interface DbDesignProposal {
   accepted_at: string | null;
   rejected_at: string | null;
   rejection_reason: string | null;
+  payment_intent_id?: string | null;
   created_at: string;
   updated_at?: string;
 }

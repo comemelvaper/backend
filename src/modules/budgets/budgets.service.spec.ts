@@ -4,6 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { BudgetsService } from './budgets.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -13,6 +14,7 @@ import { PdfService } from '../pdf/pdf.service';
 describe('BudgetsService', () => {
   let service: BudgetsService;
   let module: TestingModule;
+  let mockConfigService: Record<string, jest.Mock>;
   let mockSupabaseService: Record<string, jest.Mock>;
   let mockNotifications: Record<string, jest.Mock>;
   let mockAudit: Record<string, jest.Mock>;
@@ -46,6 +48,10 @@ describe('BudgetsService', () => {
   };
 
   beforeEach(async () => {
+    mockConfigService = {
+      get: jest.fn().mockReturnValue(undefined),
+    };
+
     mockSupabaseService = {
       getClient: jest.fn(),
       getAdminClient: jest.fn().mockReturnValue(buildMockClient()),
@@ -79,6 +85,7 @@ describe('BudgetsService', () => {
     module = await Test.createTestingModule({
       providers: [
         BudgetsService,
+        { provide: ConfigService, useValue: mockConfigService },
         { provide: SupabaseService, useValue: mockSupabaseService },
         { provide: NotificationsService, useValue: mockNotifications },
         { provide: AuditService, useValue: mockAudit },

@@ -5,7 +5,9 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
+import Stripe from 'stripe';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -59,13 +61,22 @@ interface ProposalWithProfile extends DbDesignProposal {
 @Injectable()
 export class BudgetsService {
   private readonly logger = new Logger(BudgetsService.name);
+  private stripe: Stripe | null;
 
   constructor(
+    private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
     private readonly pdfService: PdfService,
-  ) {}
+  ) {
+    const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY');
+    this.stripe = stripeKey
+      ? new Stripe(stripeKey, {
+          apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion,
+        })
+      : null;
+  }
 
   private generateBudgetToken(
     proposalId: string,
@@ -556,7 +567,7 @@ export class BudgetsService {
     proposalId: string,
     userId: string,
     status: 'accepted' | 'rejected',
-  ): Promise<{ message: string }> {
+  ): Promise<{ message: string; clientSecret?: string; amount?: number }> {
     const client = this.supabaseService.getAdminClient();
 
     const { data: proposal, error: fetchError } = await client
@@ -620,6 +631,44 @@ export class BudgetsService {
       'design_proposals',
       proposalId,
     );
+
+    // If accepted and has a final price, create a Stripe PaymentIntent for payment
+    if (
+      status === 'accepted' &&
+      typedProposal.final_price &&
+      typedProposal.final_price > 0 &&
+      this.stripe
+    ) {
+      try {
+        const paymentIntent = await this.stripe.paymentIntents.create({
+          amount: Math.round(typedProposal.final_price * 100),
+          currency: 'eur',
+          automatic_payment_methods: { enabled: true },
+          metadata: {
+            type: 'budget',
+            budgetId: proposalId,
+            clientEmail,
+            clientName,
+          },
+        });
+
+        await client
+          .from('design_proposals')
+          .update({ payment_intent_id: paymentIntent.id })
+          .eq('id', proposalId);
+
+        return {
+          message: '¡Presupuesto aceptado! Completá el pago para comenzar.',
+          clientSecret: paymentIntent.client_secret ?? undefined,
+          amount: typedProposal.final_price,
+        };
+      } catch (err) {
+        this.logger.error(
+          `Stripe error creating PaymentIntent for budget ${proposalId}: ${err instanceof Error ? err.message : 'Unknown'}`,
+        );
+        // Non-fatal: budget is accepted, payment can be retried
+      }
+    }
 
     const statusMessages: Record<string, string> = {
       accepted:

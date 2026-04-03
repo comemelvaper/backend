@@ -17,6 +17,7 @@ export interface DbProfile {
   email: string;
   phone: string;
   address: string | null;
+  avatar_url: string | null;
   role: 'user' | 'admin';
   two_factor_enabled: boolean;
   totp_secret: string | null;
@@ -61,6 +62,7 @@ export interface DbOrder {
     | 'delivered'
     | 'cancelled';
   customer_notes?: string;
+  gift_message: string | null;
   payment_intent_id?: string;
   tracking_number?: string;
   invoice_pdf_url?: string;
@@ -133,7 +135,7 @@ export interface DbCategory {
   id: string;
   name: string;
   slug: string;
-  description: string;
+  description: string | null;
   image_url: string | null;
   background_image_url: string | null;
   created_at: string;
@@ -289,5 +291,97 @@ export interface DbLoginAttempt {
   success: boolean;
   ip_address: string | null;
   user_agent: string | null;
+  created_at: string;
+}
+
+export interface DbWorkEntry {
+  id: string;
+  title: string;
+  client_name: string;
+  total_amount: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  user_id: string;
+}
+
+export interface DbWorkEntryItem {
+  id: string;
+  work_entry_id: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+}
+
+export interface DbChatSession {
+  id: string;
+  user_id: string | null;
+  created_at: string;
+  updated_at: string;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface DbAuditLog {
+  id: string;
+  user_id: string;
+  action: string;
+  table_name: string;
+  record_id: string;
+  old_data: unknown | null;
+  new_data: unknown | null;
+  created_at: string;
+}
+
+export interface DbEmailQueue {
+  id: string;
+  to_email: string;
+  subject: string;
+  body: string;
+  status: 'pending' | 'sent' | 'failed';
+  attempts: number;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export interface DbCompanyConfig {
+  id: string;
+  key: string;
+  value: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbOutreachCompany {
+  id: string;
+  name: string;
+  website: string | null;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  sector: string | null;
+  notes: string | null;
+  status: 'pending' | 'contacted' | 'replied' | 'rejected';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbOutreachCampaign {
+  id: string;
+  name: string;
+  subject: string;
+  html_content: string;
+  status: 'draft' | 'active' | 'paused' | 'completed';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbOutreachCampaignLog {
+  id: string;
+  campaign_id: string;
+  company_id: string;
+  status: 'pending' | 'sent' | 'failed';
+  sent_at: string | null;
+  error_message: string | null;
   created_at: string;
 }

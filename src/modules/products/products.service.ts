@@ -401,6 +401,7 @@ export class ProductsService {
     for (const limit of [3, 6, 8, 10, 12, 20]) {
       await this.cacheManager.del(`products:bestsellers:${limit}`);
     }
+    await this.cacheManager.del('categories:all');
   }
 
   private generateSlug(name: string): string {

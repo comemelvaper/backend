@@ -77,6 +77,46 @@ export class SupabaseAuthGuard implements CanActivate {
 }
 
 /**
+ * @guard SoftAuthGuard
+ * @description Like SupabaseAuthGuard but never throws 401.
+ * When no token is present or the token is invalid, req.user is set to null
+ * and the request proceeds. Use on endpoints that return empty data for
+ * anonymous users instead of 401 (eliminates browser console errors and
+ * race conditions immediately after login).
+ */
+@Injectable()
+export class SoftAuthGuard implements CanActivate {
+  constructor(private readonly authService: AuthService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+
+    let token = this.extractTokenFromHeader(request);
+    if (!token) token = request.cookies['marta_session'];
+
+    if (!token) {
+      request.user = null as unknown as AuthenticatedUser;
+      return true;
+    }
+
+    try {
+      request.user = await this.authService.validateSession(token);
+    } catch {
+      request.user = null as unknown as AuthenticatedUser;
+    }
+
+    return true;
+  }
+
+  private extractTokenFromHeader(request: Request): string | undefined {
+    const authHeader = request.headers.authorization;
+    if (!authHeader) return undefined;
+    const [type, token] = authHeader.split(' ');
+    return type === 'Bearer' ? token : undefined;
+  }
+}
+
+/**
  * @guard AdminGuard
  * @description Solo permite el paso si el usuario tiene rol 'admin' y la cuenta no fue deshabilitada.
  */

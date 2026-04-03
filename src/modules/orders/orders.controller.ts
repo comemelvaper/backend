@@ -18,7 +18,11 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PaymentIntentDto } from './dto/payment-intent.dto';
-import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
+import {
+  SupabaseAuthGuard,
+  AdminGuard,
+  SoftAuthGuard,
+} from '../auth/guards/auth.guard';
 import {
   PaginationDto,
   PaginatedResponse,
@@ -64,13 +68,16 @@ export class OrdersController {
   }
 
   @Get('my-orders')
-  @UseGuards(SupabaseAuthGuard)
+  @UseGuards(SoftAuthGuard)
   @ApiOperation({ summary: 'Obtener pedidos del usuario (paginado)' })
   @ApiResponse({ status: 200, description: 'Lista de pedidos del usuario' })
   async getMyOrders(
     @Query() pagination: PaginationDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedResponse<SanitizedOrder>> {
+    if (!req.user) {
+      return { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } };
+    }
     return this.ordersService.findByUserIdPaginated(req.user.id, pagination);
   }
 

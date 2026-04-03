@@ -12,19 +12,35 @@ import type {
   PaginatedResponse,
 } from '../../common/dto/pagination.dto';
 
+interface CacheEntry<T> {
+  data: T;
+  expiresAt: number;
+}
+
+const PORTFOLIO_CACHE_KEY = 'portfolio:published';
+const PORTFOLIO_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
 @Injectable()
 export class PortfolioService {
   private readonly logger = new Logger(PortfolioService.name);
+  private readonly cache = new Map<string, CacheEntry<unknown>>();
 
   constructor(private readonly supabaseService: SupabaseService) {}
 
   private readonly SELECT_FIELDS =
     'id, title, description, image_url, category, display_order, published, created_at, updated_at';
 
+  private invalidateCache(): void {
+    this.cache.delete(PORTFOLIO_CACHE_KEY);
+  }
+
   /**
-   * Public: published items ordered by display_order.
+   * Public: published items ordered by display_order. Cached for 10 minutes.
    */
   async findPublished(): Promise<DbPortfolioItem[]> {
+    const hit = this.cache.get(PORTFOLIO_CACHE_KEY);
+    if (hit && hit.expiresAt > Date.now()) return hit.data as DbPortfolioItem[];
+
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('portfolio_items')
@@ -38,7 +54,13 @@ export class PortfolioService {
         'Error al cargar el portfolio. Intentá de nuevo.',
       );
     }
-    return (data ?? []) as DbPortfolioItem[];
+
+    const result = (data ?? []) as DbPortfolioItem[];
+    this.cache.set(PORTFOLIO_CACHE_KEY, {
+      data: result,
+      expiresAt: Date.now() + PORTFOLIO_CACHE_TTL_MS,
+    });
+    return result;
   }
 
   /**
@@ -122,6 +144,7 @@ export class PortfolioService {
         'Error al crear el elemento del portfolio. Intentá de nuevo.',
       );
     }
+    this.invalidateCache();
     return data as DbPortfolioItem;
   }
 
@@ -148,6 +171,7 @@ export class PortfolioService {
     }
     if (!data)
       throw new NotFoundException('El elemento del portfolio no existe');
+    this.invalidateCache();
     return data as DbPortfolioItem;
   }
 
@@ -166,6 +190,7 @@ export class PortfolioService {
         'Error al eliminar el elemento del portfolio. Intentá de nuevo.',
       );
     }
+    this.invalidateCache();
   }
 
   /** Patterns that identify transient Instagram/Facebook CDN URLs */

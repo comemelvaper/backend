@@ -12,74 +12,105 @@ import type {
   PaginatedResponse,
 } from '../../common/dto/pagination.dto';
 
+interface CacheEntry<T> {
+  data: T;
+  expiresAt: number;
+}
+
 @Injectable()
 export class BlogService {
   private readonly logger = new Logger(BlogService.name);
+  private readonly cache = new Map<string, CacheEntry<unknown>>();
 
   constructor(private readonly supabaseService: SupabaseService) {}
 
   private readonly SELECT_FIELDS =
     'id, title, slug, excerpt, content, cover_image_url, author_id, published, published_at, tags, created_at, updated_at';
 
+  private async getCached<T>(
+    key: string,
+    ttlSeconds: number,
+    fetcher: () => Promise<T>,
+  ): Promise<T> {
+    const hit = this.cache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.data as T;
+    const data = await fetcher();
+    this.cache.set(key, { data, expiresAt: Date.now() + ttlSeconds * 1000 });
+    return data;
+  }
+
+  /** Invalidates cached data for blog list (call after create/update/delete). */
+  invalidateCache(): void {
+    for (const key of this.cache.keys()) {
+      if (key.startsWith('blog:')) this.cache.delete(key);
+    }
+  }
+
   /**
-   * Public: paginated, published posts only.
+   * Public: paginated, published posts only. Cached for 5 minutes.
    */
   async findPublished(
     pagination: PaginationDto,
   ): Promise<PaginatedResponse<DbBlogPost>> {
-    const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
-    const from = (page - 1) * limit;
-    const to = from + limit - 1;
+    const cacheKey = `blog:published:p${page}:l${limit}`;
 
-    const { count } = await client
-      .from('blog_posts')
-      .select('id', { count: 'exact', head: true })
-      .eq('published', true);
+    return this.getCached(cacheKey, 300, async () => {
+      const client = this.supabaseService.getAdminClient();
+      const from = (page - 1) * limit;
+      const to = from + limit - 1;
 
-    const { data, error } = await client
-      .from('blog_posts')
-      .select(this.SELECT_FIELDS)
-      .eq('published', true)
-      .order('published_at', { ascending: false })
-      .range(from, to);
+      const { count } = await client
+        .from('blog_posts')
+        .select('id', { count: 'exact', head: true })
+        .eq('published', true);
 
-    if (error) {
-      this.logger.error(`Error fetching blog posts: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar los artículos. Intentá de nuevo.',
-      );
-    }
+      const { data, error } = await client
+        .from('blog_posts')
+        .select(this.SELECT_FIELDS)
+        .eq('published', true)
+        .order('published_at', { ascending: false })
+        .range(from, to);
 
-    const total = count ?? 0;
-    return {
-      data: (data ?? []) as DbBlogPost[],
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    };
+      if (error) {
+        this.logger.error(`Error fetching blog posts: ${error.message}`);
+        throw new InternalServerErrorException(
+          'Error al cargar los artículos. Intentá de nuevo.',
+        );
+      }
+
+      const total = count ?? 0;
+      return {
+        data: (data ?? []) as DbBlogPost[],
+        meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      };
+    });
   }
 
   /**
-   * Public: single post by slug.
+   * Public: single post by slug. Cached for 5 minutes.
    */
   async findBySlug(slug: string): Promise<DbBlogPost> {
-    const client = this.supabaseService.getAdminClient();
-    const { data, error } = await client
-      .from('blog_posts')
-      .select(this.SELECT_FIELDS)
-      .eq('slug', slug)
-      .eq('published', true)
-      .maybeSingle();
+    return this.getCached(`blog:slug:${slug}`, 300, async () => {
+      const client = this.supabaseService.getAdminClient();
+      const { data, error } = await client
+        .from('blog_posts')
+        .select(this.SELECT_FIELDS)
+        .eq('slug', slug)
+        .eq('published', true)
+        .maybeSingle();
 
-    if (error) {
-      this.logger.error(`Error fetching blog post: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar el artículo. Intentá de nuevo.',
-      );
-    }
-    if (!data)
-      throw new NotFoundException('El artículo no existe o no está publicado');
-    return data as DbBlogPost;
+      if (error) {
+        this.logger.error(`Error fetching blog post: ${error.message}`);
+        throw new InternalServerErrorException(
+          'Error al cargar el artículo. Intentá de nuevo.',
+        );
+      }
+      if (!data)
+        throw new NotFoundException('El artículo no existe o no está publicado');
+      return data as DbBlogPost;
+    });
   }
 
   /**

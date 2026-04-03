@@ -201,20 +201,24 @@ export class AuthController {
   }
 
   /**
-   * Valida si el usuario tiene una sesión activa mediante la cookie.
+   * Verifica si el usuario tiene una sesión activa mediante la cookie.
+   * Retorna { user: null } con 200 para usuarios anónimos en lugar de 401,
+   * evitando errores de consola en el browser y ruido en Search Console.
    */
   @Get('session')
   @ApiOperation({ summary: 'Verificar sesión activa' })
-  @ApiResponse({ status: 200, description: 'Sesión válida' })
-  @ApiResponse({ status: 401, description: 'Sin sesión activa' })
-  async checkSession(@Req() req: CookieRequest): Promise<SessionResponse> {
+  @ApiResponse({ status: 200, description: 'Sesión válida o usuario anónimo' })
+  async checkSession(
+    @Req() req: CookieRequest,
+  ): Promise<SessionResponse | { user: null }> {
     const token = req.cookies['marta_session'];
-    if (!token)
-      throw new UnauthorizedException(
-        'No hay una sesión activa. Iniciá sesión.',
-      );
+    if (!token) return { user: null };
 
-    return this.authService.validateSession(token);
+    try {
+      return await this.authService.validateSession(token);
+    } catch {
+      return { user: null };
+    }
   }
 
   /**

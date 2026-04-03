@@ -9,15 +9,30 @@ import { DbPromo } from '../../common/interfaces/database.interfaces';
 import { CreatePromoDto, UpdatePromoDto } from './dto/promo.dto';
 
 const PROMO_COLUMNS = 'id, coupon_code, text_es, text_en, active, created_at';
+const CACHE_KEY_ACTIVE = 'promos:active';
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+interface CacheEntry<T> {
+  data: T;
+  expiresAt: number;
+}
 
 @Injectable()
 export class PromosService {
   private readonly logger = new Logger(PromosService.name);
   private readonly TABLE = 'promos';
+  private readonly cache = new Map<string, CacheEntry<unknown>>();
 
   constructor(private readonly supabase: SupabaseService) {}
 
+  private invalidateCache(): void {
+    this.cache.delete(CACHE_KEY_ACTIVE);
+  }
+
   async getActivePromos(): Promise<DbPromo[]> {
+    const hit = this.cache.get(CACHE_KEY_ACTIVE);
+    if (hit && hit.expiresAt > Date.now()) return hit.data as DbPromo[];
+
     const { data, error } = await this.supabase
       .getAdminClient()
       .from(this.TABLE)
@@ -32,7 +47,12 @@ export class PromosService {
       );
     }
 
-    return (data ?? []) as DbPromo[];
+    const result = (data ?? []) as DbPromo[];
+    this.cache.set(CACHE_KEY_ACTIVE, {
+      data: result,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
+    return result;
   }
 
   async getAllPromos(): Promise<DbPromo[]> {
@@ -68,6 +88,7 @@ export class PromosService {
       throw new InternalServerErrorException('Error al crear la promoción');
     }
 
+    this.invalidateCache();
     return data as DbPromo;
   }
 
@@ -88,6 +109,7 @@ export class PromosService {
     }
 
     if (!data) throw new NotFoundException(`Promoción no encontrada: ${id}`);
+    this.invalidateCache();
     return data as DbPromo;
   }
 
@@ -102,5 +124,7 @@ export class PromosService {
       this.logger.error(`Error deleting promo ${id}: ${error.message}`);
       throw new InternalServerErrorException('Error al eliminar la promoción');
     }
+
+    this.invalidateCache();
   }
 }

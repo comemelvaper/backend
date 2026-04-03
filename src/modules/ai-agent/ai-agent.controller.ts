@@ -12,6 +12,7 @@ import {
   Req,
   OnModuleInit,
 } from '@nestjs/common';
+import { UseGuards } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { AiAgentService } from './ai-agent.service';
 import { ConfigService } from '@nestjs/config';
@@ -19,6 +20,10 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { ChatDto } from './dto/chat.dto';
+import {
+  SoftAuthGuard,
+  SupabaseAuthGuard,
+} from '../auth/guards/auth.guard';
 
 interface WhatsAppRawBodyRequest {
   rawBody?: Buffer;
@@ -72,6 +77,7 @@ export class AiAgentController implements OnModuleInit {
   }
 
   @Post('chat')
+  @UseGuards(SoftAuthGuard)
   @Throttle({ short: { ttl: 60000, limit: 15 } })
   @ApiOperation({
     summary: 'Enviar mensaje al chatbot con historial de conversacion',
@@ -98,6 +104,7 @@ export class AiAgentController implements OnModuleInit {
   }
 
   @Delete('chat')
+  @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Limpiar sesion de chat' })
   async clearSession(
     @Body('sessionId') sessionId: string,
@@ -108,6 +115,7 @@ export class AiAgentController implements OnModuleInit {
 
   /** Legacy endpoint — kept for backwards compatibility */
   @Post('query')
+  @UseGuards(SoftAuthGuard)
   @Throttle({ short: { ttl: 60000, limit: 10 } })
   @ApiOperation({ summary: 'Consultar dudas al Agente IA (legacy)' })
   async query(@Body('query') query: string): Promise<{ answer: string }> {

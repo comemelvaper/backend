@@ -178,7 +178,13 @@ export class AdminService {
     const coupon = await this.couponsService.findOne(dto.couponId);
     const adminClient = this.supabaseService.getAdminClient();
 
-    // Batch-fetch all profiles in a single query to avoid N+1
+    // SINGLE call to get all users (instead of N calls inside the map)
+    const { data: authData, error: authError } =
+      await adminClient.auth.admin.listUsers({ perPage: 1000 });
+    if (authError) throw new InternalServerErrorException(authError.message);
+    const authUserMap = new Map(authData.users.map((u) => [u.id, u]));
+
+    // Batch-fetch profiles in a single query
     const { data: allProfiles } = await adminClient
       .from('profiles')
       .select('id, full_name')
@@ -192,18 +198,17 @@ export class AdminService {
 
     const results = await Promise.allSettled(
       dto.userIds.map(async (userId) => {
-        const { data: authUser, error } =
-          await adminClient.auth.admin.getUserById(userId);
-        if (error || !authUser.user?.email) {
+        const authUser = authUserMap.get(userId); // O(1) lookup — no extra API call
+        if (!authUser?.email) {
           this.logger.warn(
-            `sendCouponBulk: skipping userId ${userId} — no email found`,
+            `sendCouponBulk: skipping userId ${userId} — no email`,
           );
           throw new Error(`User ${userId} has no email`);
         }
 
         const name = profileMap.get(userId) ?? 'Cliente';
         await this.notificationsService.sendCouponGift(
-          authUser.user.email,
+          authUser.email,
           name,
           coupon,
         );

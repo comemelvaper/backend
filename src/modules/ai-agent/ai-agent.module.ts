@@ -6,9 +6,10 @@ import { AiSessionService } from './ai-session.service';
 import { AiSystemPromptBuilder } from './ai-system-prompt.builder';
 import { SupabaseModule } from '../../common/supabase/supabase.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [SupabaseModule, NotificationsModule],
+  imports: [SupabaseModule, NotificationsModule, AuthModule],
   controllers: [AiAgentController],
   providers: [
     AiAgentService,

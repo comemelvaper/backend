@@ -4,11 +4,19 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
 import { SanitizePipe } from './common/pipes/sanitize.pipe';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import { json, urlencoded } from 'express';
+
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -29,25 +37,39 @@ async function bootstrap(): Promise<void> {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.stripe.com'],
-          styleSrc: ["'self'", "'unsafe-inline'"],
+          scriptSrc: [
+            "'self'",
+            "'unsafe-inline'",
+            'https://js.stripe.com',
+            'https://www.googletagmanager.com',
+          ],
+          styleSrc: [
+            "'self'",
+            "'unsafe-inline'",
+            'https://fonts.googleapis.com',
+          ],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
           imgSrc: [
             "'self'",
             'data:',
             'https://vjmkwntjiqfenexmkmnw.supabase.co',
             'https://*.supabase.co',
+            'https://*.stripe.com',
+            'https://lh3.googleusercontent.com',
           ],
           connectSrc: [
             "'self'",
             'https://api.stripe.com',
             'https://*.supabase.co',
             'https://vjmkwntjiqfenexmkmnw.supabase.co',
+            'https://*.railway.app',
           ],
-          frameSrc: ["'none'"],
+          // Stripe requires its own iframes for payment elements
+          frameSrc: ['https://js.stripe.com', 'https://hooks.stripe.com'],
           objectSrc: ["'none'"],
         },
       },
-      crossOriginEmbedderPolicy: false, // needed for Supabase storage
+      crossOriginEmbedderPolicy: false, // needed for Supabase storage and Stripe iframes
       hsts: {
         maxAge: 31536000,
         includeSubDomains: true,
@@ -64,7 +86,7 @@ async function bootstrap(): Promise<void> {
     new ValidationPipe({ whitelist: true, transform: true }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
-  app.useGlobalInterceptors(new TransformInterceptor());
+  app.useGlobalInterceptors(new TransformInterceptor(), new TimeoutInterceptor());
 
   // 5. Documentación Interactiva (Swagger)
   const config = new DocumentBuilder()

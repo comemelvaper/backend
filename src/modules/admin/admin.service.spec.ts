@@ -60,6 +60,10 @@ describe('AdminService', () => {
         },
         from: jest.fn().mockReturnValue({
           select: jest.fn().mockReturnValue({
+            in: jest.fn().mockResolvedValue({
+              data: [{ id: 'u1', full_name: 'Test' }],
+              error: null,
+            }),
             eq: jest.fn().mockReturnValue({
               single: jest.fn().mockResolvedValue({
                 data: { full_name: 'Test' },
@@ -107,7 +111,14 @@ describe('AdminService', () => {
             }),
           },
         },
-        from: jest.fn(),
+        from: jest.fn().mockReturnValue({
+          select: jest.fn().mockReturnValue({
+            in: jest.fn().mockResolvedValue({
+              data: [],
+              error: null,
+            }),
+          }),
+        }),
       };
 
       const supabaseService = module.get<SupabaseService>(SupabaseService);

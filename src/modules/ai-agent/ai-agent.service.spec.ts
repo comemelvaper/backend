@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { AiAgentService } from './ai-agent.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { AiToolsService } from './ai-tools.service';
+import { AiSessionService } from './ai-session.service';
+import { AiSystemPromptBuilder } from './ai-system-prompt.builder';
 
 describe('AiAgentService', () => {
   let service: AiAgentService;
@@ -10,6 +13,9 @@ describe('AiAgentService', () => {
   let mockSupabaseService: Record<string, jest.Mock>;
   let mockNotifications: Record<string, jest.Mock>;
   let mockConfigService: Record<string, jest.Mock>;
+  let mockAiSession: Record<string, jest.Mock>;
+  let mockAiTools: Record<string, jest.Mock>;
+  let mockPromptBuilder: Record<string, jest.Mock>;
 
   const buildMockAdminClient = (
     overrides: Record<string, unknown> = {},
@@ -50,12 +56,40 @@ describe('AiAgentService', () => {
       sendAdminNewChat: jest.fn().mockResolvedValue(undefined),
     };
 
+    mockAiSession = {
+      loadOrCreateSession: jest.fn().mockResolvedValue({
+        id: 'session-1',
+        messages: [],
+        client_name: null,
+        client_email: null,
+        notified_admin: false,
+        created_at: new Date().toISOString(),
+        last_activity: new Date().toISOString(),
+      }),
+      saveSession: jest.fn().mockResolvedValue(undefined),
+      clearSession: jest.fn().mockResolvedValue(undefined),
+      trimMessages: jest.fn(),
+    };
+
+    mockAiTools = {
+      getToolDefinitions: jest.fn().mockReturnValue([]),
+      executeTool: jest.fn().mockResolvedValue(''),
+    };
+
+    mockPromptBuilder = {
+      buildSystemPrompt: jest.fn().mockReturnValue('system prompt'),
+      generateSuggestions: jest.fn().mockReturnValue([]),
+    };
+
     module = await Test.createTestingModule({
       providers: [
         AiAgentService,
         { provide: ConfigService, useValue: mockConfigService },
         { provide: SupabaseService, useValue: mockSupabaseService },
         { provide: NotificationsService, useValue: mockNotifications },
+        { provide: AiToolsService, useValue: mockAiTools },
+        { provide: AiSessionService, useValue: mockAiSession },
+        { provide: AiSystemPromptBuilder, useValue: mockPromptBuilder },
       ],
     }).compile();
 
@@ -82,14 +116,9 @@ describe('AiAgentService', () => {
 
   describe('clearSession()', () => {
     it('deberia eliminar la sesion de la base de datos', async () => {
-      const mockClient = buildMockAdminClient();
-      mockSupabaseService.getAdminClient.mockReturnValue(mockClient);
-
       await service.clearSession('session-1');
 
-      expect(mockClient.from).toHaveBeenCalledWith('chat_sessions');
-      expect(mockClient.delete).toHaveBeenCalled();
-      expect(mockClient.eq).toHaveBeenCalledWith('id', 'session-1');
+      expect(mockAiSession.clearSession).toHaveBeenCalledWith('session-1');
     });
   });
 });
@@ -99,6 +128,9 @@ describe('AiAgentService (con Anthropic mock)', () => {
   let module: TestingModule;
   let mockSupabaseService: Record<string, jest.Mock>;
   let mockNotifications: Record<string, jest.Mock>;
+  let mockAiSession: Record<string, jest.Mock>;
+  let mockAiTools: Record<string, jest.Mock>;
+  let mockPromptBuilder: Record<string, jest.Mock>;
 
   const buildMockAdminClient = (
     overrides: Record<string, unknown> = {},
@@ -132,6 +164,31 @@ describe('AiAgentService (con Anthropic mock)', () => {
       sendAdminNewChat: jest.fn().mockResolvedValue(undefined),
     };
 
+    mockAiSession = {
+      loadOrCreateSession: jest.fn().mockResolvedValue({
+        id: 'test-session',
+        messages: [],
+        client_name: null,
+        client_email: null,
+        notified_admin: false,
+        created_at: new Date().toISOString(),
+        last_activity: new Date().toISOString(),
+      }),
+      saveSession: jest.fn().mockResolvedValue(undefined),
+      clearSession: jest.fn().mockResolvedValue(undefined),
+      trimMessages: jest.fn(),
+    };
+
+    mockAiTools = {
+      getToolDefinitions: jest.fn().mockReturnValue([]),
+      executeTool: jest.fn().mockResolvedValue('[]'),
+    };
+
+    mockPromptBuilder = {
+      buildSystemPrompt: jest.fn().mockReturnValue('system prompt'),
+      generateSuggestions: jest.fn().mockReturnValue([]),
+    };
+
     module = await Test.createTestingModule({
       providers: [
         AiAgentService,
@@ -146,6 +203,9 @@ describe('AiAgentService (con Anthropic mock)', () => {
         },
         { provide: SupabaseService, useValue: mockSupabaseService },
         { provide: NotificationsService, useValue: mockNotifications },
+        { provide: AiToolsService, useValue: mockAiTools },
+        { provide: AiSessionService, useValue: mockAiSession },
+        { provide: AiSystemPromptBuilder, useValue: mockPromptBuilder },
       ],
     }).compile();
 
@@ -159,20 +219,17 @@ describe('AiAgentService (con Anthropic mock)', () => {
 
   describe('loadOrCreateSession (via chat)', () => {
     it('deberia crear una nueva sesion cuando no existe en la DB', async () => {
-      const mockClient = buildMockAdminClient({
-        maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-        insert: jest.fn().mockReturnThis(),
-        single: jest.fn().mockResolvedValue({ data: null, error: null }),
-      });
-      // insert returns { error: null }
-      mockClient.insert.mockReturnValue({
-        error: null,
+      mockAiSession.loadOrCreateSession.mockResolvedValue({
+        id: 'new-session-id',
+        messages: [],
+        client_name: null,
+        client_email: null,
+        notified_admin: false,
+        created_at: new Date().toISOString(),
+        last_activity: new Date().toISOString(),
       });
 
-      mockSupabaseService.getAdminClient.mockReturnValue(mockClient);
-
-      // chat will fail at Anthropic call since we have a fake key, but loadOrCreateSession should succeed
-      // We mock the anthropic messages.create to get a real response
+      // Mock anthropic
       const anthropicMock = {
         messages: {
           create: jest.fn().mockResolvedValue({
@@ -184,15 +241,6 @@ describe('AiAgentService (con Anthropic mock)', () => {
       // Access private field
       (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
         anthropicMock;
-
-      const mockClientForUpdate = buildMockAdminClient();
-      // After loading session, chat will call saveSession which uses getAdminClient again
-      let callCount = 0;
-      mockSupabaseService.getAdminClient.mockImplementation(() => {
-        callCount++;
-        if (callCount === 1) return mockClient; // loadOrCreateSession
-        return mockClientForUpdate; // saveSession and others
-      });
 
       const result = await service.chat('new-session-id', 'Hola');
 
@@ -211,12 +259,7 @@ describe('AiAgentService (con Anthropic mock)', () => {
         last_activity: new Date().toISOString(),
       };
 
-      const mockClient = buildMockAdminClient({
-        maybeSingle: jest
-          .fn()
-          .mockResolvedValue({ data: existingSession, error: null }),
-      });
-      mockSupabaseService.getAdminClient.mockReturnValue(mockClient);
+      mockAiSession.loadOrCreateSession.mockResolvedValue(existingSession);
 
       // Mock anthropic
       const anthropicMock = {
@@ -241,12 +284,6 @@ describe('AiAgentService (con Anthropic mock)', () => {
 
   describe('chat() con error de Anthropic', () => {
     it('deberia devolver mensaje de fallback cuando Anthropic falla', async () => {
-      const mockClient = buildMockAdminClient({
-        maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-        insert: jest.fn().mockReturnValue({ error: null }),
-      });
-      mockSupabaseService.getAdminClient.mockReturnValue(mockClient);
-
       const anthropicMock = {
         messages: {
           create: jest.fn().mockRejectedValue(new Error('API rate limit')),
@@ -263,12 +300,6 @@ describe('AiAgentService (con Anthropic mock)', () => {
     });
 
     it('deberia notificar al admin cuando Anthropic falla', async () => {
-      const mockClient = buildMockAdminClient({
-        maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-        insert: jest.fn().mockReturnValue({ error: null }),
-      });
-      mockSupabaseService.getAdminClient.mockReturnValue(mockClient);
-
       const anthropicMock = {
         messages: {
           create: jest.fn().mockRejectedValue(new Error('API rate limit')),
@@ -287,25 +318,17 @@ describe('AiAgentService (con Anthropic mock)', () => {
 
   describe('chat() con tool execution', () => {
     it('deberia ejecutar tools y devolver respuesta final', async () => {
-      const mockClient = buildMockAdminClient({
-        maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-        insert: jest.fn().mockReturnValue({ error: null }),
-        or: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({
-          data: [
-            {
-              name: 'Taza personalizada',
-              price: 15,
-              slug: 'taza',
-              category: 'tazas',
-              images: [],
-            },
-          ],
-          error: null,
-        }),
-      });
-      mockSupabaseService.getAdminClient.mockReturnValue(mockClient);
+      mockAiTools.executeTool.mockResolvedValue(
+        JSON.stringify([
+          {
+            name: 'Taza personalizada',
+            price: 15,
+            slug: 'taza',
+            category: 'tazas',
+            images: [],
+          },
+        ]),
+      );
 
       let callIndex = 0;
       const anthropicMock = {

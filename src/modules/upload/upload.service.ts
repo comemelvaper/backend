@@ -33,6 +33,7 @@ export class UploadService {
       .from('client-designs')
       .upload(path, file.buffer, {
         contentType: file.mimetype,
+        cacheControl: '31536000',
         upsert: false,
       });
 
@@ -56,6 +57,7 @@ export class UploadService {
       .from('budgets')
       .upload(path, file.buffer, {
         contentType: file.mimetype,
+        cacheControl: '31536000',
         upsert: false,
       });
 
@@ -80,6 +82,7 @@ export class UploadService {
       .from('client-designs')
       .upload(path, file.buffer, {
         contentType: file.mimetype,
+        cacheControl: '31536000',
         upsert: false,
       });
 
@@ -108,6 +111,7 @@ export class UploadService {
         .from('review-photos')
         .upload(path, file.buffer, {
           contentType: file.mimetype,
+          cacheControl: '31536000',
           upsert: false,
         });
 

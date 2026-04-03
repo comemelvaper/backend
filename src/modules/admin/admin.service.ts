@@ -426,6 +426,7 @@ export class AdminService {
       .from('product-images')
       .upload(path, file.buffer, {
         contentType: file.mimetype,
+        cacheControl: '31536000',
         upsert: true,
       });
 

@@ -417,10 +417,10 @@ export class AdminService {
   /**
    * Sube una imagen al bucket de productos usando el rol de administrador.
    */
-  async uploadImage(file: Express.Multer.File): Promise<string> {
+  async uploadImage(file: Express.Multer.File, folder = 'products'): Promise<string> {
     const client = this.supabaseService.getAdminClient();
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${file.originalname.split('.').pop()}`;
-    const path = `products/${fileName}`;
+    const path = `${folder}/${fileName}`;
 
     const { error } = await client.storage
       .from('product-images')
@@ -440,12 +440,12 @@ export class AdminService {
   }
 
   /**
-   * Sube múltiples imágenes al bucket de productos en paralelo.
+   * Sube múltiples imágenes al bucket en paralelo.
    */
-  async uploadImages(files: Express.Multer.File[]): Promise<string[]> {
+  async uploadImages(files: Express.Multer.File[], folder = 'products'): Promise<string[]> {
     if (!files || files.length === 0) return [];
 
     // Subir en paralelo para optimizar tiempo
-    return Promise.all(files.map((file) => this.uploadImage(file)));
+    return Promise.all(files.map((file) => this.uploadImage(file, folder)));
   }
 }

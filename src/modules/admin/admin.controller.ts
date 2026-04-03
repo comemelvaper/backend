@@ -208,6 +208,26 @@ export class AdminController {
     return { urls };
   }
 
+  @Post('upload/events')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Subir imagen para evento (máx 10MB, JPEG/PNG/WebP/AVIF)' })
+  async uploadEventFile(
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|avif)$/ }),
+        ],
+        errorHttpStatusCode: 422,
+      }),
+    )
+    file: Express.Multer.File,
+  ): Promise<{ url: string }> {
+    const url = await this.adminService.uploadImage(file, 'events');
+    return { url };
+  }
+
   @Post('upload-budget')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')

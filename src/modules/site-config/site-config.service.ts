@@ -166,6 +166,39 @@ export class SiteConfigService {
     }
   }
 
+  async setConfigBatch(entries: Record<string, string>): Promise<number> {
+    const rows = Object.entries(entries).map(([key, value]) => ({
+      key,
+      value,
+      updated_at: new Date().toISOString(),
+    }));
+
+    if (!rows.length) return 0;
+
+    try {
+      const client = this.supabase.getAdminClient();
+      const { error } = await client
+        .from('site_config')
+        .upsert(rows, { onConflict: 'key' });
+
+      if (error) {
+        this.logger.error(`Error in setConfigBatch: ${error.message}`);
+        throw error;
+      }
+
+      // Invalidate cache for all updated keys
+      for (const { key } of rows) {
+        this.cache.delete(key);
+      }
+      this.allConfigCache = null;
+
+      return rows.length;
+    } catch (err: unknown) {
+      this.logger.error(`Unexpected error in setConfigBatch: ${(err as Error).message}`);
+      throw err;
+    }
+  }
+
   async deleteConfig(key: string): Promise<void> {
     try {
       const client = this.supabase.getAdminClient();

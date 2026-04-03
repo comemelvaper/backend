@@ -26,8 +26,20 @@ export class AdminSiteConfigController {
   @Get()
   @ApiOperation({ summary: 'Listar todas las configuraciones del sitio (admin)' })
   @ApiResponse({ status: 200, description: 'Lista completa de configuraciones' })
-  async getAll(): Promise<DbSiteConfig[]> {
-    return this.siteConfigService.getAllConfig();
+  async getAll(): Promise<Record<string, string>> {
+    const configs = await this.siteConfigService.getAllConfig();
+    return Object.fromEntries(configs.map(c => [c.key, c.value]));
+  }
+
+  @Put('batch')
+  @ApiOperation({ summary: 'Guardar múltiples configuraciones en una sola petición (admin)' })
+  @ApiBody({ schema: { type: 'object', additionalProperties: { type: 'string' } } })
+  @ApiResponse({ status: 200, description: 'Configuraciones guardadas' })
+  async upsertBatch(
+    @Body() entries: Record<string, string>,
+  ): Promise<{ saved: number; message: string }> {
+    const saved = await this.siteConfigService.setConfigBatch(entries);
+    return { saved, message: `${saved} configuración${saved !== 1 ? 'es' : ''} guardada${saved !== 1 ? 's' : ''} correctamente` };
   }
 
   @Put(':key')
@@ -37,9 +49,10 @@ export class AdminSiteConfigController {
   async upsert(
     @Param('key') key: string,
     @Body('value') value: string,
-  ): Promise<DbSiteConfig> {
+  ): Promise<DbSiteConfig & { message: string }> {
     this.logger.log(`Admin upsert site-config: key=${key}`);
-    return this.siteConfigService.setConfig(key, value);
+    const config = await this.siteConfigService.setConfig(key, value);
+    return { ...config, message: 'Configuración guardada correctamente' };
   }
 
   @Delete(':key')

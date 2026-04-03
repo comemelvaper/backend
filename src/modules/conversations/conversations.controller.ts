@@ -102,11 +102,12 @@ export class ConversationsController {
   async markAsRead(
     @Param('id') id: string,
     @Req() req: AuthenticatedRequest,
-  ): Promise<{ updated: number }> {
-    return this.conversationsService.markAsRead(
+  ): Promise<{ updated: number; message: string }> {
+    const { updated } = await this.conversationsService.markAsRead(
       id,
       req.user.id,
       req.user.profile.role,
     );
+    return { updated, message: updated > 0 ? 'Mensajes marcados como leídos' : 'Sin mensajes nuevos' };
   }
 }

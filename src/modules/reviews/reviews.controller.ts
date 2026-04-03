@@ -70,8 +70,9 @@ export class ReviewsController {
   async createReview(
     @Body() dto: CreateReviewDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<ProductReview> {
-    return this.reviewsService.createReview(req.user.id, dto);
+  ): Promise<ProductReview & { message: string }> {
+    const review = await this.reviewsService.createReview(req.user.id, dto);
+    return { ...review, message: '¡Reseña enviada! Será revisada antes de publicarse.' };
   }
 
   /**
@@ -80,14 +81,14 @@ export class ReviewsController {
    */
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard)
-  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Eliminar una reseña propia' })
-  @ApiResponse({ status: 204, description: 'Reseña eliminada' })
+  @ApiResponse({ status: 200, description: 'Reseña eliminada' })
   async deleteMyReview(
     @Param('id') id: string,
     @Req() req: AuthenticatedRequest,
-  ): Promise<void> {
-    return this.reviewsService.deleteMyReview(id, req.user.id);
+  ): Promise<{ message: string }> {
+    await this.reviewsService.deleteMyReview(id, req.user.id);
+    return { message: 'Reseña eliminada correctamente' };
   }
 }
 
@@ -117,8 +118,9 @@ export class AdminReviewsController {
   @Put(':id/approve')
   @ApiOperation({ summary: '[Admin] Aprobar una reseña' })
   @ApiResponse({ status: 200, description: 'Reseña aprobada' })
-  async approveReview(@Param('id') id: string): Promise<ProductReview> {
-    return this.reviewsService.approveReview(id);
+  async approveReview(@Param('id') id: string): Promise<ProductReview & { message: string }> {
+    const review = await this.reviewsService.approveReview(id);
+    return { ...review, message: 'Reseña aprobada y publicada' };
   }
 
   /**
@@ -131,8 +133,9 @@ export class AdminReviewsController {
   async replyToReview(
     @Param('id') id: string,
     @Body() dto: AdminReplyDto,
-  ): Promise<ProductReview> {
-    return this.reviewsService.replyToReview(id, dto);
+  ): Promise<ProductReview & { message: string }> {
+    const review = await this.reviewsService.replyToReview(id, dto);
+    return { ...review, message: 'Respuesta enviada correctamente' };
   }
 
   /**

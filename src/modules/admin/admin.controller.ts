@@ -8,8 +8,6 @@ import {
   Param,
   Query,
   UseGuards,
-  HttpCode,
-  HttpStatus,
   UploadedFile,
   UploadedFiles,
   UseInterceptors,
@@ -99,8 +97,12 @@ export class AdminController {
   @ApiResponse({ status: 200, description: 'Cupón enviado' })
   async sendCouponBulk(
     @Body() dto: SendCouponBulkDto,
-  ): Promise<{ sent: number; failed: number }> {
-    return this.adminService.sendCouponBulk(dto);
+  ): Promise<{ sent: number; failed: number; message: string }> {
+    const result = await this.adminService.sendCouponBulk(dto);
+    return {
+      ...result,
+      message: `Cupón enviado a ${result.sent} cliente${result.sent !== 1 ? 's' : ''} correctamente`,
+    };
   }
 
   /**
@@ -116,11 +118,11 @@ export class AdminController {
   }
 
   @Delete('users/:id')
-  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Eliminar usuario de auth y su perfil (admin)' })
-  @ApiResponse({ status: 204, description: 'Usuario eliminado' })
-  async deleteUser(@Param('id') id: string): Promise<void> {
-    return this.adminService.deleteUser(id);
+  @ApiResponse({ status: 200, description: 'Usuario eliminado' })
+  async deleteUser(@Param('id') id: string): Promise<{ message: string }> {
+    await this.adminService.deleteUser(id);
+    return { message: 'Usuario eliminado correctamente' };
   }
 
   @Get('config/:key')
@@ -155,8 +157,9 @@ export class AdminController {
   async updateProductTags(
     @Param('id') id: string,
     @Body('tags') tags: string[],
-  ): Promise<DbProduct> {
-    return this.adminService.updateProductTags(id, tags);
+  ): Promise<DbProduct & { message: string }> {
+    const product = await this.adminService.updateProductTags(id, tags);
+    return { ...product, message: 'Tags del producto actualizados correctamente' };
   }
 
   @Post('tags/batch')
@@ -183,9 +186,9 @@ export class AdminController {
       }),
     )
     file: Express.Multer.File,
-  ): Promise<{ url: string }> {
+  ): Promise<{ url: string; message: string }> {
     const url = await this.adminService.uploadImage(file);
-    return { url };
+    return { url, message: 'Imagen subida correctamente' };
   }
 
   @Post('upload-multiple')
@@ -223,9 +226,9 @@ export class AdminController {
       }),
     )
     file: Express.Multer.File,
-  ): Promise<{ url: string }> {
+  ): Promise<{ url: string; message: string }> {
     const url = await this.adminService.uploadImage(file, 'events');
-    return { url };
+    return { url, message: 'Imagen del evento subida correctamente' };
   }
 
   @Post('upload-budget')

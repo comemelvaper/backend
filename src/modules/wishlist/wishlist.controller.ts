@@ -7,8 +7,6 @@ import {
   Body,
   Req,
   UseGuards,
-  HttpCode,
-  HttpStatus,
   Header,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -39,29 +37,24 @@ export class WishlistController {
   @Post()
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Agregar producto a la lista de deseos' })
-  @ApiResponse({
-    status: 201,
-    description: 'Producto agregado a la lista de deseos',
-  })
+  @ApiResponse({ status: 201, description: 'Producto agregado a la lista de deseos' })
   async addToWishlist(
     @Body('product_id') productId: string,
     @Req() req: AuthenticatedRequest,
-  ): Promise<WishlistItem> {
-    return this.wishlistService.addToWishlist(req.user!.id, productId);
+  ): Promise<WishlistItem & { message: string }> {
+    const item = await this.wishlistService.addToWishlist(req.user!.id, productId);
+    return { ...item, message: 'Añadido a tu lista de deseos' };
   }
 
   @Delete(':productId')
   @UseGuards(SupabaseAuthGuard)
-  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Eliminar producto de la lista de deseos' })
-  @ApiResponse({
-    status: 204,
-    description: 'Producto eliminado de la lista de deseos',
-  })
+  @ApiResponse({ status: 200, description: 'Producto eliminado de la lista de deseos' })
   async removeFromWishlist(
     @Param('productId') productId: string,
     @Req() req: AuthenticatedRequest,
-  ): Promise<void> {
-    return this.wishlistService.removeFromWishlist(req.user!.id, productId);
+  ): Promise<{ message: string }> {
+    await this.wishlistService.removeFromWishlist(req.user!.id, productId);
+    return { message: 'Eliminado de tu lista de deseos' };
   }
 }

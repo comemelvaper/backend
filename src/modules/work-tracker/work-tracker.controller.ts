@@ -54,46 +54,52 @@ export class WorkTrackerController {
 
   @Post()
   @ApiOperation({ summary: 'Crear registro de trabajo' })
-  create(@Body() dto: CreateWorkEntryDto): Promise<WorkEntry> {
-    return this.workTrackerService.create(dto);
+  async create(@Body() dto: CreateWorkEntryDto): Promise<WorkEntry & { message: string }> {
+    const entry = await this.workTrackerService.create(dto);
+    return { ...entry, message: 'Registro de trabajo creado correctamente' };
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Actualizar registro de trabajo' })
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateWorkEntryDto,
-  ): Promise<WorkEntry> {
-    return this.workTrackerService.update(id, dto);
+  ): Promise<WorkEntry & { message: string }> {
+    const entry = await this.workTrackerService.update(id, dto);
+    return { ...entry, message: 'Registro actualizado correctamente' };
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar registro de trabajo' })
-  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    return this.workTrackerService.remove(id);
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<{ message: string }> {
+    await this.workTrackerService.remove(id);
+    return { message: 'Registro de trabajo eliminado' };
   }
 
   @Post(':id/items')
   @ApiOperation({ summary: 'Agregar producto a registro' })
-  addItem(
+  async addItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() item: WorkEntryItemDto,
-  ): Promise<WorkEntryItem> {
-    return this.workTrackerService.addItem(id, item);
+  ): Promise<WorkEntryItem & { message: string }> {
+    const result = await this.workTrackerService.addItem(id, item);
+    return { ...result, message: 'Producto añadido al registro' };
   }
 
   @Patch('items/:itemId')
   @ApiOperation({ summary: 'Actualizar item de registro' })
-  updateItem(
+  async updateItem(
     @Param('itemId', ParseUUIDPipe) itemId: string,
     @Body() dto: UpdateWorkEntryItemDto,
-  ): Promise<WorkEntryItem> {
-    return this.workTrackerService.updateItem(itemId, dto);
+  ): Promise<WorkEntryItem & { message: string }> {
+    const result = await this.workTrackerService.updateItem(itemId, dto);
+    return { ...result, message: 'Item actualizado correctamente' };
   }
 
   @Delete('items/:itemId')
   @ApiOperation({ summary: 'Eliminar item de registro' })
-  removeItem(@Param('itemId', ParseUUIDPipe) itemId: string): Promise<void> {
-    return this.workTrackerService.removeItem(itemId);
+  async removeItem(@Param('itemId', ParseUUIDPipe) itemId: string): Promise<{ message: string }> {
+    await this.workTrackerService.removeItem(itemId);
+    return { message: 'Item eliminado del registro' };
   }
 }

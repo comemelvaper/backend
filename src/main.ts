@@ -122,7 +122,7 @@ async function bootstrap(): Promise<void> {
       // restringido al proyecto marta-web.
       if (
         allowedOrigins.includes(origin) ||
-        (origin.endsWith('.vercel.app') && origin.includes('marta-web'))
+        (origin.endsWith('.vercel.app') && origin.includes('marta'))
       ) {
         callback(null, true);
       } else {

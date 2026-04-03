@@ -54,6 +54,7 @@ export class BudgetsController {
    * Solicitar un presupuesto (usuario autenticado, NO admin).
    */
   @Post('request')
+  @Throttle({ short: { ttl: 60000, limit: 5 } })
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Solicitar un presupuesto' })
   @ApiResponse({ status: 201, description: 'Presupuesto solicitado' })

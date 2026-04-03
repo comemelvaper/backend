@@ -111,14 +111,22 @@ async function bootstrap(): Promise<void> {
   ];
   app.enableCors({
     origin: (origin, callback) => {
-      // Permitir si está en la lista o si es un subdominio de vercel.app
+      // Requests without an Origin header (e.g. server-to-server, curl) are
+      // only allowed in non-production environments. In production every
+      // legitimate browser request MUST include an Origin header.
+      if (!origin) {
+        const isDev = process.env.NODE_ENV !== 'production';
+        return callback(null, isDev);
+      }
+      // Permitir si está en la lista explícita o si es un preview de Vercel
+      // restringido al proyecto marta-web.
       if (
-        !origin ||
         allowedOrigins.includes(origin) ||
         (origin.endsWith('.vercel.app') && origin.includes('marta-web'))
       ) {
         callback(null, true);
       } else {
+        logger.warn(`CORS blocked origin: ${origin}`);
         callback(null, false);
       }
     },

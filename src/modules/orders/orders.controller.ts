@@ -11,6 +11,7 @@ import {
   UseGuards,
   NotFoundException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
@@ -97,6 +98,7 @@ export class OrdersController {
   }
 
   @Post()
+  @Throttle({ short: { ttl: 60000, limit: 5 } })
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Crear un nuevo pedido' })
   @ApiResponse({ status: 201, description: 'Pedido creado' })
@@ -112,6 +114,7 @@ export class OrdersController {
   }
 
   @Post('payment-intent')
+  @Throttle({ short: { ttl: 60000, limit: 5 } })
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Crear PaymentIntent para una orden existente' })
   @ApiResponse({ status: 200, description: 'Client secret generado' })
@@ -127,6 +130,7 @@ export class OrdersController {
   }
 
   @Post(':id/disputes')
+  @Throttle({ short: { ttl: 60000, limit: 3 } })
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Reportar un problema con un pedido' })
   @ApiResponse({ status: 201, description: 'Reclamación recibida' })

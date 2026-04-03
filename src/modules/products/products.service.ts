@@ -29,7 +29,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
       )
       .order('created_at', { ascending: false });
     if (error) {
@@ -57,7 +57,7 @@ export class ProductsService {
     let query = client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
         { count: 'exact' },
       );
 
@@ -124,14 +124,12 @@ export class ProductsService {
     if (cached) return cached;
 
     const client = this.supabaseService.getAdminClient();
-    // NOTE: The products table has no sales_count/times_purchased column yet.
-    // Ordering by avg_rating DESC as a meaningful proxy until a sales_count column
-    // is added via migration. Falls back to created_at DESC for unrated products.
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
       )
+      .eq('is_bestseller', true)
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -143,12 +141,40 @@ export class ProductsService {
 
     const result = (
       data as (DbProduct & { product_reviews?: { rating: number }[] })[]
-    )
-      .map(this.attachRatingStats)
-      .sort((a, b) => (b.avg_rating ?? 0) - (a.avg_rating ?? 0));
+    ).map(this.attachRatingStats);
 
     await this.cacheManager.set(cacheKey, result, 300_000);
     return result;
+  }
+
+  async setBestseller(id: string, isBestseller: boolean): Promise<DbProduct> {
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client
+      .from('products')
+      .update({ is_bestseller: isBestseller })
+      .eq('id', id)
+      .select(
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
+      )
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al actualizar el estado de bestseller. Intentá de nuevo.',
+      );
+    }
+    if (!data) {
+      throw new NotFoundException(
+        'El producto que buscás no existe o fue eliminado',
+      );
+    }
+
+    // Invalidate bestsellers cache for all limit variants
+    for (const limit of [3, 6, 8, 10, 12, 20]) {
+      await this.cacheManager.del(`products:bestsellers:${limit}`);
+    }
+
+    return data as DbProduct;
   }
 
   async findOne(id: string): Promise<DbProduct> {
@@ -156,7 +182,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
       )
       .eq('id', id)
       .maybeSingle();
@@ -179,7 +205,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
       )
       .eq('slug', slug)
       .limit(1)
@@ -214,7 +240,7 @@ export class ProductsService {
       .from('products')
       .insert(product)
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
       )
       .single();
     if (error) {
@@ -265,6 +291,7 @@ export class ProductsService {
       'images',
       'stock',
       'tags',
+      'is_bestseller',
     ]);
     const updatePayload: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(product)) {
@@ -280,7 +307,7 @@ export class ProductsService {
       .update(updatePayload)
       .eq('id', id)
       .select(
-        'id, name, slug, description, price, category, images, stock, created_at, updated_at',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
       )
       .maybeSingle();
     if (error) {

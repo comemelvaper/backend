@@ -121,6 +121,23 @@ export class ProductsController {
     return { ...sanitizeProduct(updated), message: 'Producto actualizado' };
   }
 
+  @Patch(':id/bestseller')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Marcar o desmarcar producto como bestseller (admin)' })
+  @ApiResponse({ status: 200, description: 'Estado de bestseller actualizado' })
+  async setBestseller(
+    @Param('id') id: string,
+    @Body('is_bestseller') isBestseller: boolean,
+  ): Promise<SanitizedProduct & { message: string }> {
+    const updated = await this.productsService.setBestseller(id, isBestseller);
+    return {
+      ...sanitizeProduct(updated),
+      message: isBestseller
+        ? 'Producto marcado como bestseller'
+        : 'Producto desmarcado como bestseller',
+    };
+  }
+
   @Delete(':id')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Eliminar producto (admin)' })

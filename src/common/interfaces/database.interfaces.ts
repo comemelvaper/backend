@@ -112,6 +112,7 @@ export interface DbProduct {
   images: string[];
   stock: number;
   featured: boolean;
+  is_bestseller: boolean;
   tags: string[];
   created_at: string;
   updated_at?: string;

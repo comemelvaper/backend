@@ -132,7 +132,8 @@ export class CreateOrderDto {
   multimedia_qr_url?: string;
 
   @ApiPropertyOptional({
-    description: 'Teléfono del destinatario para notificación por WhatsApp (formato E.164)',
+    description:
+      'Teléfono del destinatario para notificación por WhatsApp (formato E.164)',
     example: '+34600000000',
   })
   @IsOptional()
@@ -140,7 +141,8 @@ export class CreateOrderDto {
   whatsapp_recipient_phone?: string;
 
   @ApiPropertyOptional({
-    description: 'Fecha de entrega solicitada por el cliente (ISO date, ej. 2026-04-10)',
+    description:
+      'Fecha de entrega solicitada por el cliente (ISO date, ej. 2026-04-10)',
     example: '2026-04-10',
   })
   @IsOptional()
@@ -148,7 +150,8 @@ export class CreateOrderDto {
   requested_delivery_date?: string;
 
   @ApiPropertyOptional({
-    description: 'Indica si el cliente desea envoltorio de regalo básico (+€1.50)',
+    description:
+      'Indica si el cliente desea envoltorio de regalo básico (+€1.50)',
   })
   @IsOptional()
   @IsBoolean()

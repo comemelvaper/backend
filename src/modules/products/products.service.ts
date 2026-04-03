@@ -259,6 +259,7 @@ export class ProductsService {
       this.logger.error(`Newsletter notification error: ${e}`),
     );
 
+    await this.clearProductsCache();
     return data as DbProduct;
   }
 
@@ -331,6 +332,7 @@ export class ProductsService {
       );
     }
 
+    await this.clearProductsCache();
     return data as DbProduct;
   }
 
@@ -345,6 +347,7 @@ export class ProductsService {
         'Error al eliminar el producto. Intentá de nuevo.',
       );
     }
+    await this.clearProductsCache();
   }
 
   /**
@@ -396,6 +399,10 @@ export class ProductsService {
         ? reviews.reduce((sum, r) => sum + r.rating, 0) / review_count
         : 0;
     return { ...rest, avg_rating, review_count };
+  }
+
+  private async clearProductsCache(): Promise<void> {
+    await this.cacheManager.reset();
   }
 
   private generateSlug(name: string): string {

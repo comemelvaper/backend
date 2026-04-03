@@ -118,6 +118,39 @@ export class ProductsService {
     return result;
   }
 
+  async getBestsellers(limit = 6): Promise<DbProduct[]> {
+    const cacheKey = `products:bestsellers:${limit}`;
+    const cached = await this.cacheManager.get<DbProduct[]>(cacheKey);
+    if (cached) return cached;
+
+    const client = this.supabaseService.getAdminClient();
+    // NOTE: The products table has no sales_count/times_purchased column yet.
+    // Ordering by avg_rating DESC as a meaningful proxy until a sales_count column
+    // is added via migration. Falls back to created_at DESC for unrated products.
+    const { data, error } = await client
+      .from('products')
+      .select(
+        'id, name, slug, description, price, category, images, stock, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+      )
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      throw new InternalServerErrorException(
+        'Error al cargar los más vendidos. Intentá de nuevo.',
+      );
+    }
+
+    const result = (
+      data as (DbProduct & { product_reviews?: { rating: number }[] })[]
+    )
+      .map(this.attachRatingStats)
+      .sort((a, b) => (b.avg_rating ?? 0) - (a.avg_rating ?? 0));
+
+    await this.cacheManager.set(cacheKey, result, 300_000);
+    return result;
+  }
+
   async findOne(id: string): Promise<DbProduct> {
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client

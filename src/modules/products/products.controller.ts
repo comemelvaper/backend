@@ -50,6 +50,19 @@ export class ProductsController {
     };
   }
 
+  @Get('bestsellers')
+  @UseInterceptors(PublicCacheControlInterceptor)
+  @Throttle({ short: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Obtener los productos más vendidos' })
+  @ApiResponse({ status: 200, description: 'Lista de bestsellers' })
+  async getBestsellers(
+    @Query('limit') limit?: string,
+  ): Promise<SanitizedProduct[]> {
+    const parsedLimit = limit ? Math.min(parseInt(limit, 10) || 6, 20) : 6;
+    const products = await this.productsService.getBestsellers(parsedLimit);
+    return sanitizeProducts(products);
+  }
+
   @Get(':id')
   @UseInterceptors(PublicCacheControlInterceptor)
   @Throttle({ short: { ttl: 60_000, limit: 30 } })

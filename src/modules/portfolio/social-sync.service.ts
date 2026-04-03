@@ -83,22 +83,24 @@ interface IgFeedResponse {
   status: string;
 }
 
-// ── TikTok universal rehydration data shape ───────────────────────────────────
+// ── TikTok — Apify clockworks/free-tiktok-scraper response shape ─────────────
 
-interface TtVideoItem {
+/**
+ * One item as returned by the Apify `clockworks/free-tiktok-scraper` actor.
+ * Only the fields we actually consume are typed here.
+ */
+interface ApifyTikTokItem {
   id?: string;
-  desc?: string;
-  video?: {
-    cover?: string;
-    originCover?: string;
-    dynamicCover?: string;
-  };
-  imagePost?: {
-    images: Array<{
-      imageURL: { urlList: string[] };
-    }>;
-  };
-  music?: { coverMedium?: string };
+  /** Caption / description text */
+  text?: string;
+  /** Cover image URLs (first is highest quality) */
+  covers?: string[];
+  /** Static cover URL (alternative field name used in some actor versions) */
+  coverUrl?: string;
+  /** Direct video URL */
+  videoUrl?: string;
+  /** Photo-carousel images */
+  images?: Array<{ url?: string }>;
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -399,110 +401,125 @@ export class SocialSyncService {
     );
   }
 
+  /**
+   * Fetches TikTok posts via the Apify `clockworks/free-tiktok-scraper` actor.
+   *
+   * The actor scrapes the profile server-side and returns structured JSON —
+   * no cookie auth or HTML parsing required.  Each item exposes `id`, `text`,
+   * `covers` (array of thumbnail URLs), and `videoUrl`.
+   *
+   * Required env var: APIFY_TOKEN
+   */
   async syncTikTok(): Promise<SyncedPost[]> {
-    const tiktokCookies = this.config.get<string>('TIKTOK_COOKIES');
-    if (!tiktokCookies) {
+    const apifyToken = this.config.get<string>('APIFY_TOKEN');
+    if (!apifyToken) {
       this.logger.warn(
-        'TIKTOK_COOKIES env var not set — TikTok sync unavailable.',
+        'APIFY_TOKEN env var not set — TikTok sync unavailable.',
       );
       return [];
     }
 
     this.logger.log(
-      `Starting TikTok sync (cookie-auth) for @${TT_USERNAME}...`,
+      `Starting TikTok sync via Apify for @${TT_USERNAME}...`,
     );
 
     try {
-      // Fetch TikTok public profile page — video data is embedded as JSON
-      const response = await fetch(`https://www.tiktok.com/@${TT_USERNAME}`, {
-        headers: {
-          'User-Agent': BROWSER_UA,
-          Accept:
-            'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-          'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-          'Accept-Encoding': 'gzip, deflate, br',
-          'Cache-Control': 'no-cache',
-          Pragma: 'no-cache',
-          'Sec-Fetch-Dest': 'document',
-          'Sec-Fetch-Mode': 'navigate',
-          'Sec-Fetch-Site': 'none',
-          'Upgrade-Insecure-Requests': '1',
-          // Session cookies bypass bot detection — returns full __UNIVERSAL_DATA_FOR_REHYDRATION__
-          Cookie: tiktokCookies,
+      // ── Step 1: Start the Apify actor run ─────────────────────────────────
+      const runResp = await fetch(
+        `https://api.apify.com/v2/acts/clockworks~free-tiktok-scraper/runs?token=${apifyToken}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profiles: [`https://www.tiktok.com/@${TT_USERNAME}`],
+            resultsPerPage: 50,
+            shouldDownloadVideos: false,
+            shouldDownloadCovers: false,
+          }),
         },
-      });
-
-      if (!response.ok) {
-        this.logger.warn(
-          `TikTok profile page returned HTTP ${response.status} — skipping TikTok sync.`,
-        );
-        return [];
-      }
-
-      const html = await response.text();
-
-      // TikTok embeds all page data inside a <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"> tag
-      const scriptMatch = html.match(
-        /<script\s+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*type="application\/json"[^>]*>([^<]+)<\/script>/,
       );
 
-      if (!scriptMatch?.[1]) {
+      if (!runResp.ok) {
         this.logger.warn(
-          '[TikTok Sync] __UNIVERSAL_DATA_FOR_REHYDRATION__ not found in page HTML — structure may have changed.',
+          `[TikTok Sync] Apify actor run failed — HTTP ${runResp.status}. Skipping.`,
         );
         return [];
       }
 
-      const universal = JSON.parse(scriptMatch[1]) as Record<string, unknown>;
+      const runData = (await runResp.json()) as {
+        data?: { id?: string; defaultDatasetId?: string };
+      };
+      const runId = runData.data?.id;
+      const datasetId = runData.data?.defaultDatasetId;
 
-      // Navigate to the ItemModule which holds the video list
-      const defaultScope = universal['__DEFAULT_SCOPE__'] as
-        | Record<string, unknown>
-        | undefined;
-
-      const itemModule =
-        (defaultScope?.['webapp.user-detail'] as Record<string, unknown>)
-          ?.itemList ??
-        ((defaultScope?.['webapp.video-detail'] as Record<string, unknown>)
-          ?.itemInfo as Record<string, unknown>)?.itemStruct ??
-        null;
-
-      let videoItems: TtVideoItem[] = [];
-
-      if (Array.isArray(itemModule)) {
-        videoItems = itemModule as TtVideoItem[];
-      } else if (itemModule && typeof itemModule === 'object') {
-        videoItems = [itemModule as TtVideoItem];
+      if (!runId || !datasetId) {
+        this.logger.warn('[TikTok Sync] Could not parse run ID from Apify response.');
+        return [];
       }
 
-      if (videoItems.length === 0) {
-        // Fallback: look for ItemModule map (older structure)
-        const itemModuleMap = defaultScope?.['ItemModule'] as
-          | Record<string, TtVideoItem>
-          | undefined;
-        if (itemModuleMap) {
-          videoItems = Object.values(itemModuleMap);
+      this.logger.log(`[TikTok Sync] Actor run started — runId: ${runId}, datasetId: ${datasetId}`);
+
+      // ── Step 2: Poll until the run finishes (max 3 min) ───────────────────
+      const maxWaitMs = 3 * 60 * 1000;
+      const pollIntervalMs = 5_000;
+      const deadline = Date.now() + maxWaitMs;
+      let status = 'RUNNING';
+
+      while (Date.now() < deadline && (status === 'RUNNING' || status === 'READY')) {
+        await new Promise((r) => setTimeout(r, pollIntervalMs));
+
+        const statusResp = await fetch(
+          `https://api.apify.com/v2/actor-runs/${runId}?token=${apifyToken}`,
+        );
+
+        if (statusResp.ok) {
+          const statusData = (await statusResp.json()) as {
+            data?: { status?: string };
+          };
+          status = statusData.data?.status ?? status;
+          this.logger.log(`[TikTok Sync] Run status: ${status}`);
         }
       }
 
-      this.logger.log(
-        `[TikTok Sync] ${videoItems.length} video items found in page data.`,
+      if (status !== 'SUCCEEDED') {
+        this.logger.warn(
+          `[TikTok Sync] Actor run did not succeed — final status: ${status}. Returning empty.`,
+        );
+        return [];
+      }
+
+      // ── Step 3: Fetch the structured dataset items ────────────────────────
+      const dataResp = await fetch(
+        `https://api.apify.com/v2/datasets/${datasetId}/items?token=${apifyToken}&format=json&clean=true`,
       );
 
+      if (!dataResp.ok) {
+        this.logger.warn(
+          `[TikTok Sync] Dataset fetch failed — HTTP ${dataResp.status}.`,
+        );
+        return [];
+      }
+
+      const items = (await dataResp.json()) as ApifyTikTokItem[];
+
+      this.logger.log(
+        `[TikTok Sync] ${items.length} items received from Apify dataset.`,
+      );
+
+      // ── Step 4: Map Apify items → SyncedPost ──────────────────────────────
       const posts: SyncedPost[] = [];
 
-      for (let index = 0; index < videoItems.length; index++) {
-        const item = videoItems[index];
-        // Use the TikTok video ID as the stable key; fall back to index if missing
+      for (let index = 0; index < items.length; index++) {
+        const item = items[index];
         const stableKey = item.id ?? `tt_${index}`;
+        const caption = item.text ?? '';
 
-        // Photo posts (carousel): imagePost.images takes priority over video cover
-        if (item.imagePost?.images?.length) {
-          const cdnUrl = item.imagePost.images[0]?.imageURL?.urlList?.[0];
-          if (!cdnUrl?.startsWith('https://')) continue;
+        // Photo carousel: use first image URL
+        if (item.images?.length) {
+          const cdnUrl = item.images[0]?.url ?? '';
+          if (!cdnUrl.startsWith('https://')) continue;
 
           const imageUrl = await this.uploadImageToStorage(cdnUrl, 'tiktok', stableKey);
-          const caption = item.desc ?? '';
           posts.push({
             title: caption.slice(0, 80).trim() || 'Foto en TikTok',
             description: caption.slice(0, 300),
@@ -513,18 +530,15 @@ export class SocialSyncService {
           continue;
         }
 
-        // Video posts: use cover as thumbnail
+        // Video: use cover thumbnail (covers array, or coverUrl fallback)
         const coverUrl =
-          item.video?.cover ??
-          item.video?.originCover ??
-          item.video?.dynamicCover ??
-          item.music?.coverMedium ??
+          item.covers?.[0] ??
+          item.coverUrl ??
           '';
 
         if (!coverUrl.startsWith('https://')) continue;
 
         const imageUrl = await this.uploadImageToStorage(coverUrl, 'tiktok', stableKey);
-        const caption = item.desc ?? '';
         posts.push({
           title: caption.slice(0, 80).trim() || 'Video en TikTok',
           description: caption.slice(0, 300),

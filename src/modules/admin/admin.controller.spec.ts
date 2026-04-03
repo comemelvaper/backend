@@ -3,6 +3,7 @@ import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { AuthService } from '../auth/auth.service';
 import { UploadService } from '../upload/upload.service';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 
 describe('AdminController', () => {
   let controller: AdminController;
@@ -41,6 +42,7 @@ describe('AdminController', () => {
           provide: UploadService,
           useValue: mockUploadService,
         },
+        { provide: SupabaseService, useValue: { client: null, admin: null } },
       ],
     }).compile();
 

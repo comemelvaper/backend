@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { AuthService } from '../auth/auth.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 
 describe('OrdersController', () => {
   let controller: OrdersController;
@@ -20,6 +22,10 @@ describe('OrdersController', () => {
     validateSession: jest.fn(),
   };
 
+  const mockNotificationsService = {
+    sendDisputeEmail: jest.fn(),
+  };
+
   beforeEach(async () => {
     module = await Test.createTestingModule({
       controllers: [OrdersController],
@@ -32,6 +38,11 @@ describe('OrdersController', () => {
           provide: AuthService,
           useValue: mockAuthService,
         },
+        {
+          provide: NotificationsService,
+          useValue: mockNotificationsService,
+        },
+        { provide: SupabaseService, useValue: { client: null, admin: null } },
       ],
     }).compile();
 

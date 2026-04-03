@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { AuthService } from '../auth/auth.service';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
 import type { CreateProductDto } from './dto/create-product.dto';
 import type { UpdateProductDto } from './dto/update-product.dto';
@@ -45,6 +46,7 @@ describe('ProductsController', () => {
       providers: [
         { provide: ProductsService, useValue: mockProductsService },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: SupabaseService, useValue: { client: null, admin: null } },
       ],
     }).compile();
 

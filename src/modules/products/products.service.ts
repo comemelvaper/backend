@@ -43,10 +43,7 @@ export class ProductsService {
   async findAllPaginated(
     filter: ProductFilterDto,
   ): Promise<PaginatedResponse<DbProduct>> {
-    const cacheKey = `products:paginated:${JSON.stringify(filter)}`;
-    const cached =
-      await this.cacheManager.get<PaginatedResponse<DbProduct>>(cacheKey);
-    if (cached) return cached;
+    // No cache for paginated queries — mutations (create/update/delete) must reflect immediately
 
     const client = this.supabaseService.getAdminClient();
     const page = filter.page ?? 1;
@@ -114,7 +111,6 @@ export class ProductsService {
       ).map(this.attachRatingStats),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
-    await this.cacheManager.set(cacheKey, result, 300_000);
     return result;
   }
 

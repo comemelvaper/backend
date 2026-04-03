@@ -398,7 +398,9 @@ export class ProductsService {
   }
 
   private async clearProductsCache(): Promise<void> {
-    await this.cacheManager.reset();
+    for (const limit of [3, 6, 8, 10, 12, 20]) {
+      await this.cacheManager.del(`products:bestsellers:${limit}`);
+    }
   }
 
   private generateSlug(name: string): string {

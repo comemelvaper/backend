@@ -239,6 +239,8 @@ export interface DbPortfolioItem {
   description: string | null;
   image_url: string;
   category: string | null;
+  source: 'instagram' | 'tiktok' | null;
+  media_type: 'photo' | 'video';
   display_order: number;
   published: boolean;
   created_at: string;

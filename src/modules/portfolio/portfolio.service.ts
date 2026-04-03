@@ -28,7 +28,7 @@ export class PortfolioService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
   private readonly SELECT_FIELDS =
-    'id, title, description, image_url, category, display_order, published, created_at, updated_at';
+    'id, title, description, image_url, category, source, media_type, display_order, published, created_at, updated_at';
 
   private invalidateCache(): void {
     this.cache.delete(PORTFOLIO_CACHE_KEY);
@@ -221,7 +221,8 @@ export class PortfolioService {
       title: string;
       description: string;
       image_url: string;
-      source: string;
+      source: 'instagram' | 'tiktok';
+      media_type?: 'photo' | 'video';
     }>,
     fromSync = false,
   ): Promise<number> {
@@ -265,7 +266,7 @@ export class PortfolioService {
     const { data: existingRows } = await client
       .from('portfolio_items')
       .select('image_url, title')
-      .eq('category', source)
+      .eq('source', source)
       .in('image_url', incomingUrls);
 
     const existingUrls = new Set(
@@ -292,7 +293,9 @@ export class PortfolioService {
         title: item.title,
         description: item.description,
         image_url: item.image_url,
-        category: item.source, // category stores the source (instagram | tiktok)
+        source: item.source,
+        media_type: item.media_type ?? 'photo',
+        category: null, // category is reserved for product categories only
         published: true,
         display_order: 0,
       });

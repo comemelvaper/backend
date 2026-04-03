@@ -88,7 +88,10 @@ async function bootstrap(): Promise<void> {
           title: item.text,
           description: item.text,
           image_url: item.thumbnailUrl,
-          source: item.platform,
+          source: item.platform as 'instagram' | 'tiktok',
+          media_type: (item.type === 'video' ? 'video' : 'photo') as
+            | 'photo'
+            | 'video',
         })),
       );
       console.log(`✅ Fallback inyectado: ${addedFallback} items añadidos.`);

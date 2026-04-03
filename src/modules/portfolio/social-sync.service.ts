@@ -1,4 +1,5 @@
 import { Injectable, Logger, ConflictException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 export interface InstagramUnavailableResult {
@@ -12,6 +13,7 @@ export interface SyncedPost {
   description: string;
   image_url: string;
   source: 'instagram' | 'tiktok';
+  media_type: 'photo' | 'video';
 }
 
 export interface InstagramTokenRefreshResult {
@@ -47,7 +49,16 @@ interface IgProfileResponse {
 interface TtVideoItem {
   id?: string;
   desc?: string;
-  video?: { cover?: string; originCover?: string };
+  video?: {
+    cover?: string;
+    originCover?: string;
+    dynamicCover?: string;
+  };
+  imagePost?: {
+    images: Array<{
+      imageURL: { urlList: string[] };
+    }>;
+  };
   music?: { coverMedium?: string };
 }
 
@@ -71,7 +82,10 @@ export class SocialSyncService {
   private readonly logger = new Logger(SocialSyncService.name);
   private syncLock = false;
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly config: ConfigService,
+  ) {}
 
   // ── Private helpers ───────────────────────────────────────────────────────
 
@@ -144,8 +158,21 @@ export class SocialSyncService {
   async syncInstagram(): Promise<SyncedPost[] | InstagramUnavailableResult> {
     if (this.syncLock) throw new ConflictException('Sync already in progress');
 
+    const sessionId = this.config.get<string>('INSTAGRAM_SESSION_ID');
+    if (!sessionId) {
+      this.logger.warn(
+        'INSTAGRAM_SESSION_ID env var not set — Instagram sync unavailable.',
+      );
+      return {
+        unavailable: true,
+        code: 'INSTAGRAM_UNAVAILABLE',
+        message:
+          'Instagram sync no configurado (falta INSTAGRAM_SESSION_ID). Las fotos del último sync se mantienen.',
+      };
+    }
+
     this.syncLock = true;
-    this.logger.log(`Starting Instagram sync (direct scrape) for @${IG_USERNAME}...`);
+    this.logger.log(`Starting Instagram sync (cookie-auth) for @${IG_USERNAME}...`);
 
     try {
       const response = await fetch(IG_API_URL, {
@@ -157,6 +184,8 @@ export class SocialSyncService {
           Referer: 'https://www.instagram.com/',
           Origin: 'https://www.instagram.com',
           'X-Requested-With': 'XMLHttpRequest',
+          // Session cookie bypasses 429 by acting as a logged-in user
+          Cookie: `sessionid=${sessionId}; ds_user_id=0;`,
         },
       });
 
@@ -177,19 +206,29 @@ export class SocialSyncService {
 
       this.logger.log(`[Instagram Sync] ${edges.length} raw posts received.`);
 
-      // Filter to image/sidecar posts only
-      const imageEdges = edges.filter((e) => {
-        const type = e.node.__typename ?? 'GraphImage';
-        return type === 'GraphImage' || type === 'GraphSidecar';
-      });
-
-      this.logger.log(
-        `[Instagram Sync] ${imageEdges.length}/${edges.length} image/sidecar posts after filter.`,
-      );
-
       const posts = await Promise.all(
-        imageEdges.map(async (edge, index) => {
-          // For sidecars take the first child image; for single images use display_url
+        edges.map(async (edge, index) => {
+          const typename = edge.node.__typename ?? 'GraphImage';
+
+          // Videos: use display_url as thumbnail (first frame)
+          if (typename === 'GraphVideo') {
+            const imageUrl = await this.uploadImageToStorage(
+              edge.node.display_url,
+              'instagram',
+              index,
+            );
+            const caption =
+              edge.node.edge_media_to_caption.edges?.[0]?.node?.text ?? '';
+            return {
+              title: caption.slice(0, 80).trim() || 'Video de Instagram',
+              description: caption.slice(0, 300),
+              image_url: imageUrl,
+              source: 'instagram' as const,
+              media_type: 'video' as const,
+            } satisfies SyncedPost;
+          }
+
+          // Photos and sidecars
           const cdnUrl =
             edge.node.edge_sidecar_to_children?.edges?.[0]?.node.display_url ??
             edge.node.display_url;
@@ -203,6 +242,7 @@ export class SocialSyncService {
             description: caption.slice(0, 300),
             image_url: imageUrl,
             source: 'instagram' as const,
+            media_type: 'photo' as const,
           } satisfies SyncedPost;
         }),
       );
@@ -234,8 +274,16 @@ export class SocialSyncService {
   }
 
   async syncTikTok(): Promise<SyncedPost[]> {
+    const tiktokCookies = this.config.get<string>('TIKTOK_COOKIES');
+    if (!tiktokCookies) {
+      this.logger.warn(
+        'TIKTOK_COOKIES env var not set — TikTok sync unavailable.',
+      );
+      return [];
+    }
+
     this.logger.log(
-      `Starting TikTok sync (profile page parse) for @${TT_USERNAME}...`,
+      `Starting TikTok sync (cookie-auth) for @${TT_USERNAME}...`,
     );
 
     try {
@@ -253,6 +301,8 @@ export class SocialSyncService {
           'Sec-Fetch-Mode': 'navigate',
           'Sec-Fetch-Site': 'none',
           'Upgrade-Insecure-Requests': '1',
+          // Session cookies bypass bot detection — returns full __UNIVERSAL_DATA_FOR_REHYDRATION__
+          Cookie: tiktokCookies,
         },
       });
 
@@ -313,40 +363,48 @@ export class SocialSyncService {
         `[TikTok Sync] ${videoItems.length} video items found in page data.`,
       );
 
-      const withCovers = videoItems.filter((item) => {
-        const cover =
-          item.video?.cover ??
-          item.video?.originCover ??
-          item.music?.coverMedium ??
-          '';
-        return cover.startsWith('https://');
-      });
+      const posts: SyncedPost[] = [];
 
-      this.logger.log(
-        `[TikTok Sync] ${withCovers.length}/${videoItems.length} items have a valid cover URL.`,
-      );
+      for (let index = 0; index < videoItems.length; index++) {
+        const item = videoItems[index];
 
-      const posts = await Promise.all(
-        withCovers.map(async (item, index) => {
-          const cdnUrl = (item.video?.cover ??
-            item.video?.originCover ??
-            item.music?.coverMedium)!;
+        // Photo posts (carousel): imagePost.images takes priority over video cover
+        if (item.imagePost?.images?.length) {
+          const cdnUrl = item.imagePost.images[0]?.imageURL?.urlList?.[0];
+          if (!cdnUrl?.startsWith('https://')) continue;
 
-          const imageUrl = await this.uploadImageToStorage(
-            cdnUrl,
-            'tiktok',
-            index,
-          );
-
+          const imageUrl = await this.uploadImageToStorage(cdnUrl, 'tiktok', index);
           const caption = item.desc ?? '';
-          return {
-            title: caption.slice(0, 80).trim() || 'Video en TikTok',
+          posts.push({
+            title: caption.slice(0, 80).trim() || 'Foto en TikTok',
             description: caption.slice(0, 300),
             image_url: imageUrl,
-            source: 'tiktok' as const,
-          } satisfies SyncedPost;
-        }),
-      );
+            source: 'tiktok',
+            media_type: 'photo',
+          });
+          continue;
+        }
+
+        // Video posts: use cover as thumbnail
+        const coverUrl =
+          item.video?.cover ??
+          item.video?.originCover ??
+          item.video?.dynamicCover ??
+          item.music?.coverMedium ??
+          '';
+
+        if (!coverUrl.startsWith('https://')) continue;
+
+        const imageUrl = await this.uploadImageToStorage(coverUrl, 'tiktok', index);
+        const caption = item.desc ?? '';
+        posts.push({
+          title: caption.slice(0, 80).trim() || 'Video en TikTok',
+          description: caption.slice(0, 300),
+          image_url: imageUrl,
+          source: 'tiktok',
+          media_type: 'video',
+        });
+      }
 
       this.logger.log(
         `[TikTok Sync] ${posts.length} posts ready to save.`,

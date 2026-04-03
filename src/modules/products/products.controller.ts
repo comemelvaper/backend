@@ -50,7 +50,6 @@ export class ProductsController {
   }
 
   @Get('bestsellers')
-  @UseInterceptors(PublicCacheControlInterceptor)
   @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Obtener los productos más vendidos' })
   @ApiResponse({ status: 200, description: 'Lista de bestsellers' })

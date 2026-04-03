@@ -1,25 +1,53 @@
 import { Injectable, Logger, ConflictException } from '@nestjs/common';
-
-export interface InstagramUnavailableResult {
-  unavailable: true;
-  code: 'INSTAGRAM_UNAVAILABLE' | 'INSTAGRAM_COOLDOWN';
-  message: string;
-}
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
-// Require the stealth plugin to avoid anti-bot detections
+// Puppeteer kept for TikTok sync only — Instagram now uses Graph API
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const puppeteer = require('puppeteer-extra');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const StealthPlugin = require('puppeteer-extra-plugin-stealth');
 puppeteer.use(StealthPlugin());
 
+export interface InstagramUnavailableResult {
+  unavailable: true;
+  code: 'INSTAGRAM_UNAVAILABLE' | 'INSTAGRAM_COOLDOWN';
+  message: string;
+}
+
 export interface SyncedPost {
   title: string;
   description: string;
   image_url: string;
   source: 'instagram' | 'tiktok';
+}
+
+export interface InstagramTokenRefreshResult {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+}
+
+/** Shape of a single item returned by the Instagram Graph API media endpoint */
+interface InstagramMediaItem {
+  id: string;
+  media_type: 'IMAGE' | 'VIDEO' | 'CAROUSEL_ALBUM';
+  media_url: string | undefined;
+  thumbnail_url: string | undefined;
+  caption: string | undefined;
+  timestamp: string;
+}
+
+interface InstagramMediaResponse {
+  data: InstagramMediaItem[];
+  error?: { code: number; message: string; type: string };
+}
+
+interface InstagramTokenRefreshResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  error?: { code: number; message: string };
 }
 
 interface ScrapedImageElement {
@@ -56,15 +84,6 @@ const STORAGE_PREFIX = 'portfolio';
 export class SocialSyncService {
   private readonly logger = new Logger(SocialSyncService.name);
   private syncLock = false;
-  private lastInstagramBlockedAt: Date | null = null;
-  private readonly COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
-
-  private isInCooldown(): boolean {
-    if (!this.lastInstagramBlockedAt) return false;
-    return (
-      Date.now() - this.lastInstagramBlockedAt.getTime() < this.COOLDOWN_MS
-    );
-  }
 
   constructor(
     private readonly config: ConfigService,
@@ -131,159 +150,158 @@ export class SocialSyncService {
   }
 
   async syncInstagram(): Promise<SyncedPost[] | InstagramUnavailableResult> {
-    if (this.isInCooldown()) {
-      const remaining = Math.ceil(
-        (this.COOLDOWN_MS -
-          (Date.now() - this.lastInstagramBlockedAt!.getTime())) /
-          60000,
-      );
-      this.logger.warn(
-        `Instagram sync skipped — cooldown active (${remaining} min remaining).`,
-      );
-      return {
-        unavailable: true,
-        code: 'INSTAGRAM_COOLDOWN',
-        message: `Instagram sync en cooldown. Reintentando automáticamente en ${remaining} minutos.`,
-      };
-    }
-
     if (this.syncLock) throw new ConflictException('Sync already in progress');
-    this.syncLock = true;
 
-    this.logger.log('Starting Instagram sync with Puppeteer (stealth)...');
+    const token = this.config.get<string>('INSTAGRAM_ACCESS_TOKEN');
 
-    const user = this.config.get<string>('INSTAGRAM_USERNAME');
-    const pass = this.config.get<string>('INSTAGRAM_PASSWORD');
-
-    if (!user || !pass) {
-      this.syncLock = false;
+    if (!token) {
       this.logger.warn(
-        'Instagram sync skipped: INSTAGRAM_USERNAME or INSTAGRAM_PASSWORD not configured.',
+        'Instagram sync skipped: INSTAGRAM_ACCESS_TOKEN not configured. ' +
+          'Generate a long-lived token at https://developers.facebook.com/docs/instagram-basic-display-api/guides/long-lived-access-tokens ' +
+          'and set it as INSTAGRAM_ACCESS_TOKEN in your environment variables.',
       );
       return {
         unavailable: true,
-        code: 'INSTAGRAM_UNAVAILABLE' as const,
+        code: 'INSTAGRAM_UNAVAILABLE',
         message:
-          'Instagram no configurado. Configure las credenciales en las variables de entorno.',
+          'Instagram no configurado. Generá un token de larga duración en Meta Developers y configurá ' +
+          'INSTAGRAM_ACCESS_TOKEN en las variables de entorno.',
       };
     }
 
-    let browser: PuppeteerBrowser | undefined;
-    let page: PuppeteerPage | undefined;
+    this.syncLock = true;
+    this.logger.log('Starting Instagram sync via Graph API...');
+
     try {
-      browser = (await puppeteer.launch({
-        headless: 'new',
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-blink-features=AutomationControlled',
-        ],
-      })) as PuppeteerBrowser;
-      page = await browser.newPage();
+      const apiUrl =
+        `https://graph.instagram.com/me/media` +
+        `?fields=id,media_type,media_url,thumbnail_url,caption,timestamp` +
+        `&access_token=${token}` +
+        `&limit=50`;
 
-      // Navigate to login
-      await page.goto('https://www.instagram.com/accounts/login/', {
-        waitUntil: 'networkidle2',
-      });
+      const response = await fetch(apiUrl);
+      const data = (await response.json()) as InstagramMediaResponse;
 
-      // Add human-like delay before interacting
-      await new Promise((r) =>
-        setTimeout(r, 2000 + Math.floor(Math.random() * 1000)),
-      );
+      if (data.error) {
+        // Error code 190 = token expired / invalid
+        if (data.error.code === 190) {
+          this.logger.warn(
+            'Instagram access token expired (error 190). ' +
+              'Refresh it via the admin panel endpoint POST /portfolio/instagram/refresh-token, ' +
+              'or manually at https://developers.facebook.com/tools/explorer.',
+          );
+          return {
+            unavailable: true,
+            code: 'INSTAGRAM_UNAVAILABLE',
+            message:
+              'El token de Instagram expiró. Refrescalo desde el panel de administración o en Meta Developers.',
+          };
+        }
 
-      // Handle optional cookie popup if it exists
-      try {
-        await page.click('button._a9--._ap36._a9_0');
-        await new Promise((r) => setTimeout(r, 500));
-      } catch (_ignored) {
-        // No cookie banner present — continue
+        this.logger.warn(
+          `Instagram Graph API error ${data.error.code}: ${data.error.message}`,
+        );
+        return {
+          unavailable: true,
+          code: 'INSTAGRAM_UNAVAILABLE',
+          message: `Error de la API de Instagram: ${data.error.message}`,
+        };
       }
 
-      // Login
-      await page.waitForSelector('input[name="username"]', { timeout: 15000 });
-      await page.type('input[name="username"]', user, {
-        delay: 80 + Math.floor(Math.random() * 50),
-      });
-      await new Promise((r) =>
-        setTimeout(r, 300 + Math.floor(Math.random() * 300)),
-      );
-      await page.type('input[name="password"]', pass, {
-        delay: 80 + Math.floor(Math.random() * 50),
-      });
-      await new Promise((r) =>
-        setTimeout(r, 500 + Math.floor(Math.random() * 300)),
-      );
-      await page.click('button[type="submit"]');
-
-      // Wait for login to complete
-      await page
-        .waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 })
-        .catch(() => {
-          /* navigation may not fire on challenge screens */
-        });
-      await new Promise((r) =>
-        setTimeout(r, 3000 + Math.floor(Math.random() * 1000)),
-      );
-
-      // Go directly to the profile
-      await page.goto(`https://www.instagram.com/${user}/`, {
-        waitUntil: 'networkidle2',
-      });
-      await page.waitForSelector('article img', { timeout: 15000 });
-
-      // Extract latest 12 posts from DOM
-      const rawPosts = await page.evaluate((): SyncedPost[] => {
-        const imgs = Array.from(
-          document.querySelectorAll('article img'),
-        ) as HTMLImageElement[];
-        return imgs.slice(0, 12).map((img) => ({
-          title: 'Post de Instagram',
-          description: img.alt || 'Post en Instagram',
-          image_url: img.src,
-          source: 'instagram' as const,
-        }));
+      // Keep only IMAGE and CAROUSEL_ALBUM — skip VIDEO entries that lack a thumbnail
+      const mediaItems = data.data.filter((item) => {
+        if (item.media_type === 'VIDEO') return !!item.thumbnail_url;
+        return item.media_type === 'IMAGE' || item.media_type === 'CAROUSEL_ALBUM';
       });
 
       this.logger.log(
-        `Found ${rawPosts.length} Instagram posts. Uploading images to Supabase Storage...`,
+        `Found ${mediaItems.length} Instagram media items. Uploading images to Supabase Storage...`,
       );
 
-      // Upload each CDN image to permanent storage; discard posts whose upload fails
       const uploadResults = await Promise.all(
-        rawPosts.map(async (post, index) => {
+        mediaItems.map(async (item, index) => {
+          const sourceUrl =
+            item.media_type === 'VIDEO' ? item.thumbnail_url! : item.media_url!;
+
           const permanentUrl = await this.uploadImageToStorage(
-            post.image_url,
+            sourceUrl,
             'instagram',
             index,
           );
           if (!permanentUrl) return null;
-          return { ...post, image_url: permanentUrl } satisfies SyncedPost;
+
+          const post: SyncedPost = {
+            title: 'Post de Instagram',
+            description: item.caption?.slice(0, 280) ?? 'Post en Instagram',
+            image_url: permanentUrl,
+            source: 'instagram',
+          };
+          return post;
         }),
       );
 
       const posts = uploadResults.filter((p): p is SyncedPost => p !== null);
 
       this.logger.log(
-        `${posts.length}/${rawPosts.length} Instagram posts successfully stored in Supabase Storage.`,
+        `${posts.length}/${mediaItems.length} Instagram posts successfully stored in Supabase Storage.`,
       );
 
       return posts;
     } catch (error: unknown) {
-      this.lastInstagramBlockedAt = new Date();
       this.logger.warn(
-        `Instagram sync blocked (antibot/login wall): ${(error as Error).message}. Cooldown activated for 1 hour.`,
+        `Instagram Graph API sync failed: ${(error as Error).message}`,
       );
       return {
         unavailable: true,
         code: 'INSTAGRAM_UNAVAILABLE',
         message:
-          'Instagram sync temporalmente no disponible (protección antibot activa). Las fotos del portfolio se mantienen del último sync exitoso.',
+          'Instagram sync temporalmente no disponible. Las fotos del portfolio se mantienen del último sync exitoso.',
       };
     } finally {
-      if (page) await page.close().catch(() => undefined);
-      if (browser) await browser.close();
       this.syncLock = false;
     }
+  }
+
+  /**
+   * Refreshes a long-lived Instagram access token.
+   * Long-lived tokens expire after 60 days; they can be refreshed any time
+   * while still valid. Call this from the admin panel before expiry.
+   *
+   * @returns New token details or throws on failure.
+   */
+  async refreshInstagramToken(): Promise<InstagramTokenRefreshResult> {
+    const token = this.config.get<string>('INSTAGRAM_ACCESS_TOKEN');
+
+    if (!token) {
+      throw new Error(
+        'INSTAGRAM_ACCESS_TOKEN is not configured — nothing to refresh.',
+      );
+    }
+
+    const url =
+      `https://graph.instagram.com/refresh_access_token` +
+      `?grant_type=ig_refresh_token` +
+      `&access_token=${token}`;
+
+    const response = await fetch(url);
+    const data = (await response.json()) as InstagramTokenRefreshResponse;
+
+    if (data.error) {
+      throw new Error(
+        `Token refresh failed (code ${data.error.code}): ${data.error.message}`,
+      );
+    }
+
+    this.logger.log(
+      `Instagram token refreshed successfully. New token expires in ${data.expires_in}s ` +
+        `(~${Math.round(data.expires_in / 86400)} days).`,
+    );
+
+    return {
+      access_token: data.access_token,
+      token_type: data.token_type,
+      expires_in: data.expires_in,
+    };
   }
 
   async syncTikTok(): Promise<SyncedPost[]> {

@@ -20,7 +20,10 @@ import type {
   PaginatedResponse,
 } from '../../common/dto/pagination.dto';
 import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
-import type { InstagramUnavailableResult } from './social-sync.service';
+import type {
+  InstagramUnavailableResult,
+  InstagramTokenRefreshResult,
+} from './social-sync.service';
 
 /**
  * Admin alias controller: forwards /admin/portfolio/* to PortfolioService.
@@ -71,6 +74,21 @@ export class AdminPortfolioController {
   async remove(@Param('id') id: string): Promise<{ message: string }> {
     await this.portfolioService.remove(id);
     return { message: 'Elemento de portfolio eliminado' };
+  }
+
+  @Post('instagram/refresh-token')
+  @ApiOperation({ summary: 'Refrescar el token de larga duración de Instagram' })
+  @ApiResponse({ status: 200, description: 'Token refrescado' })
+  async refreshInstagramToken(): Promise<
+    InstagramTokenRefreshResult & { message: string }
+  > {
+    const result = await this.socialSyncService.refreshInstagramToken();
+    return {
+      ...result,
+      message:
+        `Token refrescado. Expira en ~${Math.round(result.expires_in / 86400)} días. ` +
+        `Actualizá INSTAGRAM_ACCESS_TOKEN en las variables de entorno con el nuevo valor.`,
+    };
   }
 
   @Post('sync/:platform')

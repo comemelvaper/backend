@@ -47,7 +47,7 @@ export class WishlistController {
     @Body('product_id') productId: string,
     @Req() req: AuthenticatedRequest,
   ): Promise<WishlistItem> {
-    return this.wishlistService.addToWishlist(req.user.id, productId);
+    return this.wishlistService.addToWishlist(req.user!.id, productId);
   }
 
   @Delete(':productId')
@@ -62,6 +62,6 @@ export class WishlistController {
     @Param('productId') productId: string,
     @Req() req: AuthenticatedRequest,
   ): Promise<void> {
-    return this.wishlistService.removeFromWishlist(req.user.id, productId);
+    return this.wishlistService.removeFromWishlist(req.user!.id, productId);
   }
 }

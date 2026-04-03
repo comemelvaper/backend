@@ -15,7 +15,7 @@ export class UploadService {
       'image/jpeg': ['jpg', 'jpeg'],
       'image/png': ['png'],
       'image/webp': ['webp'],
-      'image/gif': ['gif'],
+      'image/avif': ['avif'],
     };
     if (!ext || !validExts[mimetype]?.includes(ext)) {
       throw new BadRequestException('File extension does not match MIME type');

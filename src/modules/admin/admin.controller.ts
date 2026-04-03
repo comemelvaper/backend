@@ -141,14 +141,15 @@ export class AdminController {
   @Post('upload')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Subir imagen al bucket' })
+  @ApiOperation({ summary: 'Subir imagen al bucket (máx 2MB, JPEG/PNG/WebP/AVIF)' })
   async uploadFile(
     @UploadedFile(
       new ParseFilePipe({
         validators: [
-          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|avif)$/ }),
         ],
+        errorHttpStatusCode: 422,
       }),
     )
     file: Express.Multer.File,
@@ -160,14 +161,15 @@ export class AdminController {
   @Post('upload-multiple')
   @UseInterceptors(FilesInterceptor('files', 10))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Subir múltiples imágenes al bucket (máx 10)' })
+  @ApiOperation({ summary: 'Subir múltiples imágenes al bucket (máx 10 × 2MB, JPEG/PNG/WebP/AVIF)' })
   async uploadFiles(
     @UploadedFiles(
       new ParseFilePipe({
         validators: [
-          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|avif)$/ }),
         ],
+        errorHttpStatusCode: 422,
       }),
     )
     files: Express.Multer.File[],

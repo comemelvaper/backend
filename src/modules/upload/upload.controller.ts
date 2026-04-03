@@ -23,8 +23,8 @@ import { UploadService } from './upload.service';
 
 const IMAGE_PIPE = new ParseFilePipe({
   validators: [
-    new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }), // 5 MB
-    new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|gif)$/ }),
+    new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }), // 2 MB
+    new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|avif)$/ }),
   ],
   errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
 });

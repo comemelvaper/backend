@@ -319,7 +319,7 @@ Devuelve SOLO el HTML del email (body), sin explicaciones. Usa estilos inline si
   async dailyScrape(): Promise<void> {
     const braveKey = this.config.get<string>('BRAVE_SEARCH_API_KEY', '');
     if (!braveKey) {
-      this.logger.warn('BRAVE_SEARCH_API_KEY not set — skipping daily scrape');
+      this.logger.debug('BRAVE_SEARCH_API_KEY not configured — outreach scrape disabled');
       return;
     }
 

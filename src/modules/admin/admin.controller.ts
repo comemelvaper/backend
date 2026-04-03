@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Delete,
   Body,
   Param,
@@ -32,6 +33,7 @@ import {
 } from '../../common/dto/pagination.dto';
 import {
   DbProfile,
+  DbProduct,
   CustomerWithStatus,
 } from '../../common/interfaces/database.interfaces';
 import { SendCouponBulkDto } from './dto/send-coupon-bulk.dto';
@@ -136,6 +138,34 @@ export class AdminController {
   ): Promise<{ success: boolean; message: string }> {
     await this.adminService.updateSiteConfig(key, value);
     return { success: true, message: 'Configuración actualizada' };
+  }
+
+  @Get('tags')
+  @ApiOperation({ summary: 'Obtener todos los tags únicos de productos (admin)' })
+  @ApiResponse({ status: 200, description: 'Lista de tags únicos' })
+  async getAllTags(): Promise<string[]> {
+    return this.adminService.getAllProductTags();
+  }
+
+  @Put('products/:id/tags')
+  @ApiOperation({ summary: 'Reemplazar tags de un producto (admin)' })
+  @ApiResponse({ status: 200, description: 'Producto actualizado' })
+  async updateProductTags(
+    @Param('id') id: string,
+    @Body('tags') tags: string[],
+  ): Promise<DbProduct> {
+    return this.adminService.updateProductTags(id, tags);
+  }
+
+  @Post('tags/batch')
+  @ApiOperation({ summary: 'Actualizar tags en múltiples productos (add|remove|replace)' })
+  @ApiResponse({ status: 200, description: 'Cantidad de productos actualizados' })
+  async batchUpdateTags(
+    @Body('productIds') productIds: string[],
+    @Body('tags') tags: string[],
+    @Body('mode') mode: 'add' | 'remove' | 'replace',
+  ): Promise<{ updated: number }> {
+    return this.adminService.batchUpdateTags(productIds, tags, mode);
   }
 
   @Post('upload')

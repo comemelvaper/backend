@@ -86,6 +86,48 @@ export class SiteConfigService {
     }
   }
 
+  async setConfig(key: string, value: string): Promise<DbSiteConfig> {
+    try {
+      const client = this.supabase.getAdminClient();
+      const { data, error } = await client
+        .from('site_config')
+        .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+        .select('key, value, updated_at')
+        .single();
+
+      if (error) {
+        this.logger.error(`Error upserting config (${key}): ${error.message}`);
+        throw error;
+      }
+
+      this.invalidateCache(key);
+      return data as DbSiteConfig;
+    } catch (err: unknown) {
+      this.logger.error(`Unexpected error setting config (${key}): ${(err as Error).message}`);
+      throw err;
+    }
+  }
+
+  async deleteConfig(key: string): Promise<void> {
+    try {
+      const client = this.supabase.getAdminClient();
+      const { error } = await client
+        .from('site_config')
+        .delete()
+        .eq('key', key);
+
+      if (error) {
+        this.logger.error(`Error deleting config (${key}): ${error.message}`);
+        throw error;
+      }
+
+      this.invalidateCache(key);
+    } catch (err: unknown) {
+      this.logger.error(`Unexpected error deleting config (${key}): ${(err as Error).message}`);
+      throw err;
+    }
+  }
+
   /**
    * Invalidate cache for a specific key (call after updates).
    */

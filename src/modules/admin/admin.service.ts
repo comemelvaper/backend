@@ -13,6 +13,7 @@ import type {
   DbProfile,
   DbOrder,
   DbDesignProposal,
+  DbProduct,
   CustomerWithStatus,
 } from '../../common/interfaces/database.interfaces';
 import type {
@@ -336,6 +337,81 @@ export class AdminService {
       pendingBudgets: pendingBudgets.count ?? 0,
       pendingOrders: pendingOrders.count ?? 0,
     };
+  }
+
+  async getAllProductTags(): Promise<string[]> {
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client.rpc('get_distinct_product_tags');
+
+    if (error) {
+      // Fallback: fetch all tags arrays and flatten in JS
+      this.logger.warn(`rpc get_distinct_product_tags failed (${error.message}), falling back to JS flatten`);
+      const { data: products, error: pErr } = await client
+        .from('products')
+        .select('tags');
+      if (pErr) throw new InternalServerErrorException(pErr.message);
+      const all = (products ?? []).flatMap((p: { tags: string[] }) => p.tags ?? []);
+      return [...new Set(all)].sort();
+    }
+
+    return ((data ?? []) as Array<{ tag: string }>).map((r) => r.tag);
+  }
+
+  async updateProductTags(productId: string, tags: string[]): Promise<DbProduct> {
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client
+      .from('products')
+      .update({ tags, updated_at: new Date().toISOString() })
+      .eq('id', productId)
+      .select()
+      .single();
+
+    if (error) throw new InternalServerErrorException(error.message);
+    if (!data) throw new NotFoundException(`Product ${productId} not found`);
+    return data as DbProduct;
+  }
+
+  async batchUpdateTags(
+    productIds: string[],
+    tags: string[],
+    mode: 'add' | 'remove' | 'replace',
+  ): Promise<{ updated: number }> {
+    const client = this.supabaseService.getAdminClient();
+
+    if (mode === 'replace') {
+      const { error, count } = await client
+        .from('products')
+        .update({ tags, updated_at: new Date().toISOString() })
+        .in('id', productIds);
+      if (error) throw new InternalServerErrorException(error.message);
+      return { updated: count ?? productIds.length };
+    }
+
+    // For add/remove we need current tags per product
+    const { data: products, error: fetchErr } = await client
+      .from('products')
+      .select('id, tags')
+      .in('id', productIds);
+
+    if (fetchErr) throw new InternalServerErrorException(fetchErr.message);
+
+    const updates = (products ?? []).map((p: { id: string; tags: string[] }) => {
+      const current: string[] = p.tags ?? [];
+      const next =
+        mode === 'add'
+          ? [...new Set([...current, ...tags])]
+          : current.filter((t) => !tags.includes(t));
+      return { id: p.id, tags: next, updated_at: new Date().toISOString() };
+    });
+
+    const results = await Promise.allSettled(
+      updates.map((u) =>
+        client.from('products').update({ tags: u.tags, updated_at: u.updated_at }).eq('id', u.id),
+      ),
+    );
+
+    const updated = results.filter((r) => r.status === 'fulfilled').length;
+    return { updated };
   }
 
   /**

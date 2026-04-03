@@ -33,10 +33,7 @@ export class SiteConfigController {
   ): Promise<Record<string, string | null>> {
     const keyList = (keys ?? '').split(',').map((k) => k.trim()).filter(Boolean);
     try {
-      const entries = await Promise.all(
-        keyList.map(async (key) => [key, await this.siteConfigService.getConfig(key)] as const),
-      );
-      return Object.fromEntries(entries);
+      return await this.siteConfigService.getConfigBatch(keyList);
     } catch (err: unknown) {
       this.logger.warn(
         `getBatch(${keys}) failed — returning nulls: ${(err as Error).message}`,

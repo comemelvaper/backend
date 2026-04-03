@@ -86,6 +86,64 @@ export class SiteConfigService {
     }
   }
 
+  async getConfigBatch(keys: string[]): Promise<Record<string, string | null>> {
+    if (!keys.length) return {};
+
+    // Check which keys are already warm in the individual-key cache
+    const result: Record<string, string | null> = {};
+    const missing: string[] = [];
+
+    for (const key of keys) {
+      const cached = this.cache.get(key);
+      if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
+        result[key] = cached.value;
+      } else {
+        missing.push(key);
+      }
+    }
+
+    if (!missing.length) return result;
+
+    try {
+      const client = this.supabase.getAdminClient();
+      const { data, error } = await client
+        .from('site_config')
+        .select('key, value')
+        .in('key', missing);
+
+      if (error) {
+        this.logger.warn(`Error en getConfigBatch: ${error.message}`);
+        // Fill missing keys with null so callers always get a complete map
+        for (const key of missing) result[key] = null;
+        return result;
+      }
+
+      const now = Date.now();
+      const found = new Set<string>();
+
+      for (const row of data ?? []) {
+        result[row.key] = row.value ?? null;
+        this.cache.set(row.key, { value: row.value ?? null, cachedAt: now });
+        found.add(row.key);
+      }
+
+      // Keys not returned by Supabase don't exist — cache as null
+      for (const key of missing) {
+        if (!found.has(key)) {
+          result[key] = null;
+          this.cache.set(key, { value: null, cachedAt: now });
+        }
+      }
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Unexpected error in getConfigBatch: ${(err as Error).message}`,
+      );
+      for (const key of missing) result[key] = null;
+    }
+
+    return result;
+  }
+
   async setConfig(key: string, value: string): Promise<DbSiteConfig> {
     try {
       const client = this.supabase.getAdminClient();

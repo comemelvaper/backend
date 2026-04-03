@@ -108,6 +108,8 @@ async function bootstrap(): Promise<void> {
   // 6. CORS Dinámico y Seguro
   const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || [
     'http://localhost:4200',
+    'https://martasubliarte.com',
+    'https://www.martasubliarte.com',
   ];
   app.enableCors({
     origin: (origin, callback) => {

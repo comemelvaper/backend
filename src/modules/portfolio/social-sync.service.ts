@@ -249,6 +249,58 @@ export class SocialSyncService {
       });
 
       if (!profileResp.ok) {
+        if (profileResp.status === 429) {
+          this.logger.warn(
+            'Instagram returned 429 (rate limited). Set INSTAGRAM_SESSION_ID env var in Railway to reduce rate limiting. Retrying once in 3s...',
+          );
+          await new Promise((r) => setTimeout(r, 3000));
+
+          const retryResp = await fetch(IG_PROFILE_URL, {
+            headers: {
+              'x-ig-app-id': IG_APP_ID,
+              'User-Agent': BROWSER_UA,
+              Accept: '*/*',
+              'Accept-Language': 'es-ES,es;q=0.9',
+              Referer: 'https://www.instagram.com/',
+              Origin: 'https://www.instagram.com',
+              'X-Requested-With': 'XMLHttpRequest',
+              ...cookieHeader,
+            },
+          });
+
+          if (!retryResp.ok) {
+            this.logger.warn(
+              `Instagram returned 429 (rate limited) again after retry — sync unavailable. Set INSTAGRAM_SESSION_ID env var in Railway to reduce rate limiting.`,
+            );
+            return {
+              unavailable: true,
+              code: 'INSTAGRAM_UNAVAILABLE',
+              message: `Instagram no disponible temporalmente (HTTP 429 — rate limited). Configurá INSTAGRAM_SESSION_ID en Railway para reducir los rate limits. Las fotos del último sync se mantienen.`,
+            };
+          }
+
+          // Retry succeeded — continue with the successful response
+          const profileData = (await retryResp.json()) as IgProfileResponse;
+          const userId = (
+            profileData as unknown as {
+              data?: { user?: { id?: string } };
+            }
+          ).data?.user?.id;
+
+          if (!userId) {
+            this.logger.warn('[Instagram Sync] Could not resolve user ID from profile API.');
+            return {
+              unavailable: true,
+              code: 'INSTAGRAM_UNAVAILABLE',
+              message: 'No se pudo obtener el ID de usuario de Instagram. Reintentá más tarde.',
+            };
+          }
+
+          this.logger.log(`[Instagram Sync] Resolved user ID (after retry): ${userId}. Starting paginated fetch...`);
+
+          return await this.fetchInstagramFeed(userId, cookieHeader);
+        }
+
         this.logger.warn(
           `Instagram profile API returned HTTP ${profileResp.status} — sync unavailable`,
         );
@@ -277,106 +329,7 @@ export class SocialSyncService {
 
       this.logger.log(`[Instagram Sync] Resolved user ID: ${userId}. Starting paginated fetch...`);
 
-      // ── Step 2: Paginate through ALL posts ─────────────────────────────────
-      const allItems: IgFeedItem[] = [];
-      let maxId: string | undefined;
-      let page = 0;
-
-      while (page < IG_MAX_PAGES) {
-        const feedResp = await fetch(IG_FEED_URL(userId, maxId), {
-          headers: {
-            'x-ig-app-id': IG_APP_ID,
-            'User-Agent': BROWSER_UA,
-            Accept: '*/*',
-            'Accept-Language': 'es-ES,es;q=0.9',
-            Referer: 'https://www.instagram.com/',
-            Origin: 'https://www.instagram.com',
-            ...cookieHeader,
-          },
-        });
-
-        if (!feedResp.ok) {
-          this.logger.warn(
-            `[Instagram Sync] Feed API returned HTTP ${feedResp.status} on page ${page + 1} — stopping pagination.`,
-          );
-          break;
-        }
-
-        const feedData = (await feedResp.json()) as IgFeedResponse;
-        const items = feedData.items ?? [];
-        allItems.push(...items);
-
-        this.logger.log(
-          `[Instagram Sync] Page ${page + 1}: ${items.length} items fetched (total so far: ${allItems.length}).`,
-        );
-
-        if (!feedData.more_available || !feedData.next_max_id) break;
-        maxId = feedData.next_max_id;
-        page++;
-
-        // Polite 500ms delay between pages to avoid triggering rate limits
-        await new Promise((r) => setTimeout(r, 500));
-      }
-
-      this.logger.log(`[Instagram Sync] ${allItems.length} total raw posts fetched across ${page + 1} page(s).`);
-
-      // ── Step 3: Map feed items → SyncedPost (sequential to respect CDN) ───
-      const posts: SyncedPost[] = [];
-
-      for (const item of allItems) {
-        const caption = item.caption?.text ?? '';
-
-        if (item.media_type === 2) {
-          // Video — use the best available image candidate as thumbnail
-          const cdnUrl = item.image_versions2?.candidates?.[0]?.url ?? '';
-          if (!cdnUrl) continue;
-
-          const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
-          posts.push({
-            title: caption.slice(0, 80).trim() || 'Video de Instagram',
-            description: caption.slice(0, 300),
-            image_url: imageUrl,
-            source: 'instagram',
-            media_type: 'video',
-          });
-          continue;
-        }
-
-        if (item.media_type === 8) {
-          // Carousel/sidecar — use first child image
-          const firstChild = item.carousel_media?.[0];
-          const cdnUrl = firstChild?.image_versions2?.candidates?.[0]?.url
-            ?? item.image_versions2?.candidates?.[0]?.url
-            ?? '';
-          if (!cdnUrl) continue;
-
-          const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
-          posts.push({
-            title: caption.slice(0, 80).trim() || 'Post de Instagram',
-            description: caption.slice(0, 300),
-            image_url: imageUrl,
-            source: 'instagram',
-            media_type: 'photo',
-          });
-          continue;
-        }
-
-        // Image (media_type === 1)
-        const cdnUrl = item.image_versions2?.candidates?.[0]?.url ?? '';
-        if (!cdnUrl) continue;
-
-        const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
-        posts.push({
-          title: caption.slice(0, 80).trim() || 'Post de Instagram',
-          description: caption.slice(0, 300),
-          image_url: imageUrl,
-          source: 'instagram',
-          media_type: 'photo',
-        });
-      }
-
-      this.logger.log(`[Instagram Sync] ${posts.length} posts ready to save.`);
-      return posts;
+      return await this.fetchInstagramFeed(userId, cookieHeader);
     } catch (error: unknown) {
       this.logger.warn(
         `Instagram sync failed: ${(error as Error).message}`,
@@ -399,6 +352,117 @@ export class SocialSyncService {
     throw new Error(
       'Instagram token refresh is no longer applicable. Sync now uses direct scraping.',
     );
+  }
+
+  /**
+   * Paginates through the Instagram feed for a resolved userId and maps items to SyncedPost[].
+   * Extracted so it can be reused by both the normal path and the 429-retry path.
+   */
+  private async fetchInstagramFeed(
+    userId: string,
+    cookieHeader: Record<string, string>,
+  ): Promise<SyncedPost[]> {
+    // ── Step 2: Paginate through ALL posts ───────────────────────────────────
+    const allItems: IgFeedItem[] = [];
+    let maxId: string | undefined;
+    let page = 0;
+
+    while (page < IG_MAX_PAGES) {
+      const feedResp = await fetch(IG_FEED_URL(userId, maxId), {
+        headers: {
+          'x-ig-app-id': IG_APP_ID,
+          'User-Agent': BROWSER_UA,
+          Accept: '*/*',
+          'Accept-Language': 'es-ES,es;q=0.9',
+          Referer: 'https://www.instagram.com/',
+          Origin: 'https://www.instagram.com',
+          ...cookieHeader,
+        },
+      });
+
+      if (!feedResp.ok) {
+        this.logger.warn(
+          `[Instagram Sync] Feed API returned HTTP ${feedResp.status} on page ${page + 1} — stopping pagination.`,
+        );
+        break;
+      }
+
+      const feedData = (await feedResp.json()) as IgFeedResponse;
+      const items = feedData.items ?? [];
+      allItems.push(...items);
+
+      this.logger.log(
+        `[Instagram Sync] Page ${page + 1}: ${items.length} items fetched (total so far: ${allItems.length}).`,
+      );
+
+      if (!feedData.more_available || !feedData.next_max_id) break;
+      maxId = feedData.next_max_id;
+      page++;
+
+      // Polite 500ms delay between pages to avoid triggering rate limits
+      await new Promise((r) => setTimeout(r, 500));
+    }
+
+    this.logger.log(`[Instagram Sync] ${allItems.length} total raw posts fetched across ${page + 1} page(s).`);
+
+    // ── Step 3: Map feed items → SyncedPost (sequential to respect CDN) ─────
+    const posts: SyncedPost[] = [];
+
+    for (const item of allItems) {
+      const caption = item.caption?.text ?? '';
+
+      if (item.media_type === 2) {
+        // Video — use the best available image candidate as thumbnail
+        const cdnUrl = item.image_versions2?.candidates?.[0]?.url ?? '';
+        if (!cdnUrl) continue;
+
+        const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
+        posts.push({
+          title: caption.slice(0, 80).trim() || 'Video de Instagram',
+          description: caption.slice(0, 300),
+          image_url: imageUrl,
+          source: 'instagram',
+          media_type: 'video',
+        });
+        continue;
+      }
+
+      if (item.media_type === 8) {
+        // Carousel/sidecar — use first child image
+        const firstChild = item.carousel_media?.[0];
+        const cdnUrl =
+          firstChild?.image_versions2?.candidates?.[0]?.url ??
+          item.image_versions2?.candidates?.[0]?.url ??
+          '';
+        if (!cdnUrl) continue;
+
+        const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
+        posts.push({
+          title: caption.slice(0, 80).trim() || 'Post de Instagram',
+          description: caption.slice(0, 300),
+          image_url: imageUrl,
+          source: 'instagram',
+          media_type: 'photo',
+        });
+        continue;
+      }
+
+      // Image (media_type === 1)
+      const cdnUrl = item.image_versions2?.candidates?.[0]?.url ?? '';
+      if (!cdnUrl) continue;
+
+      const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
+      posts.push({
+        title: caption.slice(0, 80).trim() || 'Post de Instagram',
+        description: caption.slice(0, 300),
+        image_url: imageUrl,
+        source: 'instagram',
+        media_type: 'photo',
+      });
+    }
+
+    this.logger.log(`[Instagram Sync] ${posts.length} posts ready to save.`);
+    return posts;
   }
 
   /**

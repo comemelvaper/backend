@@ -176,7 +176,7 @@ export class AdminController {
     @UploadedFile(
       new ParseFilePipe({
         validators: [
-          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10 MB (client compresses first)
           new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|avif)$/ }),
         ],
         errorHttpStatusCode: 422,
@@ -196,7 +196,7 @@ export class AdminController {
     @UploadedFiles(
       new ParseFilePipe({
         validators: [
-          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10 MB (client compresses first)
           new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|avif)$/ }),
         ],
         errorHttpStatusCode: 422,

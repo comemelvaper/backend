@@ -24,7 +24,7 @@ import { UploadService } from './upload.service';
 
 const IMAGE_PIPE = new ParseFilePipe({
   validators: [
-    new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }), // 2 MB
+    new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10 MB (client compresses first)
     new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp|avif)$/ }),
   ],
   errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -78,7 +78,7 @@ export class UploadController {
     @UploadedFiles(
       new ParseFilePipe({
         validators: [
-          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }), // 2 MB
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10 MB (client compresses first)
           new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp)$/ }),
         ],
         errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,

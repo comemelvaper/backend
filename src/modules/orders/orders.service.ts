@@ -269,6 +269,16 @@ export class OrdersService {
       .insert(itemsToInsert);
     if (itemsError) throw new InternalServerErrorException(itemsError.message);
 
+    // Decrement stock for each ordered product (atomic, floors at 0)
+    await Promise.all(
+      dto.items.map((item) =>
+        client.rpc('decrement_stock', {
+          p_product_id: item.productId,
+          p_amount: item.quantity,
+        }),
+      ),
+    );
+
     this.logger.log(
       `Order created: id=${(order as DbOrder).id}, amount=${totalAmount} EUR, items=${dto.items.length}`,
     );

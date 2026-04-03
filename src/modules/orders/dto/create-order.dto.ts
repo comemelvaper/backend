@@ -109,11 +109,11 @@ export class CreateOrderDto {
   shippingAddress?: AddressDto;
 
   @ApiPropertyOptional({
-    description: 'Mensaje de regalo (máx. 500 caracteres)',
+    description: 'Mensaje de regalo (máx. 200 caracteres)',
   })
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(200)
   gift_message?: string;
   @ApiPropertyOptional({
     description: 'Booleano que indica si se pagó opción de regalo VIP',

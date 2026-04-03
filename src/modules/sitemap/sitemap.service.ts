@@ -25,6 +25,12 @@ interface ProductRow {
   updated_at: string | null;
 }
 
+interface BlogPostRow {
+  slug: string;
+  updated_at: string | null;
+  published: boolean;
+}
+
 @Injectable()
 export class SitemapService {
   private readonly logger = new Logger(SitemapService.name);
@@ -77,14 +83,75 @@ export class SitemapService {
         changefreq: 'monthly',
         priority: '0.6',
       },
+      {
+        loc: `${BASE_URL}/encuentra-tu-regalo`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
+      {
+        loc: `${BASE_URL}/descuentos`,
+        lastmod: today,
+        changefreq: 'weekly',
+        priority: '0.7',
+      },
+      // Occasion landing pages
+      {
+        loc: `${BASE_URL}/ocasion/cumpleanos`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
+      {
+        loc: `${BASE_URL}/ocasion/boda`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
+      {
+        loc: `${BASE_URL}/ocasion/navidad`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
+      {
+        loc: `${BASE_URL}/ocasion/san-valentin`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
+      {
+        loc: `${BASE_URL}/ocasion/dia-madre`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
+      {
+        loc: `${BASE_URL}/ocasion/dia-padre`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
+      {
+        loc: `${BASE_URL}/ocasion/comunion`,
+        lastmod: today,
+        changefreq: 'monthly',
+        priority: '0.8',
+      },
     ];
 
-    const [categoryUrls, productUrls] = await Promise.all([
+    const [categoryUrls, productUrls, blogUrls] = await Promise.all([
       this.fetchCategoryUrls(today),
       this.fetchProductUrls(today),
+      this.fetchBlogUrls(today),
     ]);
 
-    const allUrls = [...staticUrls, ...categoryUrls, ...productUrls];
+    const allUrls = [
+      ...staticUrls,
+      ...categoryUrls,
+      ...productUrls,
+      ...blogUrls,
+    ];
 
     return this.buildXml(allUrls);
   }
@@ -133,6 +200,31 @@ export class SitemapService {
         ? product.updated_at.split('T')[0]
         : fallbackDate,
       changefreq: 'weekly',
+      priority: '0.7',
+    }));
+  }
+
+  private async fetchBlogUrls(fallbackDate: string): Promise<SitemapUrl[]> {
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client
+      .from('blog_posts')
+      .select('slug, updated_at, published')
+      .eq('published', true)
+      .not('slug', 'is', null)
+      .order('updated_at', { ascending: false });
+
+    if (error) {
+      this.logger.warn(
+        `Error fetching blog posts for sitemap: ${error.message}`,
+      );
+      // Non-critical — return empty rather than throwing
+      return [];
+    }
+
+    return (data as BlogPostRow[]).map((post) => ({
+      loc: `${BASE_URL}/blog/${post.slug}`,
+      lastmod: post.updated_at ? post.updated_at.split('T')[0] : fallbackDate,
+      changefreq: 'monthly',
       priority: '0.7',
     }));
   }

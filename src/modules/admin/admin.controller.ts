@@ -37,6 +37,8 @@ import {
   CustomerWithStatus,
 } from '../../common/interfaces/database.interfaces';
 import { SendCouponBulkDto } from './dto/send-coupon-bulk.dto';
+import { BatchUpdateTagsDto } from './dto/batch-update-tags.dto';
+import { UpdateConfigDto } from './dto/update-config.dto';
 import {
   SanitizedOrder,
   SanitizedBudget,
@@ -134,9 +136,9 @@ export class AdminController {
   @ApiOperation({ summary: 'Actualizar configuración global' })
   async updateConfig(
     @Param('key') key: string,
-    @Body('value') value: string,
+    @Body() dto: UpdateConfigDto,
   ): Promise<{ success: boolean; message: string }> {
-    await this.adminService.updateSiteConfig(key, value);
+    await this.adminService.updateSiteConfig(key, dto.value);
     return { success: true, message: 'Configuración actualizada' };
   }
 
@@ -161,11 +163,9 @@ export class AdminController {
   @ApiOperation({ summary: 'Actualizar tags en múltiples productos (add|remove|replace)' })
   @ApiResponse({ status: 200, description: 'Cantidad de productos actualizados' })
   async batchUpdateTags(
-    @Body('productIds') productIds: string[],
-    @Body('tags') tags: string[],
-    @Body('mode') mode: 'add' | 'remove' | 'replace',
+    @Body() dto: BatchUpdateTagsDto,
   ): Promise<{ updated: number }> {
-    return this.adminService.batchUpdateTags(productIds, tags, mode);
+    return this.adminService.batchUpdateTags(dto.productIds, dto.tags, dto.mode);
   }
 
   @Post('upload')

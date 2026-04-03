@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpdateConfigDto {
@@ -8,5 +8,6 @@ export class UpdateConfigDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(2000, { message: 'El valor de configuración no puede superar los 2000 caracteres' })
   value: string;
 }

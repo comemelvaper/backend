@@ -91,6 +91,40 @@ export class AdminPortfolioController {
     };
   }
 
+  @Post('sync/all')
+  @ApiOperation({ summary: 'Sincronizar Instagram y TikTok en paralelo' })
+  @ApiResponse({ status: 200, description: 'Ambas plataformas sincronizadas' })
+  async syncAll(): Promise<{
+    success: boolean;
+    message: string;
+    instagram: { count: number; success: boolean };
+    tiktok: { count: number; success: boolean };
+  }> {
+    const [igResult, tkPosts] = await Promise.all([
+      this.socialSyncService.syncInstagram(),
+      this.socialSyncService.syncTikTok(),
+    ]);
+
+    let igCount = 0;
+    let igSuccess = true;
+
+    if ((igResult as InstagramUnavailableResult).unavailable) {
+      igSuccess = false;
+    } else {
+      const igPosts = igResult as import('./social-sync.service').SyncedPost[];
+      igCount = await this.portfolioService.saveSyncedItems(igPosts);
+    }
+
+    const tkCount = await this.portfolioService.saveSyncedItems(tkPosts);
+
+    return {
+      success: igSuccess || tkCount > 0,
+      message: `Sync completado — Instagram: ${igCount} nuevos, TikTok: ${tkCount} nuevos.`,
+      instagram: { count: igCount, success: igSuccess },
+      tiktok: { count: tkCount, success: true },
+    };
+  }
+
   @Post('sync/:platform')
   @ApiOperation({ summary: 'Sincronizar posts de Instagram o TikTok' })
   @ApiResponse({ status: 200, description: 'Posts sincronizados' })

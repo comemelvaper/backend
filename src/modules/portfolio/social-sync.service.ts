@@ -2,13 +2,6 @@ import { Injectable, Logger, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
-// Puppeteer kept for TikTok sync only — Instagram now uses Graph API
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const puppeteer = require('puppeteer-extra');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const StealthPlugin = require('puppeteer-extra-plugin-stealth');
-puppeteer.use(StealthPlugin());
-
 export interface InstagramUnavailableResult {
   unavailable: true;
   code: 'INSTAGRAM_UNAVAILABLE' | 'INSTAGRAM_COOLDOWN';
@@ -28,57 +21,50 @@ export interface InstagramTokenRefreshResult {
   expires_in: number;
 }
 
-/** Shape of a single item returned by the Instagram Graph API media endpoint */
-interface InstagramMediaItem {
-  id: string;
-  media_type: 'IMAGE' | 'VIDEO' | 'CAROUSEL_ALBUM';
-  media_url: string | undefined;
-  thumbnail_url: string | undefined;
-  caption: string | undefined;
-  timestamp: string;
+// ── Apify response shapes ─────────────────────────────────────────────────────
+
+interface ApifyRunResponse {
+  data: {
+    id: string;
+    status: string;
+    defaultDatasetId: string;
+  };
 }
 
-interface InstagramMediaResponse {
-  data: InstagramMediaItem[];
-  error?: { code: number; message: string; type: string };
+interface ApifyRunStatusResponse {
+  data: {
+    id: string;
+    status: string;
+    defaultDatasetId: string;
+  };
 }
 
-interface InstagramTokenRefreshResponse {
-  access_token: string;
-  token_type: string;
-  expires_in: number;
-  error?: { code: number; message: string };
+interface ApifyInstagramItem {
+  shortCode?: string;
+  displayUrl?: string;
+  imageUrl?: string;
+  caption?: string;
+  type?: string; // 'Image' | 'Video' | 'Sidecar'
+  timestamp?: string;
 }
 
-interface ScrapedImageElement {
-  alt: string;
-  src: string;
+interface ApifyTikTokItem {
+  id?: string;
+  text?: string;
+  videoMeta?: {
+    coverUrl?: string;
+  };
+  covers?: string[];
+  imageUrls?: string[];
 }
 
-interface PuppeteerPage {
-  goto: (url: string, options?: Record<string, unknown>) => Promise<void>;
-  click: (selector: string) => Promise<void>;
-  waitForSelector: (
-    selector: string,
-    options?: Record<string, unknown>,
-  ) => Promise<void>;
-  waitForNavigation: (options?: Record<string, unknown>) => Promise<void>;
-  type: (
-    selector: string,
-    text: string,
-    options?: Record<string, unknown>,
-  ) => Promise<void>;
-  evaluate: <T>(fn: () => T) => Promise<T>;
-  close: () => Promise<void>;
-}
-
-interface PuppeteerBrowser {
-  newPage: () => Promise<PuppeteerPage>;
-  close: () => Promise<void>;
-}
+// ── Constants ─────────────────────────────────────────────────────────────────
 
 const STORAGE_BUCKET = 'product-images';
 const STORAGE_PREFIX = 'portfolio';
+const APIFY_BASE = 'https://api.apify.com/v2';
+const POLL_INTERVAL_MS = 3_000;
+const RUN_TIMEOUT_MS = 120_000;
 
 @Injectable()
 export class SocialSyncService {
@@ -89,6 +75,8 @@ export class SocialSyncService {
     private readonly config: ConfigService,
     private readonly supabaseService: SupabaseService,
   ) {}
+
+  // ── Private helpers ───────────────────────────────────────────────────────
 
   /**
    * Downloads a CDN image and uploads it to Supabase Storage.
@@ -149,107 +137,181 @@ export class SocialSyncService {
     }
   }
 
+  /**
+   * Starts an Apify actor run and returns the run ID.
+   */
+  private async startApifyRun(
+    actorId: string,
+    input: Record<string, unknown>,
+    token: string,
+  ): Promise<string> {
+    const url = `${APIFY_BASE}/acts/${actorId}/runs`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`Apify run start failed (${response.status}): ${text}`);
+    }
+
+    const data = (await response.json()) as ApifyRunResponse;
+    return data.data.id;
+  }
+
+  /**
+   * Polls an Apify run every POLL_INTERVAL_MS until it reaches a terminal status
+   * or RUN_TIMEOUT_MS is exceeded. Returns the defaultDatasetId on success.
+   */
+  private async waitForApifyRun(
+    runId: string,
+    token: string,
+  ): Promise<string> {
+    const deadline = Date.now() + RUN_TIMEOUT_MS;
+
+    while (Date.now() < deadline) {
+      await new Promise<void>((res) => setTimeout(res, POLL_INTERVAL_MS));
+
+      const response = await fetch(`${APIFY_BASE}/actor-runs/${runId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Apify run status check failed (${response.status})`);
+      }
+
+      const data = (await response.json()) as ApifyRunStatusResponse;
+      const { status, defaultDatasetId } = data.data;
+
+      this.logger.log(`Apify run ${runId} — status: ${status}`);
+
+      if (status === 'SUCCEEDED') return defaultDatasetId;
+
+      if (['FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
+        throw new Error(`Apify run ${runId} ended with status: ${status}`);
+      }
+    }
+
+    throw new Error(
+      `Apify run ${runId} timed out after ${RUN_TIMEOUT_MS / 1000}s`,
+    );
+  }
+
+  /**
+   * Fetches up to `limit` items from an Apify dataset.
+   * The dataset endpoint returns a bare JSON array.
+   */
+  private async fetchApifyDataset<T>(
+    datasetId: string,
+    token: string,
+    limit = 200,
+  ): Promise<T[]> {
+    const url = `${APIFY_BASE}/datasets/${datasetId}/items?limit=${limit}`;
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Apify dataset fetch failed (${response.status}): ${await response.text()}`,
+      );
+    }
+
+    const raw = await response.json();
+    return (Array.isArray(raw) ? raw : (raw as { items?: T[] }).items ?? []) as T[];
+  }
+
+  // ── Public sync methods ───────────────────────────────────────────────────
+
   async syncInstagram(): Promise<SyncedPost[] | InstagramUnavailableResult> {
     if (this.syncLock) throw new ConflictException('Sync already in progress');
 
-    const token = this.config.get<string>('INSTAGRAM_ACCESS_TOKEN');
+    const token = this.config.get<string>('APIFY_API_TOKEN');
 
     if (!token) {
-      this.logger.warn(
-        'Instagram sync skipped: INSTAGRAM_ACCESS_TOKEN not configured. ' +
-          'Generate a long-lived token at https://developers.facebook.com/docs/instagram-basic-display-api/guides/long-lived-access-tokens ' +
-          'and set it as INSTAGRAM_ACCESS_TOKEN in your environment variables.',
-      );
+      this.logger.warn('Instagram sync skipped: APIFY_API_TOKEN not configured.');
       return {
         unavailable: true,
         code: 'INSTAGRAM_UNAVAILABLE',
         message:
-          'Instagram no configurado. Generá un token de larga duración en Meta Developers y configurá ' +
-          'INSTAGRAM_ACCESS_TOKEN en las variables de entorno.',
+          'Apify no configurado. Configurá APIFY_API_TOKEN en las variables de entorno.',
       };
     }
 
     this.syncLock = true;
-    this.logger.log('Starting Instagram sync via Graph API...');
+    this.logger.log('Starting Instagram sync via Apify (apify/instagram-scraper)...');
 
     try {
-      const apiUrl =
-        `https://graph.instagram.com/me/media` +
-        `?fields=id,media_type,media_url,thumbnail_url,caption,timestamp` +
-        `&access_token=${token}` +
-        `&limit=50`;
-
-      const response = await fetch(apiUrl);
-      const data = (await response.json()) as InstagramMediaResponse;
-
-      if (data.error) {
-        // Error code 190 = token expired / invalid
-        if (data.error.code === 190) {
-          this.logger.warn(
-            'Instagram access token expired (error 190). ' +
-              'Refresh it via the admin panel endpoint POST /portfolio/instagram/refresh-token, ' +
-              'or manually at https://developers.facebook.com/tools/explorer.',
-          );
-          return {
-            unavailable: true,
-            code: 'INSTAGRAM_UNAVAILABLE',
-            message:
-              'El token de Instagram expiró. Refrescalo desde el panel de administración o en Meta Developers.',
-          };
-        }
-
-        this.logger.warn(
-          `Instagram Graph API error ${data.error.code}: ${data.error.message}`,
-        );
-        return {
-          unavailable: true,
-          code: 'INSTAGRAM_UNAVAILABLE',
-          message: `Error de la API de Instagram: ${data.error.message}`,
-        };
-      }
-
-      // Keep only IMAGE and CAROUSEL_ALBUM — skip VIDEO entries that lack a thumbnail
-      const mediaItems = data.data.filter((item) => {
-        if (item.media_type === 'VIDEO') return !!item.thumbnail_url;
-        return item.media_type === 'IMAGE' || item.media_type === 'CAROUSEL_ALBUM';
-      });
-
-      this.logger.log(
-        `Found ${mediaItems.length} Instagram media items. Uploading images to Supabase Storage...`,
+      const runId = await this.startApifyRun(
+        'apify~instagram-scraper',
+        {
+          directUrls: ['https://www.instagram.com/martasubliarte/'],
+          resultsType: 'posts',
+          resultsLimit: 200,
+          addParentData: false,
+        },
+        token,
       );
 
-      const uploadResults = await Promise.all(
-        mediaItems.map(async (item, index) => {
-          const sourceUrl =
-            item.media_type === 'VIDEO' ? item.thumbnail_url! : item.media_url!;
+      this.logger.log(`Apify Instagram run started: ${runId}`);
 
+      const datasetId = await this.waitForApifyRun(runId, token);
+
+      const rawItems = await this.fetchApifyDataset<ApifyInstagramItem>(
+        datasetId,
+        token,
+        200,
+      );
+
+      this.logger.log(
+        `Apify returned ${rawItems.length} Instagram items. Filtering and uploading...`,
+      );
+
+      // Keep only image posts (Image / Sidecar) with a valid HTTPS displayUrl
+      const filtered = rawItems.filter((item) => {
+        const url = item.displayUrl ?? item.imageUrl ?? '';
+        const type = (item.type ?? 'Image').toLowerCase();
+        return (
+          (type === 'image' || type === 'sidecar') &&
+          url.startsWith('https://')
+        );
+      });
+
+      const uploadResults = await Promise.all(
+        filtered.map(async (item, index) => {
+          const cdnUrl = (item.displayUrl ?? item.imageUrl)!;
           const permanentUrl = await this.uploadImageToStorage(
-            sourceUrl,
+            cdnUrl,
             'instagram',
             index,
           );
           if (!permanentUrl) return null;
 
-          const post: SyncedPost = {
-            title: 'Post de Instagram',
-            description: item.caption?.slice(0, 280) ?? 'Post en Instagram',
+          const caption = item.caption ?? '';
+          return {
+            title: caption.slice(0, 80).trim() || 'Post de Instagram',
+            description: caption.slice(0, 300),
             image_url: permanentUrl,
-            source: 'instagram',
-          };
-          return post;
+            source: 'instagram' as const,
+          } satisfies SyncedPost;
         }),
       );
 
       const posts = uploadResults.filter((p): p is SyncedPost => p !== null);
 
       this.logger.log(
-        `${posts.length}/${mediaItems.length} Instagram posts successfully stored in Supabase Storage.`,
+        `${posts.length}/${filtered.length} Instagram posts stored in Supabase Storage.`,
       );
 
       return posts;
     } catch (error: unknown) {
       this.logger.warn(
-        `Instagram Graph API sync failed: ${(error as Error).message}`,
+        `Instagram Apify sync failed: ${(error as Error).message}`,
       );
       return {
         unavailable: true,
@@ -263,147 +325,94 @@ export class SocialSyncService {
   }
 
   /**
-   * Refreshes a long-lived Instagram access token.
-   * Long-lived tokens expire after 60 days; they can be refreshed any time
-   * while still valid. Call this from the admin panel before expiry.
-   *
-   * @returns New token details or throws on failure.
+   * No longer applicable — Instagram now syncs via Apify, not the Graph API.
+   * Kept for backward-compatibility with the controller import.
    */
   async refreshInstagramToken(): Promise<InstagramTokenRefreshResult> {
-    const token = this.config.get<string>('INSTAGRAM_ACCESS_TOKEN');
-
-    if (!token) {
-      throw new Error(
-        'INSTAGRAM_ACCESS_TOKEN is not configured — nothing to refresh.',
-      );
-    }
-
-    const url =
-      `https://graph.instagram.com/refresh_access_token` +
-      `?grant_type=ig_refresh_token` +
-      `&access_token=${token}`;
-
-    const response = await fetch(url);
-    const data = (await response.json()) as InstagramTokenRefreshResponse;
-
-    if (data.error) {
-      throw new Error(
-        `Token refresh failed (code ${data.error.code}): ${data.error.message}`,
-      );
-    }
-
-    this.logger.log(
-      `Instagram token refreshed successfully. New token expires in ${data.expires_in}s ` +
-        `(~${Math.round(data.expires_in / 86400)} days).`,
+    throw new Error(
+      'Instagram token refresh is no longer applicable. ' +
+        'Sync now uses Apify — configure APIFY_API_TOKEN in environment variables.',
     );
-
-    return {
-      access_token: data.access_token,
-      token_type: data.token_type,
-      expires_in: data.expires_in,
-    };
   }
 
   async syncTikTok(): Promise<SyncedPost[]> {
-    this.logger.log('Starting TikTok sync with Puppeteer (stealth)...');
+    const token = this.config.get<string>('APIFY_API_TOKEN');
 
-    const user = this.config.get<string>('TIKTOK_USERNAME');
-    if (!user) {
-      this.logger.warn('TikTok sync skipped: TIKTOK_USERNAME not configured.');
+    if (!token) {
+      this.logger.warn('TikTok sync skipped: APIFY_API_TOKEN not configured.');
       return [];
     }
 
-    let browser: PuppeteerBrowser | undefined;
-    let page: PuppeteerPage | undefined;
+    this.logger.log('Starting TikTok sync via Apify (clockworks/tiktok-scraper)...');
+
     try {
-      browser = (await puppeteer.launch({
-        headless: 'new',
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-blink-features=AutomationControlled',
-        ],
-      })) as PuppeteerBrowser;
-      page = await browser.newPage();
-
-      // TikTok login is heavily protected via slide captchas.
-      // We rely on public profile scraping instead, extracting cover images directly.
-      await page.goto(`https://www.tiktok.com/@${user}`, {
-        waitUntil: 'networkidle2',
-      });
-
-      // Handle cookie wall if it pops up
-      try {
-        await page.evaluate((): void => {
-          const cookieBtn = Array.from(
-            document.querySelectorAll('button'),
-          ).find(
-            (b) =>
-              b.textContent?.toLowerCase().includes('accept') ||
-              b.textContent?.toLowerCase().includes('aceptar'),
-          ) as HTMLButtonElement | undefined;
-          if (cookieBtn) cookieBtn.click();
-        });
-      } catch (_ignored) {
-        // No cookie wall present — continue
-      }
-
-      // Wait for video links/thumbnails to appear
-      await page.waitForSelector('a[href*="/video/"] img', { timeout: 15000 });
-
-      // Extract latest videos
-      const rawPosts = await page.evaluate((): SyncedPost[] => {
-        const links = Array.from(
-          document.querySelectorAll('a[href*="/video/"]'),
-        ) as HTMLAnchorElement[];
-        const results: SyncedPost[] = [];
-
-        for (const link of links) {
-          const img = link.querySelector('img') as ScrapedImageElement | null;
-          if (img && img.src && !img.src.includes('data:image')) {
-            results.push({
-              title: 'Video en TikTok',
-              description: img.alt || 'Nuevo video de TikTok',
-              image_url: img.src,
-              source: 'tiktok' as const,
-            });
-          }
-        }
-        return results.slice(0, 12);
-      });
-
-      this.logger.log(
-        `Found ${rawPosts.length} TikTok posts. Uploading images to Supabase Storage...`,
+      const runId = await this.startApifyRun(
+        'clockworks~tiktok-scraper',
+        {
+          profiles: ['martasubliarte'],
+          resultsPerPage: 100,
+        },
+        token,
       );
 
-      // Upload each CDN image to permanent storage; discard posts whose upload fails
+      this.logger.log(`Apify TikTok run started: ${runId}`);
+
+      const datasetId = await this.waitForApifyRun(runId, token);
+
+      const rawItems = await this.fetchApifyDataset<ApifyTikTokItem>(
+        datasetId,
+        token,
+        100,
+      );
+
+      this.logger.log(
+        `Apify returned ${rawItems.length} TikTok items. Filtering and uploading...`,
+      );
+
+      const filtered = rawItems.filter((item) => {
+        const url =
+          item.videoMeta?.coverUrl ??
+          item.covers?.[0] ??
+          item.imageUrls?.[0] ??
+          '';
+        return url.startsWith('https://');
+      });
+
       const uploadResults = await Promise.all(
-        rawPosts.map(async (post, index) => {
+        filtered.map(async (item, index) => {
+          const cdnUrl = (item.videoMeta?.coverUrl ??
+            item.covers?.[0] ??
+            item.imageUrls?.[0])!;
+
           const permanentUrl = await this.uploadImageToStorage(
-            post.image_url,
+            cdnUrl,
             'tiktok',
             index,
           );
           if (!permanentUrl) return null;
-          return { ...post, image_url: permanentUrl } satisfies SyncedPost;
+
+          const caption = item.text ?? '';
+          return {
+            title: caption.slice(0, 80).trim() || 'Video en TikTok',
+            description: caption.slice(0, 300),
+            image_url: permanentUrl,
+            source: 'tiktok' as const,
+          } satisfies SyncedPost;
         }),
       );
 
       const posts = uploadResults.filter((p): p is SyncedPost => p !== null);
 
       this.logger.log(
-        `${posts.length}/${rawPosts.length} TikTok posts successfully stored in Supabase Storage.`,
+        `${posts.length}/${filtered.length} TikTok posts stored in Supabase Storage.`,
       );
 
       return posts;
     } catch (error: unknown) {
       this.logger.warn(
-        `TikTok sync blocked (antibot/network): ${(error as Error).message}. Returning empty result.`,
+        `TikTok Apify sync failed: ${(error as Error).message}. Returning empty result.`,
       );
       return [];
-    } finally {
-      if (page) await page.close().catch(() => undefined);
-      if (browser) await browser.close();
     }
   }
 }

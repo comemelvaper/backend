@@ -9,10 +9,12 @@ import {
   Body,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ProductsService } from './products.service';
+import { PublicCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import {
   sanitizeProduct,
@@ -34,6 +36,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @UseInterceptors(PublicCacheControlInterceptor)
   @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Listar productos (paginado, filtros)' })
   @ApiResponse({ status: 200, description: 'Catálogo de productos' })
@@ -48,6 +51,7 @@ export class ProductsController {
   }
 
   @Get(':id')
+  @UseInterceptors(PublicCacheControlInterceptor)
   @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Obtener un producto por ID' })
   @ApiResponse({ status: 200, description: 'Detalle del producto' })
@@ -57,6 +61,7 @@ export class ProductsController {
   }
 
   @Get('slug/:slug')
+  @UseInterceptors(PublicCacheControlInterceptor)
   @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Obtener un producto por slug' })
   @ApiResponse({ status: 200, description: 'Detalle del producto' })

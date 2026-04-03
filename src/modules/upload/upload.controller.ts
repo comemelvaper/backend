@@ -36,6 +36,7 @@ export class UploadController {
 
   @Post('client')
   @UseGuards(SupabaseAuthGuard)
+  @Throttle({ long: { ttl: 900000, limit: 10 } })
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload a client design file (auth required)' })
@@ -68,6 +69,7 @@ export class UploadController {
 
   @Post('review-photos')
   @UseGuards(SupabaseAuthGuard)
+  @Throttle({ long: { ttl: 900000, limit: 10 } })
   @UseInterceptors(FilesInterceptor('photos', 3))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload multiple review photos (max 3)' })

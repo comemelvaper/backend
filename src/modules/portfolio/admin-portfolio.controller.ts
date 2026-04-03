@@ -76,9 +76,12 @@ export class AdminPortfolioController {
   @Post('sync/:platform')
   @ApiOperation({ summary: 'Sincronizar posts de Instagram o TikTok' })
   @ApiResponse({ status: 200, description: 'Posts sincronizados' })
-  async syncSocial(
-    @Param('platform') platform: string,
-  ): Promise<{ success: boolean; message: string; count: number; code?: string }> {
+  async syncSocial(@Param('platform') platform: string): Promise<{
+    success: boolean;
+    message: string;
+    count: number;
+    code?: string;
+  }> {
     let newItems: import('./social-sync.service').SyncedPost[] = [];
     if (platform === 'instagram') {
       const result = await this.socialSyncService.syncInstagram();

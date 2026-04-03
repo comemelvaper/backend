@@ -19,7 +19,7 @@ export class PublicCacheControlInterceptor implements NestInterceptor {
     const response = context.switchToHttp().getResponse<Response>();
     response.setHeader(
       'Cache-Control',
-      'public, max-age=60, s-maxage=60, must-revalidate',
+      'public, max-age=60, s-maxage=300, stale-while-revalidate=300',
     );
     return next.handle();
   }

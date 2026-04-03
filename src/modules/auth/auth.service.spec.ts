@@ -150,7 +150,7 @@ describe('AuthService', () => {
 
       await expect(
         service.signIn('valid@test.com', 'wrong-password'),
-      ).rejects.toThrow('La contraseña es incorrecta');
+      ).rejects.toThrow(UnauthorizedException);
     });
 
     it('deberia lanzar UnauthorizedException cuando email no esta confirmado', async () => {

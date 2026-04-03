@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { Test, TestingModule } from '@nestjs/testing';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { CategoriesService } from './categories.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
@@ -51,6 +52,14 @@ describe('CategoriesService', () => {
           useValue: {
             getClient: () => mockChain,
             getAdminClient: () => mockChain,
+          },
+        },
+        {
+          provide: CACHE_MANAGER,
+          useValue: {
+            get: jest.fn().mockResolvedValue(null),
+            set: jest.fn().mockResolvedValue(undefined),
+            del: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],

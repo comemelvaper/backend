@@ -49,7 +49,10 @@ describe('BudgetsService', () => {
 
   beforeEach(async () => {
     mockConfigService = {
-      get: jest.fn().mockReturnValue(undefined),
+      get: jest.fn().mockImplementation((key: string) => {
+        if (key === 'BUDGET_TOKEN_SECRET') return 'test-secret-key';
+        return undefined;
+      }),
     };
 
     mockSupabaseService = {

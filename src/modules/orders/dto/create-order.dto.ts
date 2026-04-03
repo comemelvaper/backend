@@ -5,9 +5,12 @@ import {
   IsNumber,
   IsOptional,
   IsArray,
+  IsBoolean,
   ValidateNested,
+  IsPhoneNumber,
   Min,
   MaxLength,
+  IsDateString,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -127,4 +130,27 @@ export class CreateOrderDto {
   @IsOptional()
   @IsString()
   multimedia_qr_url?: string;
+
+  @ApiPropertyOptional({
+    description: 'Teléfono del destinatario para notificación por WhatsApp (formato E.164)',
+    example: '+34600000000',
+  })
+  @IsOptional()
+  @IsPhoneNumber()
+  whatsapp_recipient_phone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Fecha de entrega solicitada por el cliente (ISO date, ej. 2026-04-10)',
+    example: '2026-04-10',
+  })
+  @IsOptional()
+  @IsDateString()
+  requested_delivery_date?: string;
+
+  @ApiPropertyOptional({
+    description: 'Indica si el cliente desea envoltorio de regalo básico (+€1.50)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  gift_wrap?: boolean;
 }

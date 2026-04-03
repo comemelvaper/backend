@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsArray,
   IsIn,
+  IsDateString,
   MinLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -73,6 +74,6 @@ export class RequestBudgetDto {
     description: 'Fecha deseada para el evento o entrega (YYYY-MM-DD)',
   })
   @IsOptional()
-  @IsString()
+  @IsDateString({}, { message: 'eventDate debe ser una fecha ISO válida (YYYY-MM-DD)' })
   eventDate?: string;
 }

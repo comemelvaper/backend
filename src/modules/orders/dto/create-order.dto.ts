@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsArray,
   IsBoolean,
+  IsUrl,
   ValidateNested,
   IsPhoneNumber,
   Min,
@@ -122,13 +123,14 @@ export class CreateOrderDto {
     description: 'Booleano que indica si se pagó opción de regalo VIP',
   })
   @IsOptional()
+  @IsBoolean()
   wants_gift_wrap?: boolean;
 
   @ApiPropertyOptional({
     description: 'Enlace al video del QR multimedia',
   })
   @IsOptional()
-  @IsString()
+  @IsUrl({}, { message: 'multimedia_qr_url debe ser una URL válida' })
   multimedia_qr_url?: string;
 
   @ApiPropertyOptional({

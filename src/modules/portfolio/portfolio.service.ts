@@ -225,54 +225,90 @@ export class PortfolioService {
     }>,
     fromSync = false,
   ): Promise<number> {
-    if (!items || items.length === 0) return 0;
+    if (!items || items.length === 0) {
+      this.logger.warn('[saveSyncedItems] Called with 0 items — nothing to save.');
+      return 0;
+    }
 
-    let addedCount = 0;
     const client = this.supabaseService.getAdminClient();
+    const source = items[0]?.source ?? 'unknown';
 
-    for (const item of items) {
-      // Guard: never persist transient Instagram/Facebook CDN URLs for manual
-      // uploads. Synced items are exempt — they have already been processed by
-      // SocialSyncService (re-upload attempted; CDN URL is an explicit fallback).
+    this.logger.log(
+      `[saveSyncedItems] Received ${items.length} items from source="${source}".`,
+    );
+
+    // ── CDN guard ─────────────────────────────────────────────────────────────
+    const guardedItems = items.filter((item) => {
       if (!fromSync && this.isCdnUrl(item.image_url)) {
         this.logger.warn(
           `Rejected CDN URL for item "${item.title}" — image was not successfully uploaded to Supabase Storage: ${item.image_url}`,
         );
-        continue;
+        return false;
       }
-
       if (fromSync && this.isCdnUrl(item.image_url)) {
         this.logger.warn(
           `Saving item "${item.title}" with CDN fallback URL — Supabase Storage upload failed, URL may expire: ${item.image_url}`,
         );
       }
+      return true;
+    });
 
-      // Check if URL already exists (deduplication)
-      const { data: existing } = await client
-        .from('portfolio_items')
-        .select('id')
-        .eq('image_url', item.image_url)
-        .limit(1);
+    this.logger.log(
+      `[saveSyncedItems] After CDN guard: ${guardedItems.length}/${items.length} items remain.`,
+    );
 
-      if (!existing || existing.length === 0) {
-        const { error } = await client.from('portfolio_items').insert({
-          title: item.title,
-          description: item.description,
-          image_url: item.image_url,
-          category: item.source, // Uses category to store source
-          published: true,
-          display_order: 0,
-        });
+    if (guardedItems.length === 0) return 0;
 
-        if (!error) {
-          addedCount++;
-        } else {
-          this.logger.warn(
-            `Failed to insert synced item ${item.image_url}: ${error.message}`,
-          );
-        }
+    // ── Bulk deduplication — single DB query instead of N queries ─────────────
+    const incomingUrls = guardedItems.map((i) => i.image_url);
+
+    const { data: existingRows } = await client
+      .from('portfolio_items')
+      .select('image_url, title')
+      .eq('category', source)
+      .in('image_url', incomingUrls);
+
+    const existingUrls = new Set(
+      (existingRows ?? []).map((r: { image_url: string }) => r.image_url),
+    );
+
+    const newItems = guardedItems.filter(
+      (item) => !existingUrls.has(item.image_url),
+    );
+
+    this.logger.log(
+      `[saveSyncedItems] Deduplication: ${existingUrls.size} already in DB, ${newItems.length} new items to insert.`,
+    );
+
+    if (newItems.length === 0) {
+      this.logger.log('[saveSyncedItems] All items already exist — nothing to insert.');
+      return 0;
+    }
+
+    // ── Insert new items ──────────────────────────────────────────────────────
+    let addedCount = 0;
+    for (const item of newItems) {
+      const { error } = await client.from('portfolio_items').insert({
+        title: item.title,
+        description: item.description,
+        image_url: item.image_url,
+        category: item.source, // category stores the source (instagram | tiktok)
+        published: true,
+        display_order: 0,
+      });
+
+      if (!error) {
+        addedCount++;
+      } else {
+        this.logger.warn(
+          `Failed to insert synced item "${item.title}" (${item.image_url}): ${error.message}`,
+        );
       }
     }
+
+    this.logger.log(
+      `[saveSyncedItems] Done. Inserted ${addedCount}/${newItems.length} new items for source="${source}".`,
+    );
 
     return addedCount;
   }

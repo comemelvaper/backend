@@ -269,6 +269,8 @@ export class SocialSyncService {
           // Ask Apify to host images on its own CDN — those URLs don't expire
           // unlike raw Instagram CDN URLs (scontent-*.cdninstagram.com)
           downloadPhotos: true,
+          // Only fetch posts from 2020 onwards to avoid very old content
+          onlyPostsNewerThan: '2020-01-01',
         },
         token,
       );
@@ -284,7 +286,7 @@ export class SocialSyncService {
       );
 
       this.logger.log(
-        `Apify returned ${rawItems.length} Instagram items. Filtering and uploading...`,
+        `[Instagram Sync] Apify returned ${rawItems.length} raw items.`,
       );
 
       // Keep only image posts (Image / Sidecar) with a valid HTTPS displayUrl
@@ -296,6 +298,10 @@ export class SocialSyncService {
           url.startsWith('https://')
         );
       });
+
+      this.logger.log(
+        `[Instagram Sync] After type filter (image/sidecar): ${filtered.length}/${rawItems.length} items passed.`,
+      );
 
       const posts = await Promise.all(
         filtered.map(async (item, index) => {
@@ -317,7 +323,7 @@ export class SocialSyncService {
       );
 
       this.logger.log(
-        `${posts.length}/${filtered.length} Instagram posts ready (uploaded to Supabase Storage or using CDN URL as fallback).`,
+        `[Instagram Sync] ${posts.length} posts ready to save (uploaded to Supabase Storage or CDN fallback). category=instagram`,
       );
 
       return posts;
@@ -363,6 +369,8 @@ export class SocialSyncService {
         {
           profiles: ['martasubliarte'],
           resultsPerPage: 100,
+          // Only fetch posts published from 2020 onwards
+          publishedAfter: '2020-01-01',
         },
         token,
       );
@@ -378,7 +386,7 @@ export class SocialSyncService {
       );
 
       this.logger.log(
-        `Apify returned ${rawItems.length} TikTok items. Filtering and uploading...`,
+        `[TikTok Sync] Apify returned ${rawItems.length} raw items.`,
       );
 
       const filtered = rawItems.filter((item) => {
@@ -389,6 +397,10 @@ export class SocialSyncService {
           '';
         return url.startsWith('https://');
       });
+
+      this.logger.log(
+        `[TikTok Sync] After cover URL filter: ${filtered.length}/${rawItems.length} items passed.`,
+      );
 
       const posts = await Promise.all(
         filtered.map(async (item, index) => {
@@ -413,7 +425,7 @@ export class SocialSyncService {
       );
 
       this.logger.log(
-        `${posts.length}/${filtered.length} TikTok posts stored in Supabase Storage.`,
+        `[TikTok Sync] ${posts.length} posts ready to save (uploaded to Supabase Storage or CDN fallback). category=tiktok`,
       );
 
       return posts;

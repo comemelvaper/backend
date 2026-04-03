@@ -22,96 +22,46 @@ export interface InstagramTokenRefreshResult {
   expires_in: number;
 }
 
-// ── Instagram internal API response shapes ────────────────────────────────────
+// ── Apify API response shapes ─────────────────────────────────────────────────
 
-interface IgEdge {
-  node: {
-    __typename: string;
-    shortcode: string;
-    display_url: string;
-    /** More reliable thumbnail for video nodes */
-    thumbnail_src?: string;
-    edge_sidecar_to_children?: { edges: { node: { display_url: string } }[] };
-    edge_media_to_caption: { edges: { node: { text: string } }[] };
+interface ApifyRunResponse {
+  data: {
+    id: string;
+    status: string;
+    defaultDatasetId: string;
   };
 }
 
-interface IgTimelineMedia {
-  edges: IgEdge[];
-  page_info: {
-    has_next_page: boolean;
-    end_cursor: string | null;
-  };
-  count: number;
-}
-
-interface IgProfileResponse {
-  data?: {
-    user?: {
-      edge_owner_to_timeline_media?: IgTimelineMedia;
-    };
+interface ApifyRunStatusResponse {
+  data: {
+    id: string;
+    status: string;
+    defaultDatasetId: string;
   };
 }
 
+// ── Instagram — Apify actor item shape ───────────────────────────────────────
 
-// ── Instagram feed API response shapes (paginated) ───────────────────────────
-
-interface IgImageCandidate {
+interface ApifyInstagramItem {
+  id: string;
+  shortCode: string;
   url: string;
-  width: number;
-  height: number;
+  caption?: string;
+  timestamp: string;
+  displayUrl: string;
+  type: string; // 'Image' | 'Video' | 'Sidecar'
 }
 
-/**
- * Represents one item from /api/v1/feed/user/{userId}/
- *  - media_type: 1 = image, 2 = video, 8 = carousel/sidecar
- */
-interface IgFeedItem {
-  pk: string;
-  code: string; // shortcode — stable identifier used as storage key
-  media_type: 1 | 2 | 8;
-  image_versions2?: { candidates: IgImageCandidate[] };
-  /** Carousel children (media_type=8) */
-  carousel_media?: Array<{ image_versions2?: { candidates: IgImageCandidate[] } }>;
-  caption?: { text?: string };
-}
+// ── TikTok — Apify actor item shape ──────────────────────────────────────────
 
-interface IgFeedResponse {
-  items: IgFeedItem[];
-  more_available: boolean;
-  next_max_id: string | null;
-  status: string;
-}
-
-// ── TikTok — Internal API response shapes ────────────────────────────────────
-
-interface TikTokUserDetailResponse {
-  userInfo?: {
-    user?: {
-      secUid?: string;
-    };
-  };
-}
-
-interface TikTokVideoItem {
-  id?: string;
-  desc?: string;
-  createTime?: number;
-  video?: {
-    cover?: string;
-    dynamicCover?: string;
-    playAddr?: string;
-  };
-  /** Photo-slideshow images (present when it's a photo post) */
-  imagePost?: {
-    images?: Array<{ imageURL?: { urlList?: string[] } }>;
-  };
-}
-
-interface TikTokItemListResponse {
-  itemList?: TikTokVideoItem[];
-  hasMore?: boolean;
-  cursor?: number;
+interface ApifyTikTokItem {
+  id: string;
+  text?: string;
+  createTime: number;
+  covers?: string[];
+  coverUrl?: string;
+  videoUrl?: string;
+  webVideoUrl?: string;
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -122,20 +72,14 @@ const STORAGE_PREFIX = 'portfolio';
 const IG_USERNAME = 'martasubliarte';
 const TT_USERNAME = 'martasubliarte';
 
-// Instagram internal web API — works for public profiles without auth
-const IG_PROFILE_URL = `https://www.instagram.com/api/v1/users/web_profile_info/?username=${IG_USERNAME}`;
-/**
- * Paginated feed endpoint.
- * max_id is omitted on the first page; included (as next_max_id from prev response) on subsequent pages.
- */
-const IG_FEED_URL = (userId: string, maxId?: string) =>
-  `https://www.instagram.com/api/v1/feed/user/${userId}/?count=50${maxId ? `&max_id=${encodeURIComponent(maxId)}` : ''}`;
-const IG_APP_ID = '936619743392459';
-/** Max pages to fetch per sync run (safety cap — 12 items/page × 15 = 180 posts) */
-const IG_MAX_PAGES = 15;
-
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+
+const APIFY_BASE = 'https://api.apify.com/v2';
+/** Poll interval in ms */
+const APIFY_POLL_INTERVAL_MS = 5_000;
+/** Max total wait for an Apify run: 3 minutes */
+const APIFY_TIMEOUT_MS = 3 * 60 * 1_000;
 
 @Injectable()
 export class SocialSyncService {
@@ -224,126 +168,158 @@ export class SocialSyncService {
     }
   }
 
+  /**
+   * Polls the Apify run until it reaches SUCCEEDED status, then returns the
+   * `defaultDatasetId` so the caller can fetch items.
+   *
+   * Throws if the run FAILS, ABORTS, or TIMES_OUT, or if our polling deadline
+   * is exceeded.
+   */
+  private async pollApifyRun(runId: string, token: string): Promise<string> {
+    const deadline = Date.now() + APIFY_TIMEOUT_MS;
+
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, APIFY_POLL_INTERVAL_MS));
+
+      const resp = await fetch(
+        `${APIFY_BASE}/actor-runs/${runId}?token=${token}`,
+      );
+
+      if (!resp.ok) {
+        throw new Error(
+          `Apify run status check failed: HTTP ${resp.status}`,
+        );
+      }
+
+      const body = (await resp.json()) as ApifyRunStatusResponse;
+      const { status, defaultDatasetId } = body.data;
+
+      this.logger.log(`[Apify] Run ${runId} status: ${status}`);
+
+      if (status === 'SUCCEEDED') {
+        return defaultDatasetId;
+      }
+
+      if (['FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
+        throw new Error(`Apify run ${runId} ended with status: ${status}`);
+      }
+
+      // Still RUNNING or READY — keep polling
+    }
+
+    throw new Error(
+      `Apify run ${runId} did not complete within ${APIFY_TIMEOUT_MS / 1000}s`,
+    );
+  }
+
+  /**
+   * Fetches all items from an Apify dataset.
+   */
+  private async fetchApifyDataset<T>(
+    datasetId: string,
+    token: string,
+  ): Promise<T[]> {
+    const resp = await fetch(
+      `${APIFY_BASE}/datasets/${datasetId}/items?token=${token}`,
+    );
+
+    if (!resp.ok) {
+      throw new Error(
+        `Apify dataset fetch failed: HTTP ${resp.status}`,
+      );
+    }
+
+    return (await resp.json()) as T[];
+  }
+
   // ── Public sync methods ───────────────────────────────────────────────────
 
   async syncInstagram(): Promise<SyncedPost[] | InstagramUnavailableResult> {
     if (this.syncLock) throw new ConflictException('Sync already in progress');
 
-    // Build optional cookie header — improves rate-limit tolerance but is NOT required.
-    const sessionId = this.config.get<string>('INSTAGRAM_SESSION_ID');
-    const cookieHeader: Record<string, string> = sessionId
-      ? { Cookie: `sessionid=${sessionId}; ds_user_id=0;` }
-      : {};
-
-    if (!sessionId) {
+    const token = this.config.get<string>('APIFY_TOKEN');
+    if (!token) {
       this.logger.warn(
-        'INSTAGRAM_SESSION_ID not set — proceeding without cookie auth (may hit rate limits on large accounts).',
+        'APIFY_TOKEN env var not set — Instagram sync skipped.',
       );
+      return {
+        unavailable: true,
+        code: 'INSTAGRAM_UNAVAILABLE',
+        message:
+          'APIFY_TOKEN no configurado. Configurá la variable en Railway para habilitar el sync.',
+      };
     }
 
     this.syncLock = true;
-    this.logger.log(`Starting Instagram sync for @${IG_USERNAME}...`);
+    this.logger.log(`[Instagram Sync] Starting via Apify actor for @${IG_USERNAME}...`);
 
     try {
-      // ── Step 1: Resolve the numeric user ID ────────────────────────────────
-      const profileResp = await fetch(IG_PROFILE_URL, {
-        headers: {
-          'x-ig-app-id': IG_APP_ID,
-          'User-Agent': BROWSER_UA,
-          Accept: '*/*',
-          'Accept-Language': 'es-ES,es;q=0.9',
-          Referer: 'https://www.instagram.com/',
-          Origin: 'https://www.instagram.com',
-          'X-Requested-With': 'XMLHttpRequest',
-          ...cookieHeader,
+      // ── Step 1: Trigger the Apify actor run ────────────────────────────────
+      const startResp = await fetch(
+        `${APIFY_BASE}/acts/apify~instagram-profile-scraper/runs?token=${token}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            usernames: [IG_USERNAME],
+            resultsLimit: 50,
+          }),
         },
-      });
+      );
 
-      if (!profileResp.ok) {
-        if (profileResp.status === 429) {
-          this.logger.warn(
-            'Instagram returned 429 (rate limited). Set INSTAGRAM_SESSION_ID env var in Railway to reduce rate limiting. Retrying once in 3s...',
-          );
-          await new Promise((r) => setTimeout(r, 3000));
-
-          const retryResp = await fetch(IG_PROFILE_URL, {
-            headers: {
-              'x-ig-app-id': IG_APP_ID,
-              'User-Agent': BROWSER_UA,
-              Accept: '*/*',
-              'Accept-Language': 'es-ES,es;q=0.9',
-              Referer: 'https://www.instagram.com/',
-              Origin: 'https://www.instagram.com',
-              'X-Requested-With': 'XMLHttpRequest',
-              ...cookieHeader,
-            },
-          });
-
-          if (!retryResp.ok) {
-            this.logger.warn(
-              `Instagram returned 429 (rate limited) again after retry — sync unavailable. Set INSTAGRAM_SESSION_ID env var in Railway to reduce rate limiting.`,
-            );
-            return {
-              unavailable: true,
-              code: 'INSTAGRAM_UNAVAILABLE',
-              message: `Instagram no disponible temporalmente (HTTP 429 — rate limited). Configurá INSTAGRAM_SESSION_ID en Railway para reducir los rate limits. Las fotos del último sync se mantienen.`,
-            };
-          }
-
-          // Retry succeeded — continue with the successful response
-          const profileData = (await retryResp.json()) as IgProfileResponse;
-          const userId = (
-            profileData as unknown as {
-              data?: { user?: { id?: string } };
-            }
-          ).data?.user?.id;
-
-          if (!userId) {
-            this.logger.warn('[Instagram Sync] Could not resolve user ID from profile API.');
-            return {
-              unavailable: true,
-              code: 'INSTAGRAM_UNAVAILABLE',
-              message: 'No se pudo obtener el ID de usuario de Instagram. Reintentá más tarde.',
-            };
-          }
-
-          this.logger.log(`[Instagram Sync] Resolved user ID (after retry): ${userId}. Starting paginated fetch...`);
-
-          return await this.fetchInstagramFeed(userId, cookieHeader);
-        }
-
+      if (!startResp.ok) {
+        const text = await startResp.text();
         this.logger.warn(
-          `Instagram profile API returned HTTP ${profileResp.status} — sync unavailable`,
+          `[Instagram Sync] Failed to start Apify run: HTTP ${startResp.status} — ${text}`,
         );
         return {
           unavailable: true,
           code: 'INSTAGRAM_UNAVAILABLE',
-          message: `Instagram no disponible temporalmente (HTTP ${profileResp.status}). Las fotos del último sync se mantienen.`,
+          message: `No se pudo iniciar el actor de Apify (HTTP ${startResp.status}). Las fotos del último sync se mantienen.`,
         };
       }
 
-      const profileData = (await profileResp.json()) as IgProfileResponse;
-      const userId = (
-        profileData as unknown as {
-          data?: { user?: { id?: string } };
-        }
-      ).data?.user?.id;
+      const startBody = (await startResp.json()) as ApifyRunResponse;
+      const runId = startBody.data.id;
+      this.logger.log(`[Instagram Sync] Apify run started: ${runId}. Polling...`);
 
-      if (!userId) {
-        this.logger.warn('[Instagram Sync] Could not resolve user ID from profile API.');
-        return {
-          unavailable: true,
-          code: 'INSTAGRAM_UNAVAILABLE',
-          message: 'No se pudo obtener el ID de usuario de Instagram. Reintentá más tarde.',
-        };
+      // ── Step 2: Poll until finished ────────────────────────────────────────
+      const datasetId = await this.pollApifyRun(runId, token);
+      this.logger.log(`[Instagram Sync] Run succeeded. Dataset: ${datasetId}`);
+
+      // ── Step 3: Fetch results ──────────────────────────────────────────────
+      const items = await this.fetchApifyDataset<ApifyInstagramItem>(datasetId, token);
+      this.logger.log(`[Instagram Sync] ${items.length} raw items fetched from dataset.`);
+
+      // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
+      const posts: SyncedPost[] = [];
+
+      for (const item of items) {
+        if (!item.displayUrl || !item.shortCode) continue;
+
+        const imageUrl = await this.uploadImageToStorage(
+          item.displayUrl,
+          'instagram',
+          item.shortCode,
+        );
+
+        const caption = item.caption ?? '';
+        const isVideo = item.type === 'Video';
+
+        posts.push({
+          title: caption.slice(0, 80).trim() || (isVideo ? 'Video de Instagram' : 'Post de Instagram'),
+          description: caption.slice(0, 300),
+          image_url: imageUrl,
+          source: 'instagram',
+          media_type: isVideo ? 'video' : 'photo',
+        });
       }
 
-      this.logger.log(`[Instagram Sync] Resolved user ID: ${userId}. Starting paginated fetch...`);
-
-      return await this.fetchInstagramFeed(userId, cookieHeader);
+      this.logger.log(`[Instagram Sync] ${posts.length} posts ready to save.`);
+      return posts;
     } catch (error: unknown) {
       this.logger.warn(
-        `Instagram sync failed: ${(error as Error).message}`,
+        `[Instagram Sync] Failed: ${(error as Error).message}`,
       );
       return {
         unavailable: true,
@@ -361,250 +337,89 @@ export class SocialSyncService {
    */
   async refreshInstagramToken(): Promise<InstagramTokenRefreshResult> {
     throw new Error(
-      'Instagram token refresh is no longer applicable. Sync now uses direct scraping.',
+      'Instagram token refresh is no longer applicable. Sync now uses Apify.',
     );
   }
 
   /**
-   * Paginates through the Instagram feed for a resolved userId and maps items to SyncedPost[].
-   * Extracted so it can be reused by both the normal path and the 429-retry path.
-   */
-  private async fetchInstagramFeed(
-    userId: string,
-    cookieHeader: Record<string, string>,
-  ): Promise<SyncedPost[]> {
-    // ── Step 2: Paginate through ALL posts ───────────────────────────────────
-    const allItems: IgFeedItem[] = [];
-    let maxId: string | undefined;
-    let page = 0;
-
-    while (page < IG_MAX_PAGES) {
-      const feedResp = await fetch(IG_FEED_URL(userId, maxId), {
-        headers: {
-          'x-ig-app-id': IG_APP_ID,
-          'User-Agent': BROWSER_UA,
-          Accept: '*/*',
-          'Accept-Language': 'es-ES,es;q=0.9',
-          Referer: 'https://www.instagram.com/',
-          Origin: 'https://www.instagram.com',
-          ...cookieHeader,
-        },
-      });
-
-      if (!feedResp.ok) {
-        this.logger.warn(
-          `[Instagram Sync] Feed API returned HTTP ${feedResp.status} on page ${page + 1} — stopping pagination.`,
-        );
-        break;
-      }
-
-      const feedData = (await feedResp.json()) as IgFeedResponse;
-      const items = feedData.items ?? [];
-      allItems.push(...items);
-
-      this.logger.log(
-        `[Instagram Sync] Page ${page + 1}: ${items.length} items fetched (total so far: ${allItems.length}).`,
-      );
-
-      if (!feedData.more_available || !feedData.next_max_id) break;
-      maxId = feedData.next_max_id;
-      page++;
-
-      // Polite 500ms delay between pages to avoid triggering rate limits
-      await new Promise((r) => setTimeout(r, 500));
-    }
-
-    this.logger.log(`[Instagram Sync] ${allItems.length} total raw posts fetched across ${page + 1} page(s).`);
-
-    // ── Step 3: Map feed items → SyncedPost (sequential to respect CDN) ─────
-    const posts: SyncedPost[] = [];
-
-    for (const item of allItems) {
-      const caption = item.caption?.text ?? '';
-
-      if (item.media_type === 2) {
-        // Video — use the best available image candidate as thumbnail
-        const cdnUrl = item.image_versions2?.candidates?.[0]?.url ?? '';
-        if (!cdnUrl) continue;
-
-        const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
-        posts.push({
-          title: caption.slice(0, 80).trim() || 'Video de Instagram',
-          description: caption.slice(0, 300),
-          image_url: imageUrl,
-          source: 'instagram',
-          media_type: 'video',
-        });
-        continue;
-      }
-
-      if (item.media_type === 8) {
-        // Carousel/sidecar — use first child image
-        const firstChild = item.carousel_media?.[0];
-        const cdnUrl =
-          firstChild?.image_versions2?.candidates?.[0]?.url ??
-          item.image_versions2?.candidates?.[0]?.url ??
-          '';
-        if (!cdnUrl) continue;
-
-        const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
-        posts.push({
-          title: caption.slice(0, 80).trim() || 'Post de Instagram',
-          description: caption.slice(0, 300),
-          image_url: imageUrl,
-          source: 'instagram',
-          media_type: 'photo',
-        });
-        continue;
-      }
-
-      // Image (media_type === 1)
-      const cdnUrl = item.image_versions2?.candidates?.[0]?.url ?? '';
-      if (!cdnUrl) continue;
-
-      const imageUrl = await this.uploadImageToStorage(cdnUrl, 'instagram', item.code);
-      posts.push({
-        title: caption.slice(0, 80).trim() || 'Post de Instagram',
-        description: caption.slice(0, 300),
-        image_url: imageUrl,
-        source: 'instagram',
-        media_type: 'photo',
-      });
-    }
-
-    this.logger.log(`[Instagram Sync] ${posts.length} posts ready to save.`);
-    return posts;
-  }
-
-  /**
-   * Fetches TikTok posts via TikTok's internal web API using a session cookie.
+   * Fetches TikTok posts via the Apify `clockworks/free-tiktok-scraper` actor.
    *
-   * Flow:
-   *   1. Resolve the `secUid` from the profile detail endpoint.
-   *   2. Paginate through `/api/post/item_list/` until `hasMore` is false.
-   *   3. Map items to SyncedPost[], uploading cover images to Supabase Storage.
-   *
-   * Required env var: TIKTOK_SESSION_ID
+   * Required env var: APIFY_TOKEN
    */
   async syncTikTok(): Promise<SyncedPost[]> {
-    const sessionId = this.config.get<string>('TIKTOK_SESSION_ID');
-    if (!sessionId) {
+    const token = this.config.get<string>('APIFY_TOKEN');
+    if (!token) {
       this.logger.warn(
-        'TIKTOK_SESSION_ID env var not set — TikTok sync skipped.',
+        'APIFY_TOKEN env var not set — TikTok sync skipped.',
       );
       return [];
     }
 
-    const ttHeaders = {
-      Cookie: `sessionid=${sessionId}`,
-      'User-Agent':
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      Referer: `https://www.tiktok.com/@${TT_USERNAME}`,
-    };
-
-    this.logger.log(`Starting TikTok sync via session cookie for @${TT_USERNAME}...`);
+    this.logger.log(`[TikTok Sync] Starting via Apify actor for @${TT_USERNAME}...`);
 
     try {
-      // ── Step 1: Resolve secUid ────────────────────────────────────────────
-      const profileResp = await fetch(
-        `https://www.tiktok.com/api/user/detail/?uniqueId=${TT_USERNAME}`,
-        { headers: ttHeaders },
+      // ── Step 1: Trigger the Apify actor run ────────────────────────────────
+      const startResp = await fetch(
+        `${APIFY_BASE}/acts/clockworks~free-tiktok-scraper/runs?token=${token}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profiles: [`https://www.tiktok.com/@${TT_USERNAME}`],
+            resultsPerPage: 50,
+          }),
+        },
       );
 
-      if (!profileResp.ok) {
+      if (!startResp.ok) {
+        const text = await startResp.text();
         this.logger.warn(
-          `[TikTok Sync] User detail API returned HTTP ${profileResp.status} — skipping.`,
+          `[TikTok Sync] Failed to start Apify run: HTTP ${startResp.status} — ${text}`,
         );
         return [];
       }
 
-      const profileData = (await profileResp.json()) as TikTokUserDetailResponse;
-      const secUid = profileData.userInfo?.user?.secUid;
+      const startBody = (await startResp.json()) as ApifyRunResponse;
+      const runId = startBody.data.id;
+      this.logger.log(`[TikTok Sync] Apify run started: ${runId}. Polling...`);
 
-      if (!secUid) {
-        this.logger.warn('[TikTok Sync] Could not resolve secUid from user detail API.');
-        return [];
-      }
+      // ── Step 2: Poll until finished ────────────────────────────────────────
+      const datasetId = await this.pollApifyRun(runId, token);
+      this.logger.log(`[TikTok Sync] Run succeeded. Dataset: ${datasetId}`);
 
-      this.logger.log(`[TikTok Sync] Resolved secUid: ${secUid}. Starting paginated fetch...`);
+      // ── Step 3: Fetch results ──────────────────────────────────────────────
+      const items = await this.fetchApifyDataset<ApifyTikTokItem>(datasetId, token);
+      this.logger.log(`[TikTok Sync] ${items.length} raw items fetched from dataset.`);
 
-      // ── Step 2: Paginate through item_list ────────────────────────────────
-      const COUNT = 35;
-      const allItems: TikTokVideoItem[] = [];
-      let cursor = 0;
-      let hasMore = true;
-      let page = 0;
-      const MAX_PAGES = 15; // safety cap — 35 items/page × 15 = 525 posts
-
-      while (hasMore && page < MAX_PAGES) {
-        const url =
-          `https://www.tiktok.com/api/post/item_list/?secUid=${encodeURIComponent(secUid)}&count=${COUNT}&cursor=${cursor}`;
-
-        const listResp = await fetch(url, { headers: ttHeaders });
-
-        if (!listResp.ok) {
-          this.logger.warn(
-            `[TikTok Sync] item_list API returned HTTP ${listResp.status} on page ${page + 1} — stopping pagination.`,
-          );
-          break;
-        }
-
-        const listData = (await listResp.json()) as TikTokItemListResponse;
-        const items = listData.itemList ?? [];
-        allItems.push(...items);
-
-        this.logger.log(
-          `[TikTok Sync] Page ${page + 1}: ${items.length} items fetched (total so far: ${allItems.length}).`,
-        );
-
-        hasMore = listData.hasMore ?? false;
-        cursor += COUNT;
-        page++;
-
-        // Polite 500ms delay between pages to avoid rate limiting
-        if (hasMore && page < MAX_PAGES) {
-          await new Promise((r) => setTimeout(r, 500));
-        }
-      }
-
-      this.logger.log(
-        `[TikTok Sync] ${allItems.length} total raw posts fetched across ${page} page(s).`,
-      );
-
-      // ── Step 3: Map items → SyncedPost ────────────────────────────────────
+      // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
       const posts: SyncedPost[] = [];
 
-      for (let index = 0; index < allItems.length; index++) {
-        const item = allItems[index];
-        const stableKey = item.id ?? `tt_${index}`;
-        const caption = item.desc ?? '';
+      for (const item of items) {
+        const stableKey = item.id;
+        if (!stableKey) continue;
 
-        // Photo slideshow: use first image URL
-        const photoImages = item.imagePost?.images;
-        if (photoImages?.length) {
-          const cdnUrl = photoImages[0]?.imageURL?.urlList?.[0] ?? '';
-          if (!cdnUrl.startsWith('https://')) continue;
+        const coverCdnUrl = item.covers?.[0] ?? item.coverUrl ?? '';
+        if (!coverCdnUrl) continue;
 
-          const imageUrl = await this.uploadImageToStorage(cdnUrl, 'tiktok', stableKey);
-          posts.push({
-            title: caption.slice(0, 80).trim() || 'Foto en TikTok',
-            description: caption.slice(0, 300),
-            image_url: imageUrl,
-            source: 'tiktok',
-            media_type: 'photo',
-          });
-          continue;
-        }
+        const imageUrl = await this.uploadImageToStorage(
+          coverCdnUrl,
+          'tiktok',
+          stableKey,
+        );
 
-        // Video: use cover (prefer dynamicCover, fall back to cover)
-        const coverUrl =
-          item.video?.cover ??
-          item.video?.dynamicCover ??
-          '';
+        const caption = item.text ?? '';
+        const permalink =
+          item.webVideoUrl ??
+          `https://www.tiktok.com/@${TT_USERNAME}/video/${item.id}`;
 
-        if (!coverUrl.startsWith('https://')) continue;
+        // createTime is a unix timestamp in seconds
+        const postedAt = item.createTime
+          ? new Date(item.createTime * 1000).toISOString()
+          : new Date().toISOString();
 
-        const imageUrl = await this.uploadImageToStorage(coverUrl, 'tiktok', stableKey);
+        void permalink; // stored for potential future use
+        void postedAt;  // stored for potential future use
+
         posts.push({
           title: caption.slice(0, 80).trim() || 'Video en TikTok',
           description: caption.slice(0, 300),
@@ -618,7 +433,7 @@ export class SocialSyncService {
       return posts;
     } catch (error: unknown) {
       this.logger.warn(
-        `TikTok sync failed: ${(error as Error).message}. Returning empty result.`,
+        `[TikTok Sync] Failed: ${(error as Error).message}. Returning empty result.`,
       );
       return [];
     }

@@ -112,10 +112,10 @@ export class AdminPortfolioController {
       igSuccess = false;
     } else {
       const igPosts = igResult as import('./social-sync.service').SyncedPost[];
-      igCount = await this.portfolioService.saveSyncedItems(igPosts);
+      igCount = await this.portfolioService.saveSyncedItems(igPosts, true);
     }
 
-    const tkCount = await this.portfolioService.saveSyncedItems(tkPosts);
+    const tkCount = await this.portfolioService.saveSyncedItems(tkPosts, true);
 
     return {
       success: igSuccess || tkCount > 0,
@@ -153,7 +153,7 @@ export class AdminPortfolioController {
       throw new Error('Platform not supported for sync');
     }
 
-    const added = await this.portfolioService.saveSyncedItems(newItems);
+    const added = await this.portfolioService.saveSyncedItems(newItems, true);
 
     return {
       success: true,

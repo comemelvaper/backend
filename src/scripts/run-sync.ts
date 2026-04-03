@@ -19,7 +19,7 @@ async function bootstrap(): Promise<void> {
       const igPosts = igResult as SyncedPost[];
       console.log(`\n🔄 Syncing Instagram (Puppeteer)...`);
       console.log(`📥 Saving ${igPosts.length} IG posts to DB...`);
-      const addedIg = await portSvc.saveSyncedItems(igPosts);
+      const addedIg = await portSvc.saveSyncedItems(igPosts, true);
       console.log(`✅ Added ${addedIg} new IG posts.`);
     } else {
       const unavailable = igResult as InstagramUnavailableResult;

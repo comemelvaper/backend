@@ -207,8 +207,14 @@ export class PortfolioService {
 
   /**
    * Admin: save synced items (deduplicating by URL).
-   * Items whose image_url is still a transient CDN URL are rejected to prevent
-   * broken images from ever reaching the database.
+   *
+   * When called from the social sync pipeline (fromSync = true), CDN URL
+   * rejection is intentionally skipped: SocialSyncService already attempted
+   * re-upload with browser headers, and any remaining CDN URLs are conscious
+   * fallbacks — better to save them now than drop every item.
+   *
+   * The CDN guard still applies to MANUAL admin uploads (fromSync = false,
+   * the default) to prevent transient URLs from entering the DB via the UI.
    */
   async saveSyncedItems(
     items: Array<{
@@ -217,6 +223,7 @@ export class PortfolioService {
       image_url: string;
       source: string;
     }>,
+    fromSync = false,
   ): Promise<number> {
     if (!items || items.length === 0) return 0;
 
@@ -224,12 +231,20 @@ export class PortfolioService {
     const client = this.supabaseService.getAdminClient();
 
     for (const item of items) {
-      // Guard: never persist transient Instagram/Facebook CDN URLs
-      if (this.isCdnUrl(item.image_url)) {
+      // Guard: never persist transient Instagram/Facebook CDN URLs for manual
+      // uploads. Synced items are exempt — they have already been processed by
+      // SocialSyncService (re-upload attempted; CDN URL is an explicit fallback).
+      if (!fromSync && this.isCdnUrl(item.image_url)) {
         this.logger.warn(
           `Rejected CDN URL for item "${item.title}" — image was not successfully uploaded to Supabase Storage: ${item.image_url}`,
         );
         continue;
+      }
+
+      if (fromSync && this.isCdnUrl(item.image_url)) {
+        this.logger.warn(
+          `Saving item "${item.title}" with CDN fallback URL — Supabase Storage upload failed, URL may expire: ${item.image_url}`,
+        );
       }
 
       // Check if URL already exists (deduplication)

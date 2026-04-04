@@ -8,8 +8,6 @@ import {
   Query,
   Req,
   Res,
-  HttpCode,
-  HttpStatus,
   UseGuards,
   UsePipes,
   ValidationPipe,
@@ -67,10 +65,11 @@ export class OutreachController {
   }
 
   @Delete('companies/:id')
-  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Eliminar empresa' })
-  async deleteCompany(@Param('id') id: string): Promise<void> {
-    return this.outreach.deleteCompany(id);
+  @ApiResponse({ status: 200, description: 'Empresa eliminada' })
+  async deleteCompany(@Param('id') id: string): Promise<{ message: string }> {
+    await this.outreach.deleteCompany(id);
+    return { message: 'Empresa eliminada' };
   }
 
   // ─── Campaigns ─────────────────────────────────────────────────────────

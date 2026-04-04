@@ -157,6 +157,7 @@ export class AdminService {
         full_name: profile?.full_name ?? null,
         phone: profile?.phone ?? '',
         address: profile?.address ?? null,
+        avatar_url: profile?.avatar_url ?? null,
         role: profile?.role ?? 'user',
         two_factor_enabled: profile?.two_factor_enabled ?? false,
         design_preferences: profile?.design_preferences ?? null,
@@ -387,7 +388,7 @@ export class AdminService {
       return { updated: count ?? productIds.length };
     }
 
-    // For add/remove we need current tags per product
+    // For add/remove we need current tags per product — single SELECT with IN
     const { data: products, error: fetchErr } = await client
       .from('products')
       .select('id, tags')
@@ -395,23 +396,24 @@ export class AdminService {
 
     if (fetchErr) throw new InternalServerErrorException(fetchErr.message);
 
-    const updates = (products ?? []).map((p: { id: string; tags: string[] }) => {
-      const current: string[] = p.tags ?? [];
-      const next =
-        mode === 'add'
-          ? [...new Set([...current, ...tags])]
-          : current.filter((t) => !tags.includes(t));
-      return { id: p.id, tags: next, updated_at: new Date().toISOString() };
-    });
-
-    const results = await Promise.allSettled(
-      updates.map((u) =>
-        client.from('products').update({ tags: u.tags, updated_at: u.updated_at }).eq('id', u.id),
-      ),
+    const upsertPayload = (products ?? []).map(
+      (p: { id: string; tags: string[] }) => {
+        const current: string[] = p.tags ?? [];
+        const next =
+          mode === 'add'
+            ? [...new Set([...current, ...tags])]
+            : current.filter((t) => !tags.includes(t));
+        return { id: p.id, tags: next, updated_at: new Date().toISOString() };
+      },
     );
 
-    const updated = results.filter((r) => r.status === 'fulfilled').length;
-    return { updated };
+    // Single bulk upsert — one DB round-trip instead of N individual UPDATEs
+    const { error: upsertErr, count } = await client
+      .from('products')
+      .upsert(upsertPayload, { onConflict: 'id' });
+
+    if (upsertErr) throw new InternalServerErrorException(upsertErr.message);
+    return { updated: count ?? upsertPayload.length };
   }
 
   /**
@@ -419,7 +421,8 @@ export class AdminService {
    */
   async uploadImage(file: Express.Multer.File, folder = 'products'): Promise<string> {
     const client = this.supabaseService.getAdminClient();
-    const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${file.originalname.split('.').pop()}`;
+    const ext = file.originalname.split('.').pop() ?? 'bin';
+    const fileName = `${crypto.randomUUID()}-${Date.now()}.${ext}`;
     const path = `${folder}/${fileName}`;
 
     const { error } = await client.storage

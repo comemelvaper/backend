@@ -5,8 +5,6 @@ import {
   Delete,
   Body,
   Param,
-  HttpCode,
-  HttpStatus,
   UseGuards,
   Logger,
 } from '@nestjs/common';
@@ -56,11 +54,11 @@ export class AdminSiteConfigController {
   }
 
   @Delete(':key')
-  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Eliminar una configuración del sitio (admin)' })
-  @ApiResponse({ status: 204, description: 'Configuración eliminada' })
-  async remove(@Param('key') key: string): Promise<void> {
+  @ApiResponse({ status: 200, description: 'Configuración eliminada' })
+  async remove(@Param('key') key: string): Promise<{ message: string }> {
     this.logger.log(`Admin delete site-config: key=${key}`);
-    return this.siteConfigService.deleteConfig(key);
+    await this.siteConfigService.deleteConfig(key);
+    return { message: 'Configuración eliminada' };
   }
 }

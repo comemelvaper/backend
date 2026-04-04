@@ -4,6 +4,8 @@ import {
   IsEmail,
   IsArray,
   IsUUID,
+  IsNotEmpty,
+  MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -33,4 +35,10 @@ export class LaunchCampaignDto {
   @IsArray()
   @IsUUID('4', { each: true })
   companyIds?: string[];
+
+  @ApiPropertyOptional({ description: 'HTML personalizado para el cuerpo del email. Si se omite, se genera con IA.', maxLength: 100000 })
+  @IsOptional()
+  @IsNotEmpty()
+  @MaxLength(100000)
+  htmlContent?: string;
 }

@@ -8,8 +8,6 @@ import {
   Param,
   Req,
   UseGuards,
-  HttpCode,
-  HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ReviewsService, ProductReview, AdminReview } from './reviews.service';
@@ -143,10 +141,10 @@ export class AdminReviewsController {
    * Eliminar cualquier reseña (sin verificar propietario).
    */
   @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: '[Admin] Eliminar cualquier reseña' })
-  @ApiResponse({ status: 204, description: 'Reseña eliminada por admin' })
-  async deleteReview(@Param('id') id: string): Promise<void> {
-    return this.reviewsService.adminDeleteReview(id);
+  @ApiResponse({ status: 200, description: 'Reseña eliminada por admin' })
+  async deleteReview(@Param('id') id: string): Promise<{ message: string }> {
+    await this.reviewsService.adminDeleteReview(id);
+    return { message: 'Reseña eliminada' };
   }
 }

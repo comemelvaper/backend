@@ -337,6 +337,22 @@ export class ProductsService {
    */
   async remove(id: string): Promise<void> {
     const client = this.supabaseService.getAdminClient();
+
+    const { data: existing, error: fetchError } = await client
+      .from('products')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchError) {
+      throw new InternalServerErrorException(
+        'Error al buscar el producto. Intentá de nuevo.',
+      );
+    }
+    if (!existing) {
+      throw new NotFoundException('Producto no encontrado');
+    }
+
     const { error } = await client.from('products').delete().eq('id', id);
     if (error) {
       throw new InternalServerErrorException(

@@ -23,7 +23,7 @@ export class ImagesController {
 
   constructor(private readonly imagesService: ImagesService) {}
 
-  @Get(':bucket/*')
+  @Get(':bucket/*path')
   @ApiOperation({ summary: 'Proxy and optionally transform a Supabase image or video' })
   @ApiParam({ name: 'bucket', description: 'Storage bucket name' })
   @ApiQuery({ name: 'w', required: false, description: 'Width in pixels' })
@@ -47,7 +47,7 @@ export class ImagesController {
   })
   async getMedia(
     @Param('bucket') bucket: string,
-    @Param('0') path: string,
+    @Param('path') path: string,
     @Query('w') w?: string,
     @Query('h') h?: string,
     @Query('q') q?: string,

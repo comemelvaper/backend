@@ -119,6 +119,9 @@ export class ImagesController {
 
     res!.set('Vary', 'Accept');
     res!.set('Accept-Ranges', 'bytes');
+    // Allow cross-origin loading — frontend (Vercel) and backend (Railway) are different origins
+    res!.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res!.set('Access-Control-Allow-Origin', '*');
 
     if (contentType) res!.set('Content-Type', contentType);
 

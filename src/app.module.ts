@@ -31,8 +31,10 @@ import { WorkTrackerModule } from './modules/work-tracker/work-tracker.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SitemapModule } from './modules/sitemap/sitemap.module';
+import { ImagesModule } from './modules/images/images.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
+import { ImageUrlTransformInterceptor } from './common/interceptors/image-url-transform.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
 
 @Module({
@@ -69,6 +71,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     WishlistModule,
     ReviewsModule,
     SitemapModule,
+    ImagesModule,
   ],
   controllers: [AppController],
   providers: [
@@ -76,6 +79,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     StructuredLoggerService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: PerformanceInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: ImageUrlTransformInterceptor },
   ],
   exports: [StructuredLoggerService],
 })

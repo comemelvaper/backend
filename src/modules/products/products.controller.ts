@@ -36,6 +36,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @UseInterceptors(PublicCacheControlInterceptor)
   @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Listar productos (paginado, filtros)' })
   @ApiResponse({ status: 200, description: 'Catálogo de productos' })
@@ -50,6 +51,7 @@ export class ProductsController {
   }
 
   @Get('bestsellers')
+  @UseInterceptors(PublicCacheControlInterceptor)
   @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Obtener los productos más vendidos' })
   @ApiResponse({ status: 200, description: 'Lista de bestsellers' })

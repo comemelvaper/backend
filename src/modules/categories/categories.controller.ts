@@ -7,11 +7,13 @@ import {
   Body,
   Param,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CategoriesService, Category } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { PublicCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 
 @ApiTags('Categories')
@@ -20,6 +22,7 @@ export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
+  @UseInterceptors(PublicCacheControlInterceptor)
   @ApiOperation({ summary: 'Listar todas las categorías' })
   @ApiResponse({ status: 200, description: 'Lista de categorías' })
   async findAll(): Promise<Category[]> {
@@ -27,6 +30,7 @@ export class CategoriesController {
   }
 
   @Get(':slug')
+  @UseInterceptors(PublicCacheControlInterceptor)
   @ApiOperation({ summary: 'Obtener una categoría por slug' })
   @ApiResponse({ status: 200, description: 'Categoría encontrada' })
   async findOne(@Param('slug') slug: string): Promise<Category> {

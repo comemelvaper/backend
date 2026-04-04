@@ -1,10 +1,19 @@
-import { Controller, Get, Param, Query, Logger } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  Logger,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { SiteConfigService } from './site-config.service';
+import { LongCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
 @ApiTags('SiteConfig')
 @Controller('site-config')
+@UseInterceptors(LongCacheControlInterceptor)
 export class SiteConfigController {
   private readonly logger = new Logger(SiteConfigController.name);
 

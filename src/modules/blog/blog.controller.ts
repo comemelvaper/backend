@@ -8,12 +8,14 @@ import {
   Body,
   Query,
   UseGuards,
+  UseInterceptors,
   Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { BlogService } from './blog.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
+import { PublicCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import type {
   PaginationDto,
@@ -31,6 +33,7 @@ export class BlogController {
   constructor(private readonly blogService: BlogService) {}
 
   @Get()
+  @UseInterceptors(PublicCacheControlInterceptor)
   @ApiOperation({ summary: 'Listar artículos publicados (público, paginado)' })
   @ApiResponse({ status: 200, description: 'Lista de artículos publicados' })
   async findPublished(
@@ -50,6 +53,7 @@ export class BlogController {
   }
 
   @Get(':slug')
+  @UseInterceptors(PublicCacheControlInterceptor)
   @ApiOperation({ summary: 'Obtener artículo por slug (público)' })
   @ApiResponse({ status: 200, description: 'Detalle del artículo' })
   async findBySlug(@Param('slug') slug: string): Promise<DbBlogPost> {

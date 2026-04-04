@@ -231,8 +231,6 @@ export class ImagesService {
     const hasTransform = options.width || options.height;
 
     // Only use Supabase Render API for image files with transform params.
-    // Videos and non-image files always use the raw object URL since
-    // the Render API only supports images and does NOT support Range requests.
     if (hasTransform && this.isImageExtension(path)) {
       const params = new URLSearchParams();
       if (options.width) params.set('width', String(options.width));
@@ -243,8 +241,18 @@ export class ImagesService {
         params.set('resize', options.resize);
       }
 
-      if (options.format && options.format !== 'auto') {
-        params.set('format', options.format);
+      // High-end architectural optimization: Auto-detect AVIF/WebP support from headers
+      let targetFormat = options.format ?? 'auto';
+      if (targetFormat === 'auto' && options.acceptHeader) {
+        if (options.acceptHeader.includes('image/avif')) {
+          targetFormat = 'avif';
+        } else if (options.acceptHeader.includes('image/webp')) {
+          targetFormat = 'webp';
+        }
+      }
+
+      if (targetFormat !== 'auto') {
+        params.set('format', targetFormat);
       }
 
       return `${this.supabaseUrl}/storage/v1/render/image/public/${bucket}/${path}?${params.toString()}`;

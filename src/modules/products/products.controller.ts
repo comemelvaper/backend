@@ -121,7 +121,9 @@ export class ProductsController {
 
   @Patch(':id/bestseller')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Marcar o desmarcar producto como bestseller (admin)' })
+  @ApiOperation({
+    summary: 'Marcar o desmarcar producto como bestseller (admin)',
+  })
   @ApiResponse({ status: 200, description: 'Estado de bestseller actualizado' })
   async setBestseller(
     @Param('id') id: string,

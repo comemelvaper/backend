@@ -22,7 +22,9 @@ export class AiSessionService {
     const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('chat_sessions')
-      .select('*')
+      .select(
+        'id, messages, client_name, client_email, notified_admin, created_at, last_activity',
+      )
       .eq('id', sessionId)
       .maybeSingle();
 

@@ -190,8 +190,17 @@ export class CouponsService {
 
   async remove(id: string): Promise<void> {
     const admin = this.supabaseService.getAdminClient();
-    const { error } = await admin.from('coupons').delete().eq('id', id);
 
+    const { data: existing, error: fetchError } = await admin
+      .from('coupons')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchError) throw new InternalServerErrorException(fetchError.message);
+    if (!existing) throw new NotFoundException(`Cupón no encontrado: ${id}`);
+
+    const { error } = await admin.from('coupons').delete().eq('id', id);
     if (error) throw new InternalServerErrorException(error.message);
   }
 }

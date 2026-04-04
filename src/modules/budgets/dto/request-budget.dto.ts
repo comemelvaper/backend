@@ -74,6 +74,9 @@ export class RequestBudgetDto {
     description: 'Fecha deseada para el evento o entrega (YYYY-MM-DD)',
   })
   @IsOptional()
-  @IsDateString({}, { message: 'eventDate debe ser una fecha ISO válida (YYYY-MM-DD)' })
+  @IsDateString(
+    {},
+    { message: 'eventDate debe ser una fecha ISO válida (YYYY-MM-DD)' },
+  )
   eventDate?: string;
 }

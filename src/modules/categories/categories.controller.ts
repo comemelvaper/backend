@@ -65,10 +65,14 @@ export class CategoriesController {
 
   @Post(':id/unlink-products')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Desvincular todos los productos de una categoría (Admin)' })
+  @ApiOperation({
+    summary: 'Desvincular todos los productos de una categoría (Admin)',
+  })
   @ApiResponse({ status: 200, description: 'Productos desvinculados' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async unlinkProducts(@Param('id') id: string): Promise<{ unlinked: number; message: string }> {
+  async unlinkProducts(
+    @Param('id') id: string,
+  ): Promise<{ unlinked: number; message: string }> {
     const { unlinked } = await this.categoriesService.unlinkProducts(id);
     return {
       unlinked,

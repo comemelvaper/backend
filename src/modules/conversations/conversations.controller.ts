@@ -108,6 +108,10 @@ export class ConversationsController {
       req.user.id,
       req.user.profile.role,
     );
-    return { updated, message: updated > 0 ? 'Mensajes marcados como leídos' : 'Sin mensajes nuevos' };
+    return {
+      updated,
+      message:
+        updated > 0 ? 'Mensajes marcados como leídos' : 'Sin mensajes nuevos',
+    };
   }
 }

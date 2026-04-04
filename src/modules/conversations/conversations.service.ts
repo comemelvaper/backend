@@ -253,7 +253,7 @@ export class ConversationsService {
     const client = this.supabaseService.getAdminClient();
     const { count, error } = await client
       .from('conversation_messages')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('sender_role', 'user')
       .eq('read', false);
 

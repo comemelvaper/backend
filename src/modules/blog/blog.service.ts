@@ -108,7 +108,9 @@ export class BlogService {
         );
       }
       if (!data)
-        throw new NotFoundException('El artículo no existe o no está publicado');
+        throw new NotFoundException(
+          'El artículo no existe o no está publicado',
+        );
       return data as DbBlogPost;
     });
   }

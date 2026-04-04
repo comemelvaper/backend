@@ -36,7 +36,11 @@ export class LaunchCampaignDto {
   @IsUUID('4', { each: true })
   companyIds?: string[];
 
-  @ApiPropertyOptional({ description: 'HTML personalizado para el cuerpo del email. Si se omite, se genera con IA.', maxLength: 100000 })
+  @ApiPropertyOptional({
+    description:
+      'HTML personalizado para el cuerpo del email. Si se omite, se genera con IA.',
+    maxLength: 100000,
+  })
   @IsOptional()
   @IsNotEmpty()
   @MaxLength(100000)

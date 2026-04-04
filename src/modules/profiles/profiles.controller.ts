@@ -9,10 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ProfilesService } from './profiles.service';
-import {
-  SupabaseAuthGuard,
-  SoftAuthGuard,
-} from '../auth/guards/auth.guard';
+import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CreateProposalDto } from './dto/create-proposal.dto';
 import { UpdateDesignPreferencesDto } from './dto/update-design-preferences.dto';
@@ -68,13 +65,11 @@ export class ProfilesController {
   }
 
   @Get('me/proposals')
-  @UseGuards(SoftAuthGuard)
   @ApiOperation({ summary: 'Obtener propuestas de diseño del usuario' })
   @ApiResponse({ status: 200, description: 'Propuestas recuperadas' })
   async getMyProposals(
     @Req() req: AuthenticatedRequest,
   ): Promise<DbDesignProposal[]> {
-    if (!req.user) return [];
     return this.profilesService.getProposals(req.user.id);
   }
 

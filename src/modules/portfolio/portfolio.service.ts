@@ -227,7 +227,9 @@ export class PortfolioService {
     fromSync = false,
   ): Promise<number> {
     if (!items || items.length === 0) {
-      this.logger.warn('[saveSyncedItems] Called with 0 items — nothing to save.');
+      this.logger.warn(
+        '[saveSyncedItems] Called with 0 items — nothing to save.',
+      );
       return 0;
     }
 
@@ -282,7 +284,9 @@ export class PortfolioService {
     );
 
     if (newItems.length === 0) {
-      this.logger.log('[saveSyncedItems] All items already exist — nothing to insert.');
+      this.logger.log(
+        '[saveSyncedItems] All items already exist — nothing to insert.',
+      );
       return 0;
     }
 

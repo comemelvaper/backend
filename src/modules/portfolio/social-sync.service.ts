@@ -186,9 +186,7 @@ export class SocialSyncService {
       );
 
       if (!resp.ok) {
-        throw new Error(
-          `Apify run status check failed: HTTP ${resp.status}`,
-        );
+        throw new Error(`Apify run status check failed: HTTP ${resp.status}`);
       }
 
       const body = (await resp.json()) as ApifyRunStatusResponse;
@@ -224,9 +222,7 @@ export class SocialSyncService {
     );
 
     if (!resp.ok) {
-      throw new Error(
-        `Apify dataset fetch failed: HTTP ${resp.status}`,
-      );
+      throw new Error(`Apify dataset fetch failed: HTTP ${resp.status}`);
     }
 
     return (await resp.json()) as T[];
@@ -239,9 +235,7 @@ export class SocialSyncService {
 
     const token = this.config.get<string>('APIFY_TOKEN');
     if (!token) {
-      this.logger.warn(
-        'APIFY_TOKEN env var not set — Instagram sync skipped.',
-      );
+      this.logger.warn('APIFY_TOKEN env var not set — Instagram sync skipped.');
       return {
         unavailable: true,
         code: 'INSTAGRAM_UNAVAILABLE',
@@ -251,7 +245,9 @@ export class SocialSyncService {
     }
 
     this.syncLock = true;
-    this.logger.log(`[Instagram Sync] Starting via Apify actor for @${IG_USERNAME}...`);
+    this.logger.log(
+      `[Instagram Sync] Starting via Apify actor for @${IG_USERNAME}...`,
+    );
 
     try {
       // ── Step 1: Trigger the Apify actor run ────────────────────────────────
@@ -281,15 +277,22 @@ export class SocialSyncService {
 
       const startBody = (await startResp.json()) as ApifyRunResponse;
       const runId = startBody.data.id;
-      this.logger.log(`[Instagram Sync] Apify run started: ${runId}. Polling...`);
+      this.logger.log(
+        `[Instagram Sync] Apify run started: ${runId}. Polling...`,
+      );
 
       // ── Step 2: Poll until finished ────────────────────────────────────────
       const datasetId = await this.pollApifyRun(runId, token);
       this.logger.log(`[Instagram Sync] Run succeeded. Dataset: ${datasetId}`);
 
       // ── Step 3: Fetch results ──────────────────────────────────────────────
-      const items = await this.fetchApifyDataset<ApifyInstagramItem>(datasetId, token);
-      this.logger.log(`[Instagram Sync] ${items.length} raw items fetched from dataset.`);
+      const items = await this.fetchApifyDataset<ApifyInstagramItem>(
+        datasetId,
+        token,
+      );
+      this.logger.log(
+        `[Instagram Sync] ${items.length} raw items fetched from dataset.`,
+      );
 
       // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
       const posts: SyncedPost[] = [];
@@ -307,7 +310,9 @@ export class SocialSyncService {
         const isVideo = item.type === 'Video';
 
         posts.push({
-          title: caption.slice(0, 80).trim() || (isVideo ? 'Video de Instagram' : 'Post de Instagram'),
+          title:
+            caption.slice(0, 80).trim() ||
+            (isVideo ? 'Video de Instagram' : 'Post de Instagram'),
           description: caption.slice(0, 300),
           image_url: imageUrl,
           source: 'instagram',
@@ -318,9 +323,7 @@ export class SocialSyncService {
       this.logger.log(`[Instagram Sync] ${posts.length} posts ready to save.`);
       return posts;
     } catch (error: unknown) {
-      this.logger.warn(
-        `[Instagram Sync] Failed: ${(error as Error).message}`,
-      );
+      this.logger.warn(`[Instagram Sync] Failed: ${(error as Error).message}`);
       return {
         unavailable: true,
         code: 'INSTAGRAM_UNAVAILABLE',
@@ -349,13 +352,13 @@ export class SocialSyncService {
   async syncTikTok(): Promise<SyncedPost[]> {
     const token = this.config.get<string>('APIFY_TOKEN');
     if (!token) {
-      this.logger.warn(
-        'APIFY_TOKEN env var not set — TikTok sync skipped.',
-      );
+      this.logger.warn('APIFY_TOKEN env var not set — TikTok sync skipped.');
       return [];
     }
 
-    this.logger.log(`[TikTok Sync] Starting via Apify actor for @${TT_USERNAME}...`);
+    this.logger.log(
+      `[TikTok Sync] Starting via Apify actor for @${TT_USERNAME}...`,
+    );
 
     try {
       // ── Step 1: Trigger the Apify actor run ────────────────────────────────
@@ -388,8 +391,13 @@ export class SocialSyncService {
       this.logger.log(`[TikTok Sync] Run succeeded. Dataset: ${datasetId}`);
 
       // ── Step 3: Fetch results ──────────────────────────────────────────────
-      const items = await this.fetchApifyDataset<ApifyTikTokItem>(datasetId, token);
-      this.logger.log(`[TikTok Sync] ${items.length} raw items fetched from dataset.`);
+      const items = await this.fetchApifyDataset<ApifyTikTokItem>(
+        datasetId,
+        token,
+      );
+      this.logger.log(
+        `[TikTok Sync] ${items.length} raw items fetched from dataset.`,
+      );
 
       // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
       const posts: SyncedPost[] = [];
@@ -418,7 +426,7 @@ export class SocialSyncService {
           : new Date().toISOString();
 
         void permalink; // stored for potential future use
-        void postedAt;  // stored for potential future use
+        void postedAt; // stored for potential future use
 
         posts.push({
           title: caption.slice(0, 80).trim() || 'Video en TikTok',

@@ -77,7 +77,9 @@ export class AdminPortfolioController {
   }
 
   @Post('instagram/refresh-token')
-  @ApiOperation({ summary: 'Refrescar el token de larga duración de Instagram' })
+  @ApiOperation({
+    summary: 'Refrescar el token de larga duración de Instagram',
+  })
   @ApiResponse({ status: 200, description: 'Token refrescado' })
   async refreshInstagramToken(): Promise<
     InstagramTokenRefreshResult & { message: string }

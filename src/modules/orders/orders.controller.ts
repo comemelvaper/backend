@@ -77,7 +77,10 @@ export class OrdersController {
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedResponse<SanitizedOrder>> {
     if (!req.user) {
-      return { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } };
+      return {
+        data: [],
+        meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+      };
     }
     return this.ordersService.findByUserIdPaginated(req.user.id, pagination);
   }

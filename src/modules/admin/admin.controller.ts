@@ -145,7 +145,9 @@ export class AdminController {
   }
 
   @Get('tags')
-  @ApiOperation({ summary: 'Obtener todos los tags únicos de productos (admin)' })
+  @ApiOperation({
+    summary: 'Obtener todos los tags únicos de productos (admin)',
+  })
   @ApiResponse({ status: 200, description: 'Lista de tags únicos' })
   async getAllTags(): Promise<string[]> {
     return this.adminService.getAllProductTags();
@@ -159,22 +161,36 @@ export class AdminController {
     @Body('tags') tags: string[],
   ): Promise<DbProduct & { message: string }> {
     const product = await this.adminService.updateProductTags(id, tags);
-    return { ...product, message: 'Tags del producto actualizados correctamente' };
+    return {
+      ...product,
+      message: 'Tags del producto actualizados correctamente',
+    };
   }
 
   @Post('tags/batch')
-  @ApiOperation({ summary: 'Actualizar tags en múltiples productos (add|remove|replace)' })
-  @ApiResponse({ status: 200, description: 'Cantidad de productos actualizados' })
+  @ApiOperation({
+    summary: 'Actualizar tags en múltiples productos (add|remove|replace)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cantidad de productos actualizados',
+  })
   async batchUpdateTags(
     @Body() dto: BatchUpdateTagsDto,
   ): Promise<{ updated: number }> {
-    return this.adminService.batchUpdateTags(dto.productIds, dto.tags, dto.mode);
+    return this.adminService.batchUpdateTags(
+      dto.productIds,
+      dto.tags,
+      dto.mode,
+    );
   }
 
   @Post('upload')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Subir imagen al bucket (máx 2MB, JPEG/PNG/WebP/AVIF)' })
+  @ApiOperation({
+    summary: 'Subir imagen al bucket (máx 2MB, JPEG/PNG/WebP/AVIF)',
+  })
   async uploadFile(
     @UploadedFile(
       new ParseFilePipe({
@@ -194,7 +210,10 @@ export class AdminController {
   @Post('upload-multiple')
   @UseInterceptors(FilesInterceptor('files', 10))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Subir múltiples imágenes al bucket (máx 10 × 2MB, JPEG/PNG/WebP/AVIF)' })
+  @ApiOperation({
+    summary:
+      'Subir múltiples imágenes al bucket (máx 10 × 2MB, JPEG/PNG/WebP/AVIF)',
+  })
   async uploadFiles(
     @UploadedFiles(
       new ParseFilePipe({
@@ -214,7 +233,9 @@ export class AdminController {
   @Post('upload/events')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Subir imagen para evento (máx 10MB, JPEG/PNG/WebP/AVIF)' })
+  @ApiOperation({
+    summary: 'Subir imagen para evento (máx 10MB, JPEG/PNG/WebP/AVIF)',
+  })
   async uploadEventFile(
     @UploadedFile(
       new ParseFilePipe({

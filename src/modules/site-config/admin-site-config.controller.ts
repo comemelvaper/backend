@@ -22,27 +22,47 @@ export class AdminSiteConfigController {
   constructor(private readonly siteConfigService: SiteConfigService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Listar todas las configuraciones del sitio (admin)' })
-  @ApiResponse({ status: 200, description: 'Lista completa de configuraciones' })
+  @ApiOperation({
+    summary: 'Listar todas las configuraciones del sitio (admin)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista completa de configuraciones',
+  })
   async getAll(): Promise<Record<string, string>> {
     const configs = await this.siteConfigService.getAllConfig();
-    return Object.fromEntries(configs.map(c => [c.key, c.value]));
+    return Object.fromEntries(configs.map((c) => [c.key, c.value]));
   }
 
   @Put('batch')
-  @ApiOperation({ summary: 'Guardar múltiples configuraciones en una sola petición (admin)' })
-  @ApiBody({ schema: { type: 'object', additionalProperties: { type: 'string' } } })
+  @ApiOperation({
+    summary: 'Guardar múltiples configuraciones en una sola petición (admin)',
+  })
+  @ApiBody({
+    schema: { type: 'object', additionalProperties: { type: 'string' } },
+  })
   @ApiResponse({ status: 200, description: 'Configuraciones guardadas' })
   async upsertBatch(
     @Body() entries: Record<string, string>,
   ): Promise<{ saved: number; message: string }> {
     const saved = await this.siteConfigService.setConfigBatch(entries);
-    return { saved, message: `${saved} configuración${saved !== 1 ? 'es' : ''} guardada${saved !== 1 ? 's' : ''} correctamente` };
+    return {
+      saved,
+      message: `${saved} configuración${saved !== 1 ? 'es' : ''} guardada${saved !== 1 ? 's' : ''} correctamente`,
+    };
   }
 
   @Put(':key')
-  @ApiOperation({ summary: 'Crear o actualizar una configuración del sitio (admin)' })
-  @ApiBody({ schema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] } })
+  @ApiOperation({
+    summary: 'Crear o actualizar una configuración del sitio (admin)',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { value: { type: 'string' } },
+      required: ['value'],
+    },
+  })
   @ApiResponse({ status: 200, description: 'Configuración actualizada' })
   async upsert(
     @Param('key') key: string,

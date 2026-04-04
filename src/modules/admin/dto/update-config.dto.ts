@@ -8,6 +8,8 @@ export class UpdateConfigDto {
   })
   @IsString()
   @IsNotEmpty()
-  @MaxLength(2000, { message: 'El valor de configuración no puede superar los 2000 caracteres' })
+  @MaxLength(2000, {
+    message: 'El valor de configuración no puede superar los 2000 caracteres',
+  })
   value: string;
 }

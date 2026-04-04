@@ -20,10 +20,7 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { ChatDto } from './dto/chat.dto';
-import {
-  SoftAuthGuard,
-  SupabaseAuthGuard,
-} from '../auth/guards/auth.guard';
+import { SoftAuthGuard, SupabaseAuthGuard } from '../auth/guards/auth.guard';
 
 interface WhatsAppRawBodyRequest {
   rawBody?: Buffer;

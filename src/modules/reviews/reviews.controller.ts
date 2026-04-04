@@ -70,7 +70,10 @@ export class ReviewsController {
     @Req() req: AuthenticatedRequest,
   ): Promise<ProductReview & { message: string }> {
     const review = await this.reviewsService.createReview(req.user.id, dto);
-    return { ...review, message: '¡Reseña enviada! Será revisada antes de publicarse.' };
+    return {
+      ...review,
+      message: '¡Reseña enviada! Será revisada antes de publicarse.',
+    };
   }
 
   /**
@@ -116,7 +119,9 @@ export class AdminReviewsController {
   @Put(':id/approve')
   @ApiOperation({ summary: '[Admin] Aprobar una reseña' })
   @ApiResponse({ status: 200, description: 'Reseña aprobada' })
-  async approveReview(@Param('id') id: string): Promise<ProductReview & { message: string }> {
+  async approveReview(
+    @Param('id') id: string,
+  ): Promise<ProductReview & { message: string }> {
     const review = await this.reviewsService.approveReview(id);
     return { ...review, message: 'Reseña aprobada y publicada' };
   }

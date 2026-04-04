@@ -25,13 +25,22 @@ export class SiteConfigController {
   }
 
   @Get('batch')
-  @ApiOperation({ summary: 'Obtener múltiples configuraciones en una sola llamada' })
-  @ApiQuery({ name: 'keys', description: 'Claves separadas por coma', example: 'theme_text,theme_accent,background_image' })
+  @ApiOperation({
+    summary: 'Obtener múltiples configuraciones en una sola llamada',
+  })
+  @ApiQuery({
+    name: 'keys',
+    description: 'Claves separadas por coma',
+    example: 'theme_text,theme_accent,background_image',
+  })
   @ApiResponse({ status: 200, description: 'Mapa de clave → valor' })
   async getBatch(
     @Query('keys') keys: string,
   ): Promise<Record<string, string | null>> {
-    const keyList = (keys ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+    const keyList = (keys ?? '')
+      .split(',')
+      .map((k) => k.trim())
+      .filter(Boolean);
     try {
       return await this.siteConfigService.getConfigBatch(keyList);
     } catch (err: unknown) {

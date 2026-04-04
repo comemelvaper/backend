@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
@@ -149,21 +153,30 @@ export class SiteConfigService {
       const client = this.supabase.getAdminClient();
       const { data, error } = await client
         .from('site_config')
-        .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+        .upsert(
+          { key, value, updated_at: new Date().toISOString() },
+          { onConflict: 'key' },
+        )
         .select('key, value, updated_at')
         .single();
 
       if (error) {
         this.logger.error(`Error upserting config (${key}): ${error.message}`);
-        throw new InternalServerErrorException(`Error al guardar configuración: ${error.message}`);
+        throw new InternalServerErrorException(
+          `Error al guardar configuración: ${error.message}`,
+        );
       }
 
       this.invalidateCache(key);
       return data as DbSiteConfig;
     } catch (err: unknown) {
       if (err instanceof InternalServerErrorException) throw err;
-      this.logger.error(`Unexpected error setting config (${key}): ${(err as Error).message}`);
-      throw new InternalServerErrorException('Error inesperado al guardar configuración');
+      this.logger.error(
+        `Unexpected error setting config (${key}): ${(err as Error).message}`,
+      );
+      throw new InternalServerErrorException(
+        'Error inesperado al guardar configuración',
+      );
     }
   }
 
@@ -184,7 +197,9 @@ export class SiteConfigService {
 
       if (error) {
         this.logger.error(`Error in setConfigBatch: ${error.message}`);
-        throw new InternalServerErrorException(`Error al guardar configuraciones: ${error.message}`);
+        throw new InternalServerErrorException(
+          `Error al guardar configuraciones: ${error.message}`,
+        );
       }
 
       // Invalidate cache for all updated keys
@@ -196,8 +211,12 @@ export class SiteConfigService {
       return rows.length;
     } catch (err: unknown) {
       if (err instanceof InternalServerErrorException) throw err;
-      this.logger.error(`Unexpected error in setConfigBatch: ${(err as Error).message}`);
-      throw new InternalServerErrorException('Error inesperado al guardar configuraciones');
+      this.logger.error(
+        `Unexpected error in setConfigBatch: ${(err as Error).message}`,
+      );
+      throw new InternalServerErrorException(
+        'Error inesperado al guardar configuraciones',
+      );
     }
   }
 
@@ -211,14 +230,20 @@ export class SiteConfigService {
 
       if (error) {
         this.logger.error(`Error deleting config (${key}): ${error.message}`);
-        throw new InternalServerErrorException(`Error al eliminar configuración: ${error.message}`);
+        throw new InternalServerErrorException(
+          `Error al eliminar configuración: ${error.message}`,
+        );
       }
 
       this.invalidateCache(key);
     } catch (err: unknown) {
       if (err instanceof InternalServerErrorException) throw err;
-      this.logger.error(`Unexpected error deleting config (${key}): ${(err as Error).message}`);
-      throw new InternalServerErrorException('Error inesperado al eliminar configuración');
+      this.logger.error(
+        `Unexpected error deleting config (${key}): ${(err as Error).message}`,
+      );
+      throw new InternalServerErrorException(
+        'Error inesperado al eliminar configuración',
+      );
     }
   }
 

@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CouponsService } from './coupons.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
@@ -49,6 +50,7 @@ export class CouponsController {
   }
 
   @Get('validate/:code')
+  @Throttle({ short: { ttl: 60000, limit: 10 } })
   @ApiOperation({ summary: 'Validate a coupon code for use' })
   @ApiResponse({ status: 200, description: 'Coupon is valid' })
   @ApiResponse({ status: 400, description: 'Coupon is invalid' })

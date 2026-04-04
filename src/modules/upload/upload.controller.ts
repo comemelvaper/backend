@@ -88,7 +88,8 @@ export class UploadController {
     files: Express.Multer.File[],
   ): Promise<string[]> {
     const defaultFiles = files || [];
-    if (defaultFiles.length === 0) throw new BadRequestException('Se requiere al menos una foto');
+    if (defaultFiles.length === 0)
+      throw new BadRequestException('Se requiere al menos una foto');
     return this.uploadService.uploadReviewPhotos(defaultFiles);
   }
 }

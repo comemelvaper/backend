@@ -41,8 +41,8 @@ import { StructuredLoggerService } from './common/services/logger.service';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([
-      { name: 'short', ttl: 60000, limit: 20 },
-      { name: 'long', ttl: 900000, limit: 100 },
+      { name: 'short', ttl: 60000, limit: 120 },
+      { name: 'long', ttl: 900000, limit: 1000 },
     ]),
     ScheduleModule.forRoot(),
     SupabaseModule,

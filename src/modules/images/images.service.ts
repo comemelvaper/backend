@@ -165,7 +165,10 @@ export class ImagesService {
       if (options.width) params.set('width', String(options.width));
       if (options.height) params.set('height', String(options.height));
       params.set('quality', String(options.quality ?? 80));
-      params.set('resize', options.resize ?? 'cover');
+
+      if (options.resize) {
+        params.set('resize', options.resize);
+      }
 
       if (options.format && options.format !== 'auto') {
         params.set('format', options.format);

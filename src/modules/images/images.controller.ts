@@ -6,8 +6,6 @@ import {
   Res,
   Headers,
   Logger,
-  ParseIntPipe,
-  Optional,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -24,7 +22,9 @@ export class ImagesController {
   constructor(private readonly imagesService: ImagesService) {}
 
   @Get(':bucket/*path')
-  @ApiOperation({ summary: 'Proxy and optionally transform a Supabase image or video' })
+  @ApiOperation({
+    summary: 'Proxy and optionally transform a Supabase image or video',
+  })
   @ApiParam({ name: 'bucket', description: 'Storage bucket name' })
   @ApiQuery({ name: 'w', required: false, description: 'Width in pixels' })
   @ApiQuery({ name: 'h', required: false, description: 'Height in pixels' })
@@ -74,24 +74,34 @@ export class ImagesController {
       res!.status(400).json({ message: 'Width must be between 1 and 4096' });
       return;
     }
-    if (height !== undefined && (isNaN(height) || height < 1 || height > 4096)) {
+    if (
+      height !== undefined &&
+      (isNaN(height) || height < 1 || height > 4096)
+    ) {
       res!.status(400).json({ message: 'Height must be between 1 and 4096' });
       return;
     }
-    if (quality !== undefined && (isNaN(quality) || quality < 1 || quality > 100)) {
+    if (
+      quality !== undefined &&
+      (isNaN(quality) || quality < 1 || quality > 100)
+    ) {
       res!.status(400).json({ message: 'Quality must be between 1 and 100' });
       return;
     }
 
-    const result = await this.imagesService.getMediaStream(bucket, sanitizedPath, {
-      width,
-      height,
-      quality,
-      format: f ?? 'auto',
-      resize: resize ?? 'cover',
-      acceptHeader,
-      rangeHeader,
-    });
+    const result = await this.imagesService.getMediaStream(
+      bucket,
+      sanitizedPath,
+      {
+        width,
+        height,
+        quality,
+        format: f ?? 'auto',
+        resize,
+        acceptHeader,
+        rangeHeader,
+      },
+    );
 
     // Conditional request: ETag match → 304
     const etag = result.headers.get('etag');
@@ -105,10 +115,7 @@ export class ImagesController {
 
     // Set cache headers — videos get shorter TTL (larger, updated more often)
     if (isVideo) {
-      res!.set(
-        'Cache-Control',
-        'public, max-age=86400, s-maxage=604800',
-      );
+      res!.set('Cache-Control', 'public, max-age=86400, s-maxage=604800');
       res!.set('Content-Disposition', 'inline');
     } else {
       res!.set(
@@ -139,7 +146,10 @@ export class ImagesController {
     }
 
     // Stream the response body — convert Web ReadableStream to Node Readable
-    const nodeStream = Readable.fromWeb(result.body as any);
+    // result.body is a ReadableStream from fetch (Web API)
+    const nodeStream = Readable.fromWeb(
+      result.body as import('stream/web').ReadableStream,
+    );
     nodeStream.pipe(res!);
   }
 }

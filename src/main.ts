@@ -25,12 +25,14 @@ async function bootstrap(): Promise<void> {
   });
 
   // 1. Compresión (skip media proxy — images/videos are already compressed)
-  app.use(compression({
-    filter: (req, res) => {
-      if (req.url?.startsWith('/images/')) return false;
-      return compression.filter(req, res);
-    },
-  }));
+  app.use(
+    compression({
+      filter: (req, res) => {
+        if (req.url?.startsWith('/images/')) return false;
+        return compression.filter(req, res);
+      },
+    }),
+  );
 
   // 2. Request size limits (before other body parsers, compatible with rawBody for Stripe webhook)
   app.use(json({ limit: '10mb' }));

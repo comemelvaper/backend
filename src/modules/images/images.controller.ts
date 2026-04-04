@@ -47,7 +47,7 @@ export class ImagesController {
   })
   async getMedia(
     @Param('bucket') bucket: string,
-    @Param('path') path: string,
+    @Param('path') path: string | string[],
     @Query('w') w?: string,
     @Query('h') h?: string,
     @Query('q') q?: string,
@@ -58,8 +58,9 @@ export class ImagesController {
     @Headers('range') rangeHeader?: string,
     @Res() res?: Response,
   ): Promise<void> {
-    // NestJS wildcard params may include a leading slash — strip it
-    const sanitizedPath = path.startsWith('/') ? path.slice(1) : path;
+    // path-to-regexp v8 returns *path as an array of segments — join them
+    const rawPath = Array.isArray(path) ? path.join('/') : path;
+    const sanitizedPath = rawPath.startsWith('/') ? rawPath.slice(1) : rawPath;
 
     // Validate inputs
     this.imagesService.validateBucket(bucket);

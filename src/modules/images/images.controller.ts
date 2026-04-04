@@ -58,9 +58,12 @@ export class ImagesController {
     @Headers('range') rangeHeader?: string,
     @Res() res?: Response,
   ): Promise<void> {
+    // NestJS wildcard params may include a leading slash — strip it
+    const sanitizedPath = path.startsWith('/') ? path.slice(1) : path;
+
     // Validate inputs
     this.imagesService.validateBucket(bucket);
-    this.imagesService.validatePath(path);
+    this.imagesService.validatePath(sanitizedPath);
 
     const width = w ? parseInt(w, 10) : undefined;
     const height = h ? parseInt(h, 10) : undefined;
@@ -79,7 +82,7 @@ export class ImagesController {
       return;
     }
 
-    const result = await this.imagesService.getMediaStream(bucket, path, {
+    const result = await this.imagesService.getMediaStream(bucket, sanitizedPath, {
       width,
       height,
       quality,

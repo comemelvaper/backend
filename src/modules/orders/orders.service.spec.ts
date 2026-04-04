@@ -31,6 +31,7 @@ describe('OrdersService', () => {
       range: jest.fn().mockResolvedValue({ data: [], error: null }),
       single: jest.fn().mockResolvedValue({ data: null, error: null }),
       maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+      rpc: jest.fn().mockResolvedValue({ error: null }),
       storage: {
         from: jest.fn().mockReturnValue({
           upload: jest.fn().mockResolvedValue({ error: null }),
@@ -60,6 +61,8 @@ describe('OrdersService', () => {
       sendOrderShipped: jest.fn().mockResolvedValue(undefined),
       sendOrderDelivered: jest.fn().mockResolvedValue(undefined),
       sendAdminNotification: jest.fn().mockResolvedValue(undefined),
+      sendAdminNewOrder: jest.fn().mockResolvedValue(undefined),
+      sendPaymentFailed: jest.fn().mockResolvedValue(undefined),
     };
 
     mockPdfService = {
@@ -144,6 +147,7 @@ describe('OrdersService', () => {
             insert: jest.fn().mockResolvedValue({ error: null }),
           };
         }),
+        rpc: jest.fn().mockResolvedValue({ error: null }),
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
@@ -221,6 +225,7 @@ describe('OrdersService', () => {
             insert: jest.fn().mockResolvedValue({ error: null }),
           };
         }),
+        rpc: jest.fn().mockResolvedValue({ error: null }),
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 

@@ -453,6 +453,16 @@ export class OrdersService {
         emailItems,
       )
       .catch((e) => this.logger.error(`Email error: ${e}`));
+
+    // Notify admin of new paid order
+    this.notificationsService
+      .sendAdminNewOrder(
+        order.full_name,
+        order.id,
+        order.total_amount,
+        emailItems,
+      )
+      .catch((e) => this.logger.error(`Admin notification error: ${e}`));
   }
 
   async handlePaymentFailure(paymentIntentId: string): Promise<void> {
@@ -460,7 +470,7 @@ export class OrdersService {
 
     const { data: order, error } = await client
       .from('orders')
-      .select('id, status')
+      .select('id, status, email, full_name')
       .eq('payment_intent_id', paymentIntentId)
       .single();
 
@@ -479,6 +489,11 @@ export class OrdersService {
     this.logger.error(
       `Payment failed: orderId=${order.id}, paymentIntent=${paymentIntentId}`,
     );
+
+    // Notify customer of the failed payment
+    this.notificationsService
+      .sendPaymentFailed(order.email, order.full_name, order.id)
+      .catch((e) => this.logger.error(`Payment-failed email error: ${e}`));
   }
 
   /**

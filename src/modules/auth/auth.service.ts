@@ -430,8 +430,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Valida un token de Supabase OAuth (Google/Apple) y devuelve sesión + perfil.
-   * El perfil ya fue creado por el trigger handle_new_user en Supabase.
-   * Este método solo valida el token y obtiene los datos para setear la cookie.
+   * El perfil normalmente ya existe por el trigger handle_new_user en Supabase.
+   * Si por alguna razón el trigger falló, creamos el perfil aquí como fallback.
    */
   async socialSignIn(accessToken: string): Promise<AuthResult> {
     const client = this.supabaseService.getClient();
@@ -443,10 +443,44 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     }
 
     const user = data.user;
+    const adminClient = this.supabaseService.getAdminClient();
+
+    // Check if profile exists; if not, upsert a fallback (trigger may have failed)
+    const { data: existingProfile } = await adminClient
+      .from('profiles')
+      .select('id')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (!existingProfile) {
+      this.logger.warn(
+        `Social login: no profile found for ${user.id}, creating fallback profile`,
+      );
+      const fullName =
+        (user.user_metadata?.['full_name'] as string | undefined) ??
+        (user.user_metadata?.['name'] as string | undefined) ??
+        user.email ??
+        'Usuario';
+      const { error: upsertError } = await adminClient.from('profiles').insert({
+        id: user.id,
+        email: user.email,
+        full_name: fullName,
+        role: 'user',
+      });
+      if (upsertError) {
+        this.logger.error(
+          `Failed to create fallback profile for ${user.id}: ${upsertError.message}`,
+        );
+        throw new InternalServerErrorException(
+          'Error al crear el perfil de usuario',
+        );
+      }
+    }
+
     const profile = await this.getUserProfile(user.id);
 
     this.logger.log(
-      `Social login exitoso para: ${user.email} (${user.app_metadata?.provider})`,
+      `Social login exitoso para: ${user.email} (${user.app_metadata?.['provider']})`,
     );
 
     return {

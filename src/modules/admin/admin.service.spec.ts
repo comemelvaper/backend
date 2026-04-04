@@ -55,7 +55,10 @@ describe('AdminService', () => {
               data: { user: { email: 'a@test.com' } },
               error: null,
             }),
-            listUsers: jest.fn(),
+            listUsers: jest.fn().mockResolvedValue({
+              data: { users: [{ id: 'u1', email: 'a@test.com' }] },
+              error: null,
+            }),
           },
         },
         from: jest.fn().mockReturnValue({
@@ -108,6 +111,10 @@ describe('AdminService', () => {
             getUserById: jest.fn().mockResolvedValue({
               data: { user: null },
               error: { message: 'Not found' },
+            }),
+            listUsers: jest.fn().mockResolvedValue({
+              data: { users: [] },
+              error: null,
             }),
           },
         },

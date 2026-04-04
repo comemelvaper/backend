@@ -517,6 +517,59 @@ export const EmailTemplates = {
     };
   },
 
+  adminNewOrder(
+    clientName: string,
+    orderId: string,
+    total: number,
+    items: { name: string; quantity: number; price: number }[],
+  ): { subject: string; html: string } {
+    const itemList = items
+      .map(
+        (i) =>
+          `<li style="margin:4px 0;font-size:14px;color:#334155;">${i.name} × ${i.quantity} — ${i.price.toFixed(2)} €</li>`,
+      )
+      .join('');
+    return {
+      subject: `Nuevo pedido #${orderId.slice(0, 8)} de ${clientName}`,
+      html: baseTemplate(
+        `
+        ${sectionTitle('Nuevo pedido recibido!')}
+        ${infoBox(`
+          <p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Cliente</strong><br><span style="font-size:16px;font-weight:700;color:#0f172a;">${clientName}</span></p>
+          <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${orderId.slice(0, 8).toUpperCase()}</span></p>
+          <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Total</strong><br><span style="font-size:18px;font-weight:900;color:#0f172a;">${total.toFixed(2)} €</span></p>
+        `)}
+        <ul style="padding-left:20px;margin:16px 0;">${itemList}</ul>
+        <div style="text-align:center;margin:28px 0;">
+          ${ctaButton('Gestionar Pedido', SITE_URL + '/admin')}
+        </div>
+      `,
+        'Panel de Administración',
+      ),
+    };
+  },
+
+  paymentFailed(
+    name: string,
+    orderId: string,
+  ): { subject: string; html: string } {
+    return {
+      subject: `Problema con tu pago #${orderId.slice(0, 8)}`,
+      html: baseTemplate(
+        `
+        ${sectionTitle(`Hola ${name}, hubo un problema con tu pago`)}
+        ${bodyText(`Tu pedido <strong>#${orderId.slice(0, 8)}</strong> no pudo procesarse porque el pago fue rechazado.`)}
+        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;">Esto puede ocurrir por saldo insuficiente, datos incorrectos de la tarjeta o una restricción de tu banco. <strong>Tu pedido sigue guardado</strong> y podés intentarlo de nuevo.</p>`)}
+        ${bodyText('Si el problema persiste, escribime y lo resolvemos juntos.')}
+        <div style="text-align:center;margin:32px 0;">
+          ${ctaButton('Reintentar el Pago', SITE_URL + '/profile')}
+        </div>
+      `,
+        'Problema con el pago',
+      ),
+    };
+  },
+
   productUpdateNotification(
     subscriberName: string,
     productName: string,

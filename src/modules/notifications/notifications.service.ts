@@ -166,6 +166,45 @@ export class NotificationsService {
     */
   }
 
+  async sendAdminNewOrder(
+    clientName: string,
+    orderId: string,
+    total: number,
+    items: { name: string; quantity: number; price: number }[],
+  ): Promise<void> {
+    const emails = await this.getAdminEmails();
+    if (emails.length === 0) {
+      this.logger.warn(
+        'sendAdminNewOrder: no admin emails configured — skipping',
+      );
+      return;
+    }
+    const { subject, html } = EmailTemplates.adminNewOrder(
+      clientName,
+      orderId,
+      total,
+      items,
+    );
+    for (const email of emails) {
+      this.logger.log(
+        `Encolando notificación de nuevo pedido para admin: ${email}`,
+      );
+      await this.emailQueue.enqueue(email, subject, html);
+    }
+  }
+
+  async sendPaymentFailed(
+    email: string,
+    name: string,
+    orderId: string,
+  ): Promise<void> {
+    this.logger.log(
+      `Encolando email de pago fallido ${orderId} para: ${email}`,
+    );
+    const { subject, html } = EmailTemplates.paymentFailed(name, orderId);
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
   async sendOrderConfirmationWithPdf(
     email: string,
     name: string,

@@ -71,22 +71,22 @@ export class AdminService {
    * Vista 360 del Cliente: Consolida toda la actividad del usuario.
    * Diseñado para alta carga mediante queries optimizadas.
    */
-  async getCustomerHistory(search: string): Promise<CustomerHistoryResponse> {
+  async getCustomerHistory(userId: string): Promise<CustomerHistoryResponse> {
     const client = this.supabaseService.getAdminClient();
 
-    // 1. Buscar el perfil por email o nombre
-    const { data: profiles, error: pError } = await client
+    // 1. Buscar el perfil por UUID del usuario
+    const { data: profile, error: pError } = await client
       .from('profiles')
       .select(
         'id, full_name, email, phone, address, role, two_factor_enabled, created_at, updated_at',
       )
-      .or(`email.ilike.%${search}%,full_name.ilike.%${search}%`);
+      .eq('id', userId)
+      .maybeSingle();
 
     if (pError) throw new InternalServerErrorException(pError.message);
-    if (!profiles || profiles.length === 0)
-      throw new NotFoundException('Cliente no encontrado');
+    if (!profile) throw new NotFoundException('Cliente no encontrado');
 
-    const customer = profiles[0] as DbProfile;
+    const customer = profile as DbProfile;
 
     // 2. Cargar Pedidos y Presupuestos en paralelo para máxima velocidad (Promise.all)
     const [ordersRes, budgetsRes] = await Promise.all([
@@ -154,7 +154,7 @@ export class AdminService {
       return {
         id: authUser.id,
         email: authUser.email ?? '',
-        full_name: profile?.full_name ?? null,
+        full_name: profile?.full_name ?? '',
         phone: profile?.phone ?? '',
         address: profile?.address ?? null,
         avatar_url: profile?.avatar_url ?? null,
@@ -304,11 +304,11 @@ export class AdminService {
           .neq('status', 'cancelled'),
         client
           .from('work_entries')
-          .select('*', { count: 'exact', head: true })
+          .select('id', { count: 'exact', head: true })
           .eq('status', 'pending'),
         client
           .from('orders')
-          .select('*', { count: 'exact', head: true })
+          .select('id', { count: 'exact', head: true })
           .eq('status', 'pending'),
       ]);
 
@@ -346,25 +346,34 @@ export class AdminService {
 
     if (error) {
       // Fallback: fetch all tags arrays and flatten in JS
-      this.logger.warn(`rpc get_distinct_product_tags failed (${error.message}), falling back to JS flatten`);
+      this.logger.warn(
+        `rpc get_distinct_product_tags failed (${error.message}), falling back to JS flatten`,
+      );
       const { data: products, error: pErr } = await client
         .from('products')
         .select('tags');
       if (pErr) throw new InternalServerErrorException(pErr.message);
-      const all = (products ?? []).flatMap((p: { tags: string[] }) => p.tags ?? []);
+      const all = (products ?? []).flatMap(
+        (p: { tags: string[] }) => p.tags ?? [],
+      );
       return [...new Set(all)].sort();
     }
 
     return ((data ?? []) as Array<{ tag: string }>).map((r) => r.tag);
   }
 
-  async updateProductTags(productId: string, tags: string[]): Promise<DbProduct> {
+  async updateProductTags(
+    productId: string,
+    tags: string[],
+  ): Promise<DbProduct> {
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('products')
       .update({ tags, updated_at: new Date().toISOString() })
       .eq('id', productId)
-      .select()
+      .select(
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
+      )
       .single();
 
     if (error) throw new InternalServerErrorException(error.message);
@@ -419,7 +428,10 @@ export class AdminService {
   /**
    * Sube una imagen al bucket de productos usando el rol de administrador.
    */
-  async uploadImage(file: Express.Multer.File, folder = 'products'): Promise<string> {
+  async uploadImage(
+    file: Express.Multer.File,
+    folder = 'products',
+  ): Promise<string> {
     const client = this.supabaseService.getAdminClient();
     const ext = file.originalname.split('.').pop() ?? 'bin';
     const fileName = `${crypto.randomUUID()}-${Date.now()}.${ext}`;
@@ -446,7 +458,10 @@ export class AdminService {
   /**
    * Sube múltiples imágenes al bucket en paralelo.
    */
-  async uploadImages(files: Express.Multer.File[], folder = 'products'): Promise<string[]> {
+  async uploadImages(
+    files: Express.Multer.File[],
+    folder = 'products',
+  ): Promise<string[]> {
     if (!files || files.length === 0) return [];
 
     // Subir en paralelo para optimizar tiempo

@@ -13,7 +13,7 @@ export interface DbDesignPreferences {
 
 export interface DbProfile {
   id: string;
-  full_name: string | null;
+  full_name: string; // NOT NULL DEFAULT '' (20260330000000)
   email: string;
   phone: string;
   address: string | null;
@@ -44,13 +44,13 @@ export interface DbOrderAddress {
 
 export interface DbOrder {
   id: string;
-  user_id: string;
+  user_id: string | null; // nullable: guest checkout (user_id IS NULL)
   full_name: string;
   email: string;
   phone: string;
   address: string;
   total_amount: number;
-  discount_amount: number;
+  discount_amount: number; // NOT NULL DEFAULT 0 (20260402800000)
   coupon_code?: string;
   billing_address?: DbOrderAddress;
   shipping_address?: DbOrderAddress;
@@ -66,7 +66,7 @@ export interface DbOrder {
   payment_intent_id?: string;
   tracking_number?: string;
   invoice_pdf_url?: string;
-  updated_at?: string;
+  updated_at: string; // NOT NULL DEFAULT now() (20260330000000)
   created_at: string;
 }
 
@@ -108,16 +108,16 @@ export interface DbProduct {
   id: string;
   name: string;
   slug: string;
-  description: string;
+  description: string; // NOT NULL DEFAULT '' (20260330000000)
   price: number;
   category: string;
-  images: string[];
-  stock: number;
+  images: string[]; // NOT NULL DEFAULT '{}' (20260330000000)
+  stock: number; // NOT NULL DEFAULT 0 (20260404050000)
   featured: boolean;
   is_bestseller: boolean;
-  tags: string[];
+  tags: string[]; // NOT NULL DEFAULT '{}' (20260404020000)
   created_at: string;
-  updated_at?: string;
+  updated_at: string; // NOT NULL DEFAULT now() (20260403000000)
   avg_rating?: number;
   review_count?: number;
 }
@@ -135,7 +135,7 @@ export interface DbCategory {
   id: string;
   name: string;
   slug: string;
-  description: string | null;
+  description: string; // NOT NULL DEFAULT '' (20260403000000)
   image_url: string | null;
   background_image_url: string | null;
   created_at: string;
@@ -296,13 +296,38 @@ export interface DbLoginAttempt {
 
 export interface DbWorkEntry {
   id: string;
-  title: string;
-  client_name: string;
-  total_amount: number;
-  status: string;
-  created_at: string;
-  updated_at: string;
-  user_id: string;
+  client_name: string; // NOT NULL
+  client_email: string | null;
+  client_phone: string | null;
+  is_registered: boolean;
+  registered_user_id: string | null;
+  title: string | null;
+  description: string | null;
+  materials_needed: string | null;
+  materials_arrived: boolean; // NOT NULL DEFAULT false (20260402950000)
+  materials_cost: number; // NOT NULL DEFAULT 0 (20260402950000)
+  total_price: number; // NOT NULL DEFAULT 0 (20260402950000)
+  is_paid: boolean; // NOT NULL DEFAULT false (20260402950000)
+  payment_method: string | null;
+  payment_date: string | null;
+  delivery_method: string | null;
+  delivery_date: string | null;
+  tracking_number: string | null;
+  is_delivered: boolean; // NOT NULL DEFAULT false (20260402950000)
+  priority: 'low' | 'normal' | 'high' | 'urgent'; // NOT NULL (20260402950000)
+  status:
+    | 'pending'
+    | 'in_progress'
+    | 'waiting_materials'
+    | 'production'
+    | 'ready'
+    | 'delivered'
+    | 'cancelled'; // NOT NULL (20260402950000)
+  is_completed: boolean; // NOT NULL DEFAULT false (20260402950000)
+  completed_at: string | null;
+  notes: string | null;
+  created_at: string; // NOT NULL DEFAULT now() (20260402950000)
+  updated_at: string; // NOT NULL DEFAULT now() (20260402950000)
 }
 
 export interface DbWorkEntryItem {
@@ -315,41 +340,51 @@ export interface DbWorkEntryItem {
 }
 
 export interface DbChatSession {
-  id: string;
-  user_id: string | null;
-  created_at: string;
-  updated_at: string;
-  metadata: Record<string, unknown> | null;
+  id: string; // text PK — session key from frontend
+  user_id: string | null; // nullable UUID FK to auth.users (added 20260404060000)
+  messages: unknown[]; // NOT NULL DEFAULT '[]' jsonb array (20260402950000)
+  client_name: string | null;
+  client_email: string | null;
+  notified_admin: boolean; // NOT NULL DEFAULT false (20260402950000)
+  created_at: string; // NOT NULL DEFAULT now() (20260402950000)
+  last_activity: string; // NOT NULL DEFAULT now() (20260402950000)
 }
 
 export interface DbAuditLog {
   id: string;
-  user_id: string;
+  user_id: string | null; // nullable FK (20260319000001)
   action: string;
-  table_name: string;
-  record_id: string;
+  entity_type: string; // was table_name — renamed in 20260319000001
+  entity_id: string | null; // was record_id — nullable UUID
   old_data: unknown | null;
   new_data: unknown | null;
-  created_at: string;
+  created_at: string; // NOT NULL DEFAULT now() (20260403000000)
 }
 
 export interface DbEmailQueue {
   id: string;
   to_email: string;
   subject: string;
-  body: string;
-  status: 'pending' | 'sent' | 'failed';
-  attempts: number;
-  created_at: string;
+  html: string; // was `body` — actual DB column is `html` (20260319000002)
+  status: 'pending' | 'sent' | 'failed' | 'cancelled';
+  retry_count: number; // was `attempts` — actual DB column is `retry_count`; NOT NULL DEFAULT 0 (20260403000000)
+  max_retries: number; // NOT NULL DEFAULT 3 (20260403000000)
+  error: string | null; // DB column `error` for last error message
+  next_retry_at: string | null;
+  updated_at: string; // NOT NULL DEFAULT now() (20260403000000)
+  created_at: string; // NOT NULL DEFAULT now() (20260403000000)
   sent_at: string | null;
 }
 
+// Singleton table (id=1 enforced by CHECK constraint). NOT a key-value store.
 export interface DbCompanyConfig {
-  id: string;
-  key: string;
-  value: string;
-  created_at: string;
-  updated_at: string;
+  id: number; // always 1 (singleton pattern)
+  name: string; // NOT NULL DEFAULT 'Marta Subliarte' (20260403000000)
+  address: string | null;
+  cif: string | null;
+  email: string | null;
+  logo_url: string | null;
+  updated_at: string; // NOT NULL DEFAULT now() (20260403000000)
 }
 
 export interface DbOutreachCompany {

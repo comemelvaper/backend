@@ -4,8 +4,11 @@ import {
   BadRequestException,
   NotFoundException,
   BadGatewayException,
+  Inject,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 
 export const ALLOWED_BUCKETS = [
   'product-images',
@@ -54,7 +57,10 @@ export class ImagesService {
   private readonly logger = new Logger(ImagesService.name);
   private readonly supabaseUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Inject(CACHE_MANAGER) private cacheManager: Cache,
+  ) {
     this.supabaseUrl = this.configService.getOrThrow<string>('SUPABASE_URL');
   }
 
@@ -82,8 +88,33 @@ export class ImagesService {
     const url = this.buildUrl(bucket, path, options);
     const isVideo = this.isVideoExtension(path);
 
+    // Cache key includes bucket, path, and transformation options (including version 'v')
+    const cacheKey = `media:${url}:${options.rangeHeader || 'no-range'}`;
+
+    if (!isVideo) {
+      const cached = await this.cacheManager.get<{
+        body: Buffer;
+        headers: Record<string, string>;
+        status: number;
+      }>(cacheKey);
+
+      if (cached) {
+        this.logger.debug(`Cache HIT for image: ${bucket}/${path}`);
+        return {
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(cached.body);
+              controller.close();
+            },
+          }),
+          headers: new Headers(cached.headers),
+          status: cached.status,
+        };
+      }
+    }
+
     this.logger.debug(
-      `Proxying ${isVideo ? 'video' : 'image'}: ${bucket}/${path}`,
+      `Proxying ${isVideo ? 'video' : 'image'} (Cache MISS): ${bucket}/${path}`,
     );
 
     const headers: Record<string, string> = {};
@@ -141,6 +172,48 @@ export class ImagesService {
       throw new BadRequestException(
         `${isVideoContent ? 'Video' : 'Image'} exceeds maximum size of ${maxSize / 1024 / 1024}MB`,
       );
+    }
+
+    // For images (non-video), cache the result as a Buffer
+    if (!isVideoContent && response.status === 200) {
+      try {
+        const buffer = Buffer.from(await response.arrayBuffer());
+        const responseHeaders: Record<string, string> = {};
+        response.headers.forEach((value, key) => {
+          // Only cache relevant headers to keep cache small
+          if (
+            ['content-type', 'content-length', 'etag', 'last-modified'].includes(
+              key.toLowerCase(),
+            )
+          ) {
+            responseHeaders[key] = value;
+          }
+        });
+
+        await this.cacheManager.set(
+          cacheKey,
+          {
+            body: buffer,
+            headers: responseHeaders,
+            status: response.status,
+          },
+          86400000, // 24h for images
+        );
+
+        return {
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(buffer);
+              controller.close();
+            },
+          }),
+          headers: new Headers(responseHeaders),
+          status: response.status,
+        };
+      } catch (cacheError) {
+        this.logger.warn(`Failed to cache image: ${cacheError.message}`);
+        // Fallback to streaming directly without cache
+      }
     }
 
     return {

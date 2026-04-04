@@ -51,6 +51,19 @@ export class NewsletterController {
   }
 
   /**
+   * Update subscriber preferences (public, email-based).
+   */
+  @Patch('preferences')
+  @Throttle({ short: { ttl: 900000, limit: 10 } })
+  @ApiOperation({ summary: 'Actualizar preferencias del newsletter (publico)' })
+  @ApiResponse({ status: 200, description: 'Preferencias actualizadas' })
+  async updatePreferences(
+    @Body() dto: { email: string; preferences: any },
+  ): Promise<{ message: string }> {
+    return this.newsletterService.updatePreferences(dto.email, dto.preferences);
+  }
+
+  /**
    * List subscribers (admin only, paginated).
    */
   @Get('subscribers')

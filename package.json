@@ -33,6 +33,7 @@
     "@nestjs/swagger": "^11.2.6",
     "@nestjs/throttler": "^6.5.0",
     "@supabase/supabase-js": "^2.99.2",
+    "@types/cache-manager": "^4.0.6",
     "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/express-session": "^1.18.2",

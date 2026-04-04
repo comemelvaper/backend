@@ -138,6 +138,31 @@ export class NewsletterService {
   }
 
   /**
+   * Update subscriber preferences.
+   */
+  async updatePreferences(
+    email: string,
+    preferences: any,
+  ): Promise<{ message: string }> {
+    const client = this.supabaseService.getAdminClient();
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const { error } = await client
+      .from('newsletter_subscribers')
+      .update({ preferences })
+      .eq('email', normalizedEmail);
+
+    if (error) {
+      this.logger.error(`Error updating preferences: ${error.message}`);
+      throw new InternalServerErrorException(
+        'No se pudieron actualizar las preferencias.',
+      );
+    }
+
+    return { message: 'Preferencias actualizadas correctamente.' };
+  }
+
+  /**
    * List subscribers (admin, paginated).
    */
   async getSubscribers(

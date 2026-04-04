@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
+import { CacheModule } from '@nestjs/cache-manager';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -40,6 +41,11 @@ import { StructuredLoggerService } from './common/services/logger.service';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    CacheModule.register({
+      isGlobal: true,
+      ttl: 60 * 60 * 24, // 24 hours
+      max: 1000,
+    }),
     ThrottlerModule.forRoot([
       { name: 'short', ttl: 60000, limit: 120 },
       { name: 'long', ttl: 900000, limit: 1000 },

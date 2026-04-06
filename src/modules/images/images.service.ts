@@ -133,7 +133,32 @@ export class ImagesService {
       const inflight = this.inflightRequests.get(cacheKey);
       if (inflight) {
         this.logger.debug(`Singleflight HIT for: ${bucket}/${path}`);
-        return inflight;
+        // Wait for the in-flight fetch to complete (it will populate the cache),
+        // then read a *fresh* stream from the cache. Returning the same
+        // MediaProxyResult would share a single ReadableStream across concurrent
+        // callers — the second consumer would crash with "ReadableStream is locked".
+        await inflight;
+        const singleflightCached = await this.cacheManager.get<{
+          body: Buffer;
+          headers: Record<string, string>;
+          status: number;
+        }>(cacheKey);
+        if (singleflightCached) {
+          return {
+            body: new ReadableStream({
+              start(controller: ReadableStreamDefaultController): void {
+                controller.enqueue(singleflightCached.body);
+                controller.close();
+              },
+            }),
+            headers: new Headers(singleflightCached.headers),
+            status: singleflightCached.status,
+          };
+        }
+        // Fallback: inflight failed or cache wasn't populated — re-fetch independently
+        this.logger.warn(
+          `Singleflight resolved but cache miss for ${bucket}/${path} — re-fetching`,
+        );
       }
 
       const fetchPromise = this.fetchAndCache(

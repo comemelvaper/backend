@@ -308,7 +308,7 @@ export class ProductsService {
     }
 
     // Whitelist only known updatable columns to prevent Supabase errors
-    // from unknown fields (e.g. frontend sending 'featured' before DB has it)
+    // from unknown or computed fields sent by the frontend.
     const allowedKeys = new Set([
       'name',
       'slug',
@@ -319,6 +319,7 @@ export class ProductsService {
       'stock',
       'tags',
       'is_bestseller',
+      'featured',
     ]);
     const updatePayload: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(product)) {

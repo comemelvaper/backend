@@ -3,6 +3,7 @@ import { AuthService } from './auth.service';
 import type { RegisterDto } from './dto/register.dto';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SessionStoreService } from '../../common/session-store/session-store.service';
 import {
   UnauthorizedException,
   BadRequestException,
@@ -39,13 +40,14 @@ describe('AuthService', () => {
   let mockClient: MockSupabaseClient;
   let mockAdminClient: MockAdminClient;
   let mockNotifications: Record<string, jest.Mock>;
+  let mockSessionStore: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     mockClient = {
       auth: {
-        signInWithPassword: jest.fn(),
-        signUp: jest.fn(),
-        getUser: jest.fn(),
+        signInWithPassword: jest.fn().mockResolvedValue({ data: {}, error: null }),
+        signUp: jest.fn().mockResolvedValue({ data: {}, error: null }),
+        getUser: jest.fn().mockResolvedValue({ data: {}, error: null }),
         resetPasswordForEmail: jest.fn().mockResolvedValue({ error: null }),
       },
       from: jest.fn().mockReturnValue({
@@ -61,10 +63,10 @@ describe('AuthService', () => {
     mockAdminClient = {
       auth: {
         admin: {
-          createUser: jest.fn(),
-          generateLink: jest.fn(),
-          getUserById: jest.fn(),
-          updateUserById: jest.fn(),
+          createUser: jest.fn().mockResolvedValue({ data: {}, error: null }),
+          generateLink: jest.fn().mockResolvedValue({ data: {}, error: null }),
+          getUserById: jest.fn().mockResolvedValue({ data: {}, error: null }),
+          updateUserById: jest.fn().mockResolvedValue({ data: {}, error: null }),
         },
       },
       from: jest.fn().mockReturnValue({
@@ -74,12 +76,19 @@ describe('AuthService', () => {
         maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
         single: jest.fn().mockResolvedValue({ data: null, error: null }),
         update: jest.fn().mockReturnThis(),
+        delete: jest.fn().mockReturnThis(),
       }),
     };
 
     mockNotifications = {
       sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
       sendAdminNotification: jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockSessionStore = {
+      get: jest.fn(),
+      set: jest.fn(),
+      delete: jest.fn(),
     };
 
     module = await Test.createTestingModule({
@@ -93,6 +102,7 @@ describe('AuthService', () => {
           },
         },
         { provide: NotificationsService, useValue: mockNotifications },
+        { provide: SessionStoreService, useValue: mockSessionStore },
       ],
     }).compile();
 

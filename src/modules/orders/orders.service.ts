@@ -195,6 +195,12 @@ export class OrdersService {
     const totalAmount = Math.max(subtotal - discountAmount, 0);
 
     // 4. Insert order
+    const metadata: Record<string, unknown> = {
+      gift_wrap: dto.wants_gift_wrap ?? false,
+      multimedia_qr_url: dto.multimedia_qr_url ?? null,
+      source: 'web',
+    };
+
     const insertData: Record<string, unknown> = {
       user_id: userId,
       full_name: `${dto.firstName} ${dto.lastName}`,
@@ -204,18 +210,11 @@ export class OrdersService {
       total_amount: totalAmount,
       discount_amount: discountAmount,
       status: 'pending',
+      metadata: metadata,
     };
+
     if (dto.notes) {
       insertData.customer_notes = dto.notes;
-    }
-
-    // Concatenate premium details into notes since they might not have formal columns
-    let extendedNotes = (dto.notes ?? '') as string;
-    if (dto.wants_gift_wrap) extendedNotes += ` [Envoltorio VIP: Sí]`;
-    if (dto.multimedia_qr_url)
-      extendedNotes += ` [Video QR: ${dto.multimedia_qr_url}]`;
-    if (extendedNotes.trim()) {
-      insertData.customer_notes = extendedNotes.trim();
     }
 
     if (dto.couponCode) {
@@ -235,7 +234,7 @@ export class OrdersService {
       .from('orders')
       .insert(insertData)
       .select(
-        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, coupon_code, billing_address, shipping_address, status, customer_notes, gift_message, payment_intent_id, tracking_number, invoice_pdf_url, metadata, updated_at, created_at',
       )
       .single();
 

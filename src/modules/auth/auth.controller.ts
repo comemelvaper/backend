@@ -5,6 +5,8 @@ import {
   Res,
   Get,
   Req,
+  Param,
+  Query,
   UseGuards,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -138,6 +140,43 @@ export class AuthController {
       expires_at: data.session.expires_at,
       message: 'Login social exitoso',
     };
+  }
+
+  /**
+   * Social Login Redirect: Inicia el flujo OAuth con el proveedor indicado.
+   * El BFF genera la URL y redirige al usuario a Supabase.
+   */
+  @Get('login/:provider')
+  @ApiOperation({ summary: 'Iniciar flujo OAuth con proveedor social' })
+  async socialLoginRedirect(
+    @Param('provider') provider: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const url = await this.authService.getOAuthUrl(provider);
+    res.redirect(url);
+  }
+
+  /**
+   * OAuth Callback: Procesa el código devuelto por Supabase.
+   * Intercambia el código por sesión, setea la cookie marta_session
+   * y redirige al perfil del usuario en el frontend.
+   */
+  @Get('callback')
+  @ApiOperation({ summary: 'Callback de OAuth para procesar el código' })
+  async oauthCallback(
+    @Query('code') code: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    if (!code) {
+      throw new UnauthorizedException(
+        'No se proporcionó un código de autenticación',
+      );
+    }
+    const data = await this.authService.exchangeCodeForSession(code);
+    this.authService.setSessionCookie(res, data.session.access_token);
+
+    const frontendUrl = process.env['FRONTEND_URL'] ?? 'http://localhost:4200';
+    res.redirect(`${frontendUrl}/profile`);
   }
 
   @Post('register')

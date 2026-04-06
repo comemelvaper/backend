@@ -9,18 +9,21 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 
 export const ALLOWED_BUCKETS = [
   'product-images',
   'marta-assets',
   'review-photos',
   'client-designs',
+  'budgets',
 ] as const;
 
 export type AllowedBucket = (typeof ALLOWED_BUCKETS)[number];
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
 const MAX_VIDEO_SIZE = 200 * 1024 * 1024; // 200 MB
+const SIGNED_URL_EXPIRES_IN = 3600; // 1 hour
 
 const ALLOWED_MEDIA_PREFIXES = ['image/', 'video/'];
 
@@ -55,14 +58,12 @@ export interface MediaProxyResult {
 @Injectable()
 export class ImagesService {
   private readonly logger = new Logger(ImagesService.name);
-  private readonly supabaseUrl: string;
 
   constructor(
     private readonly configService: ConfigService,
+    private readonly supabaseService: SupabaseService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
-  ) {
-    this.supabaseUrl = this.configService.getOrThrow<string>('SUPABASE_URL');
-  }
+  ) {}
 
   validateBucket(bucket: string): asserts bucket is AllowedBucket {
     if (!ALLOWED_BUCKETS.includes(bucket as AllowedBucket)) {
@@ -85,12 +86,22 @@ export class ImagesService {
     path: string,
     options: MediaProxyOptions,
   ): Promise<MediaProxyResult> {
-    const url = this.buildUrl(bucket, path, options);
     const isVideo = this.isVideoExtension(path);
+    const cacheKey = `media:${bucket}:${path}:${JSON.stringify(options)}`;
 
-    // Cache key includes bucket, path, and transformation options (including version 'v')
-    const cacheKey = `media:${url}:${options.rangeHeader || 'no-range'}`;
+    // 0. Check negative cache FIRST — prevents hammering Supabase for missing files
+    const negativeCached = await this.cacheManager.get<{ notFound: boolean }>(
+      cacheKey,
+    );
+    if (negativeCached?.notFound === true) {
+      this.logger.debug(`Negative cache HIT (404): ${bucket}/${path}`);
+      throw new NotFoundException(`Media not found: ${bucket}/${path}`);
+    }
 
+    // 1. Generate Signed URL (Architecture: Private Buckets)
+    const url = await this.getSignedUrl(bucket, path, options);
+
+    // 2. Positive cache for images
     if (!isVideo) {
       const cached = await this.cacheManager.get<{
         body: Buffer;
@@ -136,11 +147,16 @@ export class ImagesService {
       throw new BadGatewayException('Media upstream unavailable');
     }
 
-    if (response.status === 404) {
+    // Cache negative result for 400/404 to prevent repeated Supabase round-trips
+    if (response.status === 404 || response.status === 400) {
+      await this.cacheManager.set(
+        cacheKey,
+        { notFound: true },
+        300_000, // 5 min TTL
+      );
       throw new NotFoundException(`Media not found: ${bucket}/${path}`);
     }
 
-    // 206 Partial Content is valid for range requests
     if (!response.ok && response.status !== 206) {
       this.logger.error(
         `Supabase returned ${response.status} for ${bucket}/${path}`,
@@ -163,7 +179,6 @@ export class ImagesService {
       );
     }
 
-    // Validate size — apply appropriate limit based on content type
     const contentLength = response.headers.get('content-length');
     const isVideoContent = contentType.startsWith('video/');
     const maxSize = isVideoContent ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
@@ -174,13 +189,12 @@ export class ImagesService {
       );
     }
 
-    // For images (non-video), cache the result as a Buffer
+    // Cache images
     if (!isVideoContent && response.status === 200) {
       try {
         const buffer = Buffer.from(await response.arrayBuffer());
         const responseHeaders: Record<string, string> = {};
         response.headers.forEach((value, key) => {
-          // Only cache relevant headers to keep cache small
           if (
             [
               'content-type',
@@ -200,7 +214,7 @@ export class ImagesService {
             headers: responseHeaders,
             status: response.status,
           },
-          86400000, // 24h for images
+          86400000, // 24h
         );
 
         return {
@@ -215,7 +229,6 @@ export class ImagesService {
         };
       } catch (cacheError) {
         this.logger.warn(`Failed to cache image: ${cacheError.message}`);
-        // Fallback to streaming directly without cache
       }
     }
 
@@ -226,25 +239,23 @@ export class ImagesService {
     };
   }
 
-  private buildUrl(
+  private async getSignedUrl(
     bucket: string,
     path: string,
     options: MediaProxyOptions,
-  ): string {
-    const hasTransform = options.width || options.height;
+  ): Promise<string> {
+    const adminClient = this.supabaseService.getAdminClient();
+    const hasTransform =
+      (options.width || options.height) && this.isImageExtension(path);
 
-    // Only use Supabase Render API for image files with transform params.
-    if (hasTransform && this.isImageExtension(path)) {
-      const params = new URLSearchParams();
-      if (options.width) params.set('width', String(options.width));
-      if (options.height) params.set('height', String(options.height));
-      params.set('quality', String(options.quality ?? 80));
+    if (hasTransform) {
+      const transform: Record<string, unknown> = {
+        width: options.width,
+        height: options.height,
+        quality: options.quality ?? 80,
+        resize: options.resize ?? 'cover',
+      };
 
-      if (options.resize) {
-        params.set('resize', options.resize);
-      }
-
-      // High-end architectural optimization: Auto-detect AVIF/WebP support from headers
       let targetFormat = options.format ?? 'auto';
       if (targetFormat === 'auto' && options.acceptHeader) {
         if (options.acceptHeader.includes('image/avif')) {
@@ -253,15 +264,33 @@ export class ImagesService {
           targetFormat = 'webp';
         }
       }
-
       if (targetFormat !== 'auto') {
-        params.set('format', targetFormat);
+        transform.format = targetFormat;
       }
 
-      return `${this.supabaseUrl}/storage/v1/render/image/public/${bucket}/${path}?${params.toString()}`;
+      const { data, error } = await adminClient.storage
+        .from(bucket)
+        .createSignedUrl(path, SIGNED_URL_EXPIRES_IN, { transform });
+
+      if (error) {
+        this.logger.error(
+          `Error generating signed transform URL: ${error.message}`,
+        );
+        throw new BadGatewayException('Storage service error');
+      }
+      return data.signedUrl;
     }
 
-    return `${this.supabaseUrl}/storage/v1/object/public/${bucket}/${path}`;
+    // Standard Signed URL for raw objects (videos or non-transformed images)
+    const { data, error } = await adminClient.storage
+      .from(bucket)
+      .createSignedUrl(path, SIGNED_URL_EXPIRES_IN);
+
+    if (error) {
+      this.logger.error(`Error generating signed URL: ${error.message}`);
+      throw new BadGatewayException('Storage service error');
+    }
+    return data.signedUrl;
   }
 
   private isImageExtension(path: string): boolean {

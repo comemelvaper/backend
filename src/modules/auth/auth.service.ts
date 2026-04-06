@@ -6,12 +6,11 @@ import {
   HttpException,
   HttpStatus,
   Logger,
-  OnModuleInit,
-  OnModuleDestroy,
 } from '@nestjs/common';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import * as QRCode from 'qrcode';
 import * as crypto from 'crypto';
+import { SessionStoreService } from '../../common/session-store/session-store.service';
 
 // Shim for otplib v13 to maintain compatibility with older 'authenticator' pattern
 const authenticator = {
@@ -60,79 +59,45 @@ export interface Enable2FAResult {
 }
 
 @Injectable()
-export class AuthService implements OnModuleInit, OnModuleDestroy {
+export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private cleanupInterval: NodeJS.Timeout;
 
-  // In-memory store for temp tokens (short-lived, for 2FA verification during login)
-  private readonly tempTokenStore = new Map<
-    string,
-    { userId: string; accessToken: string; expiresAt: number }
-  >();
-
-  // In-memory login attempt tracker (anti-brute-force)
-  private readonly loginAttempts = new Map<
-    string,
-    { count: number; lastAttempt: number }
-  >();
-  private readonly MAX_LOGIN_ATTEMPTS = 3;
-  private readonly LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+  private readonly MAX_LOGIN_ATTEMPTS = 5;
+  private readonly LOCKOUT_MINUTES = 15;
 
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
+    private readonly sessionStore: SessionStoreService,
   ) {}
 
-  onModuleInit(): void {
-    // Cleanup expired temp tokens every 5 minutes
-    this.cleanupInterval = setInterval(
-      () => {
-        const now = Date.now();
-        for (const [key, value] of this.tempTokenStore) {
-          if (value.expiresAt < now) this.tempTokenStore.delete(key);
-        }
-      },
-      5 * 60 * 1000,
+  private async checkLoginAttempts(email: string): Promise<void> {
+    const key = `login_attempts:${email}`;
+    const record = await this.sessionStore.get<{ count: number }>(key);
+
+    if (record && record.count >= this.MAX_LOGIN_ATTEMPTS) {
+      throw new HttpException(
+        `Cuenta bloqueada temporalmente. Intentá de nuevo en ${this.LOCKOUT_MINUTES} minutos`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private async recordFailedAttempt(email: string): Promise<void> {
+    const key = `login_attempts:${email}`;
+    const existing = await this.sessionStore.get<{ count: number }>(key);
+    const count = (existing?.count ?? 0) + 1;
+
+    await this.sessionStore.set(
+      key,
+      { count },
+      this.LOCKOUT_MINUTES * 60, // ttlSeconds — SessionStoreService expects seconds
     );
   }
 
-  onModuleDestroy(): void {
-    if (this.cleanupInterval) {
-      clearInterval(this.cleanupInterval);
-    }
-  }
-
-  private checkLoginAttempts(email: string): void {
-    const now = Date.now();
-    const record = this.loginAttempts.get(email);
-
-    if (record) {
-      // Reset after lockout period has expired
-      if (now - record.lastAttempt > this.LOCKOUT_MS) {
-        this.loginAttempts.delete(email);
-        return;
-      }
-      if (record.count >= this.MAX_LOGIN_ATTEMPTS) {
-        throw new HttpException(
-          'Cuenta bloqueada temporalmente. Intentá en 15 minutos',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-    }
-  }
-
-  private recordFailedAttempt(email: string): void {
-    const now = Date.now();
-    const existing = this.loginAttempts.get(email);
-    const record = existing ?? { count: 0, lastAttempt: now };
-    this.loginAttempts.set(email, {
-      count: record.count + 1,
-      lastAttempt: now,
-    });
-  }
-
-  private clearLoginAttempts(email: string): void {
-    this.loginAttempts.delete(email);
+  private async clearLoginAttempts(email: string): Promise<void> {
+    const key = `login_attempts:${email}`;
+    await this.sessionStore.delete(key);
   }
 
   /**
@@ -271,27 +236,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     ip?: string,
     userAgent?: string,
   ): Promise<AuthResult> {
-    // Check rate limit before attempting auth
-    this.checkLoginAttempts(email);
+    // 1. Check rate limit
+    await this.checkLoginAttempts(email);
 
-    const adminClient = this.supabaseService.getAdminClient();
     const client = this.supabaseService.getClient();
 
-    // Differentiate error (per user request, ignoring standard security practices)
-    const { data: profileData, error: profileError } = await adminClient
-      .from('profiles')
-      .select('id')
-      .eq('email', email)
-      .maybeSingle();
-
-    if (profileError) {
-      this.logger.error(`Error checking profile: ${profileError.message}`);
-    } else if (!profileData) {
-      this.recordFailedAttempt(email);
-      this.recordLoginAttemptToDb(email, false, ip, userAgent).catch(() => {});
-      throw new UnauthorizedException('Email o contraseña incorrectos');
-    }
-
+    // 2. Attempt authentication
     const { data, error } = await client.auth.signInWithPassword({
       email,
       password,
@@ -299,44 +249,38 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
     if (error) {
       this.logger.warn(`Login failed for ${email}: ${error.message}`);
-      this.recordFailedAttempt(email);
+      await this.recordFailedAttempt(email);
       this.recordLoginAttemptToDb(email, false, ip, userAgent).catch(() => {});
 
-      if (error.message.includes('Email not confirmed')) {
+      // Email confirmed check
+      if (error.message.toLowerCase().includes('email not confirmed')) {
         throw new UnauthorizedException(
           'Verificá tu email antes de iniciar sesión. Revisá tu bandeja de entrada',
         );
       }
 
-      // If we are here and the error is Invalid credentials, return generic message
-      if (error.message.includes('Invalid login credentials')) {
-        throw new UnauthorizedException('Email o contraseña incorrectos');
-      }
-
-      throw new UnauthorizedException(
-        'Error al iniciar sesión. Intentá de nuevo más tarde.',
-      );
+      // Standardize generic error to prevent user enumeration
+      throw new UnauthorizedException('Email o contraseña incorrectos');
     }
 
     if (!data.user || !data.session) {
       throw new UnauthorizedException('No se pudo iniciar sesión');
     }
 
-    // Successful auth — clear any prior failed attempts
-    this.clearLoginAttempts(email);
+    // 3. Success -> Clear rate limit and audit
+    await this.clearLoginAttempts(email);
     this.recordLoginAttemptToDb(email, true, ip, userAgent).catch(() => {});
 
     const profile = await this.getUserProfile(data.user.id);
 
-    // Check if 2FA is enabled
+    // 4. Handle 2FA
     if (profile.two_factor_enabled) {
-      // Generate a short-lived temp token for 2FA verification
       const tempToken = crypto.randomBytes(32).toString('hex');
-      this.tempTokenStore.set(tempToken, {
-        userId: data.user.id,
-        accessToken: data.session.access_token,
-        expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
-      });
+      await this.sessionStore.set(
+        `temp_token:${tempToken}`,
+        { userId: data.user.id, accessToken: data.session.access_token },
+        5 * 60, // 300 seconds — SessionStoreService expects seconds
+      );
 
       return {
         user: { id: data.user.id, email: data.user.email },
@@ -426,6 +370,51 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       email_confirmed: !!data.user.email_confirmed_at, // Booleano para el Front
       profile: { ...profile, totp_secret: null, backup_codes: null },
     };
+  }
+
+  /**
+   * Genera la URL de OAuth de Supabase para el proveedor indicado.
+   * redirectTo apunta al endpoint /auth/callback del backend (BFF).
+   */
+  async getOAuthUrl(provider: string): Promise<string> {
+    const client = this.supabaseService.getClient();
+    const backendUrl = process.env['BACKEND_URL'] ?? 'http://localhost:3000';
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider: provider as 'google' | 'apple' | 'github',
+      options: {
+        redirectTo: `${backendUrl}/auth/callback`,
+        skipBrowserRedirect: true,
+      },
+    });
+
+    if (error || !data?.url) {
+      this.logger.error(
+        `Error generating OAuth URL for ${provider}: ${error?.message}`,
+      );
+      throw new InternalServerErrorException(
+        'Error al iniciar autenticación social',
+      );
+    }
+
+    return data.url;
+  }
+
+  /**
+   * Intercambia el código de Supabase por una sesión y devuelve el perfil.
+   */
+  async exchangeCodeForSession(code: string): Promise<AuthResult> {
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client.auth.exchangeCodeForSession(code);
+
+    if (error || !data.session || !data.user) {
+      this.logger.error(`Error exchanging code for session: ${error?.message}`);
+      throw new UnauthorizedException(
+        'Código de autenticación inválido o expirado',
+      );
+    }
+
+    // Usamos el access_token obtenido para cargar el perfil
+    return this.socialSignIn(data.session.access_token);
   }
 
   /**
@@ -726,10 +715,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
    * Acepta tanto códigos TOTP como códigos de respaldo.
    */
   async verify2FA(tempToken: string, token: string): Promise<AuthResult> {
-    // Validate temp token
-    const stored = this.tempTokenStore.get(tempToken);
-    if (!stored || stored.expiresAt < Date.now()) {
-      if (stored) this.tempTokenStore.delete(tempToken);
+    // 1. Validate temp token
+    const key = `temp_token:${tempToken}`;
+    const stored = await this.sessionStore.get<{
+      userId: string;
+      accessToken: string;
+    }>(key);
+
+    if (!stored) {
       throw new UnauthorizedException(
         'La sesión de verificación expiró. Iniciá sesión de nuevo',
       );
@@ -744,13 +737,13 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // Try TOTP verification first
+    // 2. Try TOTP verification
     let isValid = authenticator.verify({
       token,
       secret: profile.totp_secret,
     });
 
-    // If TOTP fails, try backup codes
+    // 3. Fallback to backup codes
     if (!isValid && profile.backup_codes?.length) {
       const hashedInput = crypto
         .createHash('sha256')
@@ -760,7 +753,6 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
       if (codeIndex !== -1) {
         isValid = true;
-        // Remove used backup code — admin client for write operations
         const updatedCodes = [...profile.backup_codes];
         updatedCodes.splice(codeIndex, 1);
 
@@ -776,10 +768,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       throw new UnauthorizedException('Código de verificación incorrecto');
     }
 
-    // Clean up temp token
-    this.tempTokenStore.delete(tempToken);
+    // 4. Success -> Clean up and return session
+    await this.sessionStore.delete(key);
 
-    // Get user data from Supabase
     const client = this.supabaseService.getClient();
     const { data: userData } = await client.auth.getUser(accessToken);
 

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
-import { DbTempSession, ISessionStoreService } from './interfaces/session-store.interfaces';
+import { ISessionStoreService } from './interfaces/session-store.interfaces';
 
 @Injectable()
 export class SessionStoreService implements ISessionStoreService {
@@ -21,14 +21,19 @@ export class SessionStoreService implements ISessionStoreService {
     const { error } = await this.supabase
       .getAdminClient()
       .from('temp_sessions')
-      .upsert({
-        key,
-        value: value as any, // Supabase SDK handles JSONB correctly
-        expires_at: expiresAt,
-      }, { onConflict: 'key' });
+      .upsert(
+        {
+          key,
+          value: value as unknown, // Supabase SDK handles JSONB correctly
+          expires_at: expiresAt,
+        },
+        { onConflict: 'key' },
+      );
 
     if (error) {
-      this.logger.error(`Error setting session for key ${key}: ${error.message}`);
+      this.logger.error(
+        `Error setting session for key ${key}: ${error.message}`,
+      );
       throw new Error(`SessionStore error: ${error.message}`);
     }
   }
@@ -50,7 +55,9 @@ export class SessionStoreService implements ISessionStoreService {
       .maybeSingle();
 
     if (error) {
-      this.logger.error(`Error getting session for key ${key}: ${error.message}`);
+      this.logger.error(
+        `Error getting session for key ${key}: ${error.message}`,
+      );
       return null;
     }
 
@@ -69,7 +76,9 @@ export class SessionStoreService implements ISessionStoreService {
       .eq('key', key);
 
     if (error) {
-      this.logger.error(`Error deleting session for key ${key}: ${error.message}`);
+      this.logger.error(
+        `Error deleting session for key ${key}: ${error.message}`,
+      );
     }
   }
 

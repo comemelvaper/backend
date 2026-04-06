@@ -59,6 +59,12 @@ export interface MediaProxyResult {
 export class ImagesService {
   private readonly logger = new Logger(ImagesService.name);
 
+  /** Singleflight map: coalesces concurrent image requests for the same cache key */
+  private readonly inflightRequests = new Map<
+    string,
+    Promise<MediaProxyResult>
+  >();
+
   constructor(
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
@@ -98,10 +104,7 @@ export class ImagesService {
       throw new NotFoundException(`Media not found: ${bucket}/${path}`);
     }
 
-    // 1. Generate Signed URL (Architecture: Private Buckets)
-    const url = await this.getSignedUrl(bucket, path, options);
-
-    // 2. Positive cache for images
+    // 1. Positive cache for images
     if (!isVideo) {
       const cached = await this.cacheManager.get<{
         body: Buffer;
@@ -123,6 +126,49 @@ export class ImagesService {
         };
       }
     }
+
+    // 2. Singleflight: coalesce concurrent IMAGE requests for the same key
+    //    Videos are excluded — their streams can only be consumed once.
+    if (!isVideo) {
+      const inflight = this.inflightRequests.get(cacheKey);
+      if (inflight) {
+        this.logger.debug(`Singleflight HIT for: ${bucket}/${path}`);
+        return inflight;
+      }
+
+      const fetchPromise = this.fetchAndCache(
+        bucket,
+        path,
+        options,
+        cacheKey,
+        isVideo,
+      );
+      this.inflightRequests.set(cacheKey, fetchPromise);
+
+      try {
+        return await fetchPromise;
+      } finally {
+        this.inflightRequests.delete(cacheKey);
+      }
+    }
+
+    // For videos, fetch directly (no singleflight — streams can't be shared)
+    return this.fetchAndCache(bucket, path, options, cacheKey, isVideo);
+  }
+
+  /**
+   * Fetches media from Supabase Storage, validates response, and caches images.
+   * Extracted from getMediaStream to support singleflight coalescing.
+   */
+  private async fetchAndCache(
+    bucket: string,
+    path: string,
+    options: MediaProxyOptions,
+    cacheKey: string,
+    isVideo: boolean,
+  ): Promise<MediaProxyResult> {
+    // Generate Signed URL (Architecture: Private Buckets)
+    const url = await this.getSignedUrl(bucket, path, options);
 
     this.logger.debug(
       `Proxying ${isVideo ? 'video' : 'image'} (Cache MISS): ${bucket}/${path}`,
@@ -189,7 +235,7 @@ export class ImagesService {
       );
     }
 
-    // Cache images
+    // Cache images and return buffer-based stream (safe for singleflight sharing)
     if (!isVideoContent && response.status === 200) {
       try {
         const buffer = Buffer.from(await response.arrayBuffer());

@@ -142,7 +142,7 @@ export class NewsletterService {
    */
   async updatePreferences(
     email: string,
-    preferences: any,
+    preferences: unknown,
   ): Promise<{ message: string }> {
     const client = this.supabaseService.getAdminClient();
     const normalizedEmail = email.toLowerCase().trim();

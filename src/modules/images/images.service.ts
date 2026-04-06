@@ -102,7 +102,7 @@ export class ImagesService {
         this.logger.debug(`Cache HIT for image: ${bucket}/${path}`);
         return {
           body: new ReadableStream({
-            start(controller) {
+            start(controller: ReadableStreamDefaultController): void {
               controller.enqueue(cached.body);
               controller.close();
             },
@@ -182,9 +182,12 @@ export class ImagesService {
         response.headers.forEach((value, key) => {
           // Only cache relevant headers to keep cache small
           if (
-            ['content-type', 'content-length', 'etag', 'last-modified'].includes(
-              key.toLowerCase(),
-            )
+            [
+              'content-type',
+              'content-length',
+              'etag',
+              'last-modified',
+            ].includes(key.toLowerCase())
           ) {
             responseHeaders[key] = value;
           }
@@ -202,7 +205,7 @@ export class ImagesService {
 
         return {
           body: new ReadableStream({
-            start(controller) {
+            start(controller: ReadableStreamDefaultController): void {
               controller.enqueue(buffer);
               controller.close();
             },

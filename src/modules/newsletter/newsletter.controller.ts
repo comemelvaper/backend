@@ -58,7 +58,7 @@ export class NewsletterController {
   @ApiOperation({ summary: 'Actualizar preferencias del newsletter (publico)' })
   @ApiResponse({ status: 200, description: 'Preferencias actualizadas' })
   async updatePreferences(
-    @Body() dto: { email: string; preferences: any },
+    @Body() dto: { email: string; preferences: unknown },
   ): Promise<{ message: string }> {
     return this.newsletterService.updatePreferences(dto.email, dto.preferences);
   }

@@ -143,6 +143,36 @@ export class ProductsService {
     return result;
   }
 
+  async getFeatured(limit = 6): Promise<DbProduct[]> {
+    const cacheKey = `products:featured:${limit}`;
+    const cached = await this.cacheManager.get<DbProduct[]>(cacheKey);
+    if (cached) return cached;
+
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client
+      .from('products')
+      .select(
+        'id, name, slug, description, price, category, images, stock, is_bestseller, featured, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+      )
+      .eq('featured', true)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      this.logger.error(`Error loading featured products: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al cargar los productos destacados. Intentá de nuevo.',
+      );
+    }
+
+    const result = (
+      data as (DbProduct & { product_reviews?: { rating: number }[] })[]
+    ).map(this.attachRatingStats);
+
+    await this.cacheManager.set(cacheKey, result, 300_000);
+    return result;
+  }
+
   async setBestseller(id: string, isBestseller: boolean): Promise<DbProduct> {
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client

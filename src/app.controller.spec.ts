@@ -4,7 +4,7 @@ import { AppService } from './app.service';
 import { SupabaseService } from './common/supabase/supabase.service';
 
 describe('AppController', () => {
-  let appController: AppController;
+  let appController: AppController; 
   let app: TestingModule;
 
   beforeEach(async () => {

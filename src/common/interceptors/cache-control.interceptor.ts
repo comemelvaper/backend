@@ -16,10 +16,23 @@ import type { Response } from 'express';
 @Injectable()
 export class PublicCacheControlInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const request = context.switchToHttp().getRequest<{
+      cookies?: Record<string, string>;
+      headers?: Record<string, string>;
+    }>();
     const response = context.switchToHttp().getResponse<Response>();
+
+    // Authenticated requests (admin panel) must never be served from cache —
+    // mutations (create/update/delete) must reflect immediately on reload.
+    const isAuthenticated =
+      !!request.cookies?.['marta_session'] ||
+      !!request.headers?.['authorization'];
+
     response.setHeader(
       'Cache-Control',
-      'public, max-age=300, s-maxage=600, stale-while-revalidate=3600',
+      isAuthenticated
+        ? 'no-store'
+        : 'public, max-age=300, s-maxage=600, stale-while-revalidate=3600',
     );
     return next.handle();
   }

@@ -1,5 +1,6 @@
 import { IsString, IsNumber, IsArray, IsOptional, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 
 export class UpdateProductDto {
   @ApiPropertyOptional({ description: 'Nombre del producto' })
@@ -37,4 +38,11 @@ export class UpdateProductDto {
   @IsNumber()
   @Min(0)
   stock?: number;
+
+  @ApiPropertyOptional({ description: 'Tags del producto', type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value : []))
+  tags?: string[];
 }

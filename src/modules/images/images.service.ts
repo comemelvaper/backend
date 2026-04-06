@@ -218,8 +218,10 @@ export class ImagesService {
       throw new BadGatewayException('Media upstream unavailable');
     }
 
-    // Cache negative result for 400/404 to prevent repeated Supabase round-trips
-    if (response.status === 404 || response.status === 400) {
+    // Cache negative result for 404 only. 400 can be transient (Supabase image
+    // transform not ready yet for freshly uploaded images) — caching it would
+    // block the image for 5 minutes after a race-condition on first request.
+    if (response.status === 404) {
       await this.cacheManager.set(
         cacheKey,
         { notFound: true },

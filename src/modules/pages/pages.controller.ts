@@ -4,7 +4,7 @@ import { PagesService } from './pages.service';
 import { HomePageDto } from './dto/home-page.dto';
 
 @ApiTags('Pages')
-@Controller('api/v1/page')
+@Controller('page')
 export class PagesController {
   constructor(private readonly pageService: PagesService) {}
 

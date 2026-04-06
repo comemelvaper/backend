@@ -9,7 +9,7 @@ export class PagesController {
   constructor(private readonly pageService: PagesService) {}
 
   @Get('home')
-  @Header('Cache-Control', 'public, s-maxage=3600')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary:
       'Obtener datos consolidados para la página de inicio (LCP/CLS Optimization)',

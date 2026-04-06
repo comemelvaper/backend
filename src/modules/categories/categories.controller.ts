@@ -44,14 +44,13 @@ export class CategoriesController {
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async create(
     @Body() dto: CreateCategoryDto,
-  ): Promise<Category & { message: string }> {
-    const category = await this.categoriesService.create(
+  ): Promise<Category> {
+    return this.categoriesService.create(
       dto.name,
       dto.background_image_url,
       dto.description,
       dto.image_url,
     );
-    return { ...category, message: 'Categoría creada correctamente' };
   }
 
   @Patch(':id')
@@ -62,9 +61,8 @@ export class CategoriesController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateCategoryDto,
-  ): Promise<Category & { message: string }> {
-    const category = await this.categoriesService.update(id, dto);
-    return { ...category, message: 'Categoría actualizada' };
+  ): Promise<Category> {
+    return this.categoriesService.update(id, dto);
   }
 
   @Post(':id/unlink-products')
@@ -76,12 +74,8 @@ export class CategoriesController {
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async unlinkProducts(
     @Param('id') id: string,
-  ): Promise<{ unlinked: number; message: string }> {
-    const { unlinked } = await this.categoriesService.unlinkProducts(id);
-    return {
-      unlinked,
-      message: `${unlinked} producto${unlinked !== 1 ? 's' : ''} desvinculado${unlinked !== 1 ? 's' : ''} de la categoría`,
-    };
+  ): Promise<{ unlinked: number }> {
+    return this.categoriesService.unlinkProducts(id);
   }
 
   @Delete(':slug')

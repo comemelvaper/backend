@@ -202,9 +202,9 @@ export class AdminController {
       }),
     )
     file: Express.Multer.File,
-  ): Promise<{ url: string; message: string }> {
+  ): Promise<{ url: string }> {
     const url = await this.adminService.uploadImage(file);
-    return { url, message: 'Imagen subida correctamente' };
+    return { url };
   }
 
   @Post('upload-multiple')
@@ -247,9 +247,9 @@ export class AdminController {
       }),
     )
     file: Express.Multer.File,
-  ): Promise<{ url: string; message: string }> {
+  ): Promise<{ url: string }> {
     const url = await this.adminService.uploadImage(file, 'events');
-    return { url, message: 'Imagen del evento subida correctamente' };
+    return { url };
   }
 
   @Post('upload-budget')

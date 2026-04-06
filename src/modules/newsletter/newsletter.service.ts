@@ -66,6 +66,13 @@ export class NewsletterService {
             'No se pudo completar la suscripción. Intentá de nuevo.',
           );
         }
+
+        await this.emailQueue.enqueue(
+          normalizedEmail,
+          '¡Bienvenido de nuevo a Marta Subliarte!',
+          this.buildWelcomeEmail(fullName),
+        );
+
         return {
           message: '¡Te suscribiste a nuestras novedades!',
         };
@@ -88,6 +95,13 @@ export class NewsletterService {
       );
     }
     this.logger.log(`New newsletter subscriber: ${normalizedEmail}`);
+
+    await this.emailQueue.enqueue(
+      normalizedEmail,
+      '¡Gracias por suscribirte a Marta Subliarte!',
+      this.buildWelcomeEmail(fullName),
+    );
+
     return { message: '¡Te suscribiste a nuestras novedades!' };
   }
 
@@ -452,6 +466,69 @@ export class NewsletterService {
     return {
       message: `Campana enviada: ${totalSent} enviados, ${totalFailed} fallidos de ${totalRecipients} suscriptores`,
     };
+  }
+
+  /**
+   * Build welcome email HTML for new/reactivated subscribers.
+   */
+  private buildWelcomeEmail(fullName?: string): string {
+    const name = fullName ? `, ${fullName}` : '';
+    return `
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bienvenido a Marta Subliarte</title>
+</head>
+<body style="margin:0;padding:0;background:#fff8f5;font-family:'Segoe UI',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#fff8f5;padding:40px 20px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#f43f5e 0%,#e11d48 100%);padding:36px 40px;text-align:center;">
+              <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:700;letter-spacing:-0.5px;">Marta Subliarte</h1>
+              <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:14px;">Regalos personalizados con alma</p>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding:40px 40px 32px;">
+              <h2 style="margin:0 0 12px;color:#1e293b;font-size:22px;font-weight:700;">¡Gracias por suscribirte${name}! 🎉</h2>
+              <p style="margin:0 0 20px;color:#475569;font-size:15px;line-height:1.7;">
+                Ya eres parte de nuestra comunidad. A partir de ahora recibirás:
+              </p>
+              <ul style="margin:0 0 24px;padding:0 0 0 20px;color:#475569;font-size:15px;line-height:2;">
+                <li>Novedades de nuevos productos y colecciones</li>
+                <li>Descuentos y ofertas exclusivas para suscriptores</li>
+                <li>Inspiración para regalos personalizados</li>
+              </ul>
+              <table cellpadding="0" cellspacing="0" style="margin:0 0 32px;">
+                <tr>
+                  <td style="background:linear-gradient(135deg,#f43f5e 0%,#e11d48 100%);border-radius:8px;">
+                    <a href="https://martasubliarte.com" style="display:inline-block;padding:14px 32px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;letter-spacing:0.02em;">Ver el catálogo</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;color:#94a3b8;font-size:13px;line-height:1.6;">
+                Si no te suscribiste vos, podés ignorar este email. Para darte de baja en cualquier momento, visitá <a href="https://martasubliarte.com" style="color:#f43f5e;text-decoration:none;">martasubliarte.com</a>.
+              </p>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="background:#f8fafc;padding:20px 40px;text-align:center;border-top:1px solid #f1f5f9;">
+              <p style="margin:0;color:#94a3b8;font-size:12px;">© 2026 Marta Subliarte · Todos los derechos reservados</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
   }
 
   /**

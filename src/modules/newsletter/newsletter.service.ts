@@ -309,7 +309,12 @@ export class NewsletterService {
    */
   async updateCampaign(
     id: string,
-    updates: { subject?: string; htmlContent?: string; signature?: string; plainText?: string },
+    updates: {
+      subject?: string;
+      htmlContent?: string;
+      signature?: string;
+      plainText?: string;
+    },
   ): Promise<DbNewsletterCampaign> {
     const client = this.supabaseService.getAdminClient();
 
@@ -365,7 +370,9 @@ export class NewsletterService {
     // 1. Fetch and validate campaign
     const { data: campaign, error: fetchError } = await client
       .from('newsletter_campaigns')
-      .select('id, subject, html_content, signature, plain_text, status, scheduled_at, sent_at, total_recipients, total_sent, total_failed, created_at, updated_at')
+      .select(
+        'id, subject, html_content, signature, plain_text, status, scheduled_at, sent_at, total_recipients, total_sent, total_failed, created_at, updated_at',
+      )
       .eq('id', campaignId)
       .single();
 

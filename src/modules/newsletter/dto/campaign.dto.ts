@@ -11,7 +11,9 @@ export class CreateCampaignDto {
   @IsString()
   htmlContent!: string;
 
-  @ApiPropertyOptional({ description: 'Firma HTML del email (se añade al final)' })
+  @ApiPropertyOptional({
+    description: 'Firma HTML del email (se añade al final)',
+  })
   @IsOptional()
   @IsString()
   signature?: string;
@@ -34,7 +36,9 @@ export class UpdateCampaignDto {
   @IsString()
   htmlContent?: string;
 
-  @ApiPropertyOptional({ description: 'Firma HTML del email (se añade al final)' })
+  @ApiPropertyOptional({
+    description: 'Firma HTML del email (se añade al final)',
+  })
   @IsOptional()
   @IsString()
   signature?: string;

@@ -44,7 +44,7 @@ import { StructuredLoggerService } from './common/services/logger.service';
     ConfigModule.forRoot({ isGlobal: true }),
     CacheModule.register({
       isGlobal: true,
-      ttl: 60 * 60 * 24, // 24 hours
+      ttl: 86_400_000, // 24h — cache-manager v7 uses milliseconds
       max: 1000,
     }),
     ThrottlerModule.forRoot([

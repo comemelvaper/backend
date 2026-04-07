@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  OnModuleInit,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
@@ -14,13 +15,22 @@ interface CacheEntry {
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 @Injectable()
-export class SiteConfigService {
+export class SiteConfigService implements OnModuleInit {
   private readonly logger = new Logger(SiteConfigService.name);
   private cache = new Map<string, CacheEntry>();
   private allConfigCache: { data: DbSiteConfig[]; cachedAt: number } | null =
     null;
 
   constructor(private readonly supabase: SupabaseService) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.getAllConfig();
+      this.logger.log('SiteConfig cache pre-warmed on startup');
+    } catch {
+      this.logger.warn('SiteConfig pre-warm failed — will load on demand');
+    }
+  }
 
   async getAllConfig(): Promise<DbSiteConfig[]> {
     if (

@@ -8,9 +8,11 @@ import {
   Param,
   Body,
   Query,
+  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ProductsService } from './products.service';
@@ -42,8 +44,17 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Catálogo de productos' })
   async findAllPaginated(
     @Query() filter: ProductFilterDto,
+    @Req() req: Request,
   ): Promise<PaginatedResponse<SanitizedProduct>> {
-    const result = await this.productsService.findAllPaginated(filter);
+    // Admin requests must always bypass cache to reflect mutations immediately.
+    const isAuthenticated =
+      !!(req.cookies as Record<string, string> | undefined)?.[
+        'marta_session'
+      ] || !!req.headers['authorization'];
+
+    const result = await this.productsService.findAllPaginated(filter, {
+      bypassCache: isAuthenticated,
+    });
     return {
       data: sanitizeProducts(result.data),
       meta: result.meta,

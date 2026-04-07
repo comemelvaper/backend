@@ -18,6 +18,13 @@ import { ProductFilterDto } from './dto/product-filter.dto';
 export class ProductsService {
   private readonly logger = new Logger(ProductsService.name);
 
+  /**
+   * Incremented on every mutation. Cache keys embed the version so stale
+   * entries become orphaned and expire naturally (5 min TTL).
+   * Resets to 0 on restart — consistent because in-memory cache also resets.
+   */
+  private listCacheVersion = 0;
+
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
@@ -42,9 +49,28 @@ export class ProductsService {
 
   async findAllPaginated(
     filter: ProductFilterDto,
+    options: { bypassCache?: boolean } = {},
   ): Promise<PaginatedResponse<DbProduct>> {
-    // No cache for paginated queries — mutations (create/update/delete) must reflect immediately
+    const cacheKey = `products:list:v${this.listCacheVersion}:${JSON.stringify(filter)}`;
 
+    if (!options.bypassCache) {
+      const cached =
+        await this.cacheManager.get<PaginatedResponse<DbProduct>>(cacheKey);
+      if (cached) return cached;
+    }
+
+    const result = await this.fetchPaginatedFromDb(filter);
+
+    if (!options.bypassCache) {
+      await this.cacheManager.set(cacheKey, result, 300_000); // 5 min
+    }
+
+    return result;
+  }
+
+  private async fetchPaginatedFromDb(
+    filter: ProductFilterDto,
+  ): Promise<PaginatedResponse<DbProduct>> {
     const client = this.supabaseService.getAdminClient();
     const page = filter.page ?? 1;
     const limit = filter.limit ?? 20;
@@ -105,13 +131,12 @@ export class ProductsService {
     }
 
     const total = count ?? 0;
-    const result: PaginatedResponse<DbProduct> = {
+    return {
       data: (
         data as (DbProduct & { product_reviews?: { rating: number }[] })[]
       ).map(this.attachRatingStats),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
-    return result;
   }
 
   async getBestsellers(limit = 6): Promise<DbProduct[]> {
@@ -445,6 +470,10 @@ export class ProductsService {
   }
 
   private async clearProductsCache(): Promise<void> {
+    // Increment version — all existing list cache keys become orphaned and
+    // expire naturally after their 5 min TTL without needing pattern deletion.
+    this.listCacheVersion++;
+
     for (const limit of [3, 6, 8, 10, 12, 20]) {
       await this.cacheManager.del(`products:bestsellers:${limit}`);
     }

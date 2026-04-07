@@ -42,9 +42,7 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Crear una categoría (Admin)' })
   @ApiResponse({ status: 201, description: 'Categoría creada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async create(
-    @Body() dto: CreateCategoryDto,
-  ): Promise<Category> {
+  async create(@Body() dto: CreateCategoryDto): Promise<Category> {
     return this.categoriesService.create(
       dto.name,
       dto.background_image_url,
@@ -72,9 +70,7 @@ export class CategoriesController {
   })
   @ApiResponse({ status: 200, description: 'Productos desvinculados' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async unlinkProducts(
-    @Param('id') id: string,
-  ): Promise<{ unlinked: number }> {
+  async unlinkProducts(@Param('id') id: string): Promise<{ unlinked: number }> {
     return this.categoriesService.unlinkProducts(id);
   }
 

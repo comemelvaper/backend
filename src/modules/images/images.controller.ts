@@ -89,6 +89,17 @@ export class ImagesController {
       return;
     }
 
+    // Public buckets: redirect to Supabase CDN — no data flows through Railway
+    const publicUrl = this.imagesService.getPublicRedirectUrl(
+      bucket as import('./images.service').AllowedBucket,
+      sanitizedPath,
+      { width, height, quality, format: f ?? 'auto', resize, acceptHeader },
+    );
+    if (publicUrl) {
+      res!.redirect(302, publicUrl);
+      return;
+    }
+
     const result = await this.imagesService.getMediaStream(
       bucket,
       sanitizedPath,

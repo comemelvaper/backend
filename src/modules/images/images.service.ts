@@ -19,6 +19,12 @@ export const ALLOWED_BUCKETS = [
   'budgets',
 ] as const;
 
+/** Buckets with public read — served via Supabase CDN redirect, not proxied */
+export const PUBLIC_BUCKETS = new Set<AllowedBucket>([
+  'product-images',
+  'review-photos',
+]);
+
 export type AllowedBucket = (typeof ALLOWED_BUCKETS)[number];
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -70,6 +76,33 @@ export class ImagesService {
     private readonly supabaseService: SupabaseService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) {}
+
+  /**
+   * Returns a direct Supabase CDN URL for public buckets, or null for private ones.
+   * The controller issues a 302 redirect so no image data flows through Railway.
+   */
+  getPublicRedirectUrl(
+    bucket: AllowedBucket,
+    path: string,
+    options: MediaProxyOptions,
+  ): string | null {
+    if (!PUBLIC_BUCKETS.has(bucket)) return null;
+
+    const supabaseUrl = this.configService.get<string>('SUPABASE_URL')!;
+    const hasTransform =
+      (options.width || options.height) && this.isImageExtension(path);
+
+    if (hasTransform) {
+      const params = new URLSearchParams();
+      if (options.width) params.set('width', String(options.width));
+      if (options.height) params.set('height', String(options.height));
+      params.set('quality', String(options.quality ?? 80));
+      if (options.resize) params.set('resize', options.resize ?? 'cover');
+      return `${supabaseUrl}/storage/v1/render/image/public/${bucket}/${path}?${params}`;
+    }
+
+    return `${supabaseUrl}/storage/v1/object/public/${bucket}/${path}`;
+  }
 
   validateBucket(bucket: string): asserts bucket is AllowedBucket {
     if (!ALLOWED_BUCKETS.includes(bucket as AllowedBucket)) {

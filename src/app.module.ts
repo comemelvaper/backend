@@ -1,5 +1,6 @@
 import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import * as Joi from 'joi';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CacheModule } from '@nestjs/cache-manager';
@@ -41,7 +42,28 @@ import { StructuredLoggerService } from './common/services/logger.service';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validationSchema: Joi.object({
+        // --- Variables críticas (la app NO arranca sin estas) ---
+        SUPABASE_URL: Joi.string().uri().required(),
+        SUPABASE_SERVICE_KEY: Joi.string().required(),
+        JWT_SECRET: Joi.string().min(32).required(),
+        NODE_ENV: Joi.string()
+          .valid('development', 'production', 'test')
+          .required(),
+
+        // --- Variables opcionales con defaults ---
+        PORT: Joi.number().integer().positive().default(3000),
+
+        // --- Variables opcionales sin default (no crashean) ---
+        WHATSAPP_APP_SECRET: Joi.string().optional(),
+        STRIPE_SECRET_KEY: Joi.string().optional(),
+      }),
+      validationOptions: {
+        abortEarly: true,
+      },
+    }),
     CacheModule.register({
       isGlobal: true,
       ttl: 86_400_000, // 24h — cache-manager v7 uses milliseconds

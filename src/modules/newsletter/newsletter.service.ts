@@ -554,7 +554,10 @@ export class NewsletterService {
    * Stateless — takes content directly, no DB lookup required.
    */
   previewCampaignHtml(htmlContent: string, signature?: string | null): string {
-    return buildCampaignEmail(htmlContent, signature);
+    const html = buildCampaignEmail(htmlContent, signature);
+    // Strip script tags — email clients don't support JS, and avoids browser
+    // sandbox "Blocked script execution" warnings in the preview iframe.
+    return html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   }
 
   /**

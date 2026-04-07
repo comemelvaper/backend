@@ -70,14 +70,15 @@ describe('ProductsController', () => {
         meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
       });
 
-      const result = await controller.findAllPaginated({ page: 1, limit: 20 });
+      const mockReq = { cookies: {}, headers: {} } as any;
+      const result = await controller.findAllPaginated({ page: 1, limit: 20 }, mockReq);
 
       expect(result.data).toHaveLength(1);
       expect(result.meta.total).toBe(1);
-      expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith({
-        page: 1,
-        limit: 20,
-      });
+      expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith(
+        { page: 1, limit: 20 },
+        { bypassCache: false }
+      );
     });
 
     it('deberia manejar filtros de categoria y busqueda', async () => {
@@ -86,19 +87,16 @@ describe('ProductsController', () => {
         meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
       });
 
-      await controller.findAllPaginated({
-        page: 1,
-        limit: 10,
-        category: 'tazas',
-        search: 'personalizada',
-      });
+      const mockReq = { cookies: {}, headers: {} } as any;
+      await controller.findAllPaginated(
+        { page: 1, limit: 10, category: 'tazas', search: 'personalizada' },
+        mockReq
+      );
 
-      expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith({
-        page: 1,
-        limit: 10,
-        category: 'tazas',
-        search: 'personalizada',
-      });
+      expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith(
+        { page: 1, limit: 10, category: 'tazas', search: 'personalizada' },
+        { bypassCache: false }
+      );
     });
   });
 

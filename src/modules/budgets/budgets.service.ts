@@ -26,7 +26,6 @@ import {
 } from '../../common/utils/sanitize-response';
 import { DbDesignProposal } from '../../common/interfaces/database.interfaces';
 import { PdfService } from '../pdf/pdf.service';
-import { jsPDF } from 'jspdf';
 
 interface BudgetFinalizeResponse {
   message: string;
@@ -346,76 +345,39 @@ export class BudgetsService {
     details: BudgetDetails,
   ): Promise<PdfResult> {
     const client = this.supabaseService.getAdminClient();
-    const doc = new jsPDF();
+    const finalPrice = details.finalPrice ?? proposal.final_price ?? 0;
+    const today = new Date().toLocaleDateString('es-ES', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.text('martaDesigns - Presupuesto', 20, 30);
+    // Use branded PDFKit service — same design as emails
+    const pdfBuffer = await this.pdfService.generateBudgetResponsePdf({
+      clientName: proposal.profiles?.full_name ?? 'Cliente',
+      clientEmail: proposal.profiles?.email,
+      clientPhone: proposal.profiles?.phone ?? undefined,
+      referenceNumber: proposal.id.slice(0, 8).toUpperCase(),
+      items: (details.items ?? []).map((item) => ({
+        name: item.name,
+        qty: item.quantity,
+        unitPrice: item.unitPrice,
+        customization: undefined,
+      })),
+      discount: details.discount,
+      discountType: 'percent',
+      totalPrice: finalPrice,
+      adminNotes: details.adminNotes,
+      date: today,
+    });
 
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Cliente: ${proposal.profiles?.full_name || 'Cliente'}`, 20, 50);
-    doc.text(`Email: ${proposal.profiles?.email || 'N/A'}`, 20, 60);
-    doc.text(`Proyecto: ${proposal.title}`, 20, 70);
-
-    doc.setFont('helvetica', 'bold');
-    doc.text('Descripción:', 20, 90);
-    doc.setFont('helvetica', 'normal');
-    const splitDesc = doc.splitTextToSize(proposal.description, 170);
-    doc.text(splitDesc, 20, 100);
-
-    let currentY = 110 + splitDesc.length * 7;
-
-    if (details.adminNotes) {
-      doc.setFont('helvetica', 'bold');
-      doc.text('Notas del Administrador:', 20, currentY);
-      doc.setFont('helvetica', 'normal');
-      currentY += 10;
-      const splitNotes = doc.splitTextToSize(details.adminNotes, 170);
-      doc.text(splitNotes, 20, currentY);
-      currentY += splitNotes.length * 7 + 5;
-    }
-
-    if (details.items && details.items.length > 0) {
-      doc.setFont('helvetica', 'bold');
-      doc.text('Productos Incluidos:', 20, currentY);
-      doc.setFont('helvetica', 'normal');
-      currentY += 10;
-      details.items.forEach((item) => {
-        doc.text(
-          `- ${item.quantity}x ${item.name} (${item.unitPrice} EUR/u)`,
-          25,
-          currentY,
-        );
-        currentY += 8;
-      });
-      currentY += 10;
-    }
-
-    const finalPrice = details.finalPrice || proposal.final_price || 0;
-
-    if (details.discount && details.discount > 0) {
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'normal');
-      doc.text(`Descuento aplicado: -${details.discount}%`, 20, currentY);
-      currentY += 10;
-    }
-
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Precio Final: ${finalPrice.toFixed(2)} EUR`, 20, currentY + 10);
-
-    const pdfArrayBuffer = doc.output('arraybuffer');
-    const buffer = new Uint8Array(pdfArrayBuffer);
+    const buffer = new Uint8Array(pdfBuffer);
     const fileName = `budget_${proposal.id}_${Date.now()}.pdf`;
     const filePath = `finalized/${fileName}`;
 
     const { error: uploadError } = await client.storage
       .from('budgets')
-      .upload(filePath, buffer, {
-        contentType: 'application/pdf',
-        upsert: true,
-      });
+      .upload(filePath, buffer, { contentType: 'application/pdf', upsert: true });
 
     if (uploadError) {
       this.logger.error(`Error de carga PDF: ${uploadError.message}`);

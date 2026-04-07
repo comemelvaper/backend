@@ -49,16 +49,19 @@ interface OrderSummaryData {
   date: string;
 }
 
-// Brand palette
-const BRAND_PRIMARY = '#0f172a';
-const BRAND_ACCENT = '#6366f1';
-const BRAND_ROSE = '#f43f5e';
-const TEXT_DARK = '#1e293b';
-const TEXT_MUTED = '#64748b';
-const TEXT_LIGHT = '#94a3b8';
-const LIGHT_BG = '#f8fafc';
-const BORDER_COLOR = '#e2e8f0';
-const SUCCESS_GREEN = '#16a34a';
+// Brand palette — matches email-templates.ts exactly
+const BRAND_PRIMARY   = '#0f172a';
+const BRAND_ACCENT    = '#6366f1';
+const BRAND_ROSE      = '#f43f5e';
+const GRADIENT_START  = '#667eea'; // email header gradient start
+const GRADIENT_END    = '#764ba2'; // email header gradient end
+const TEXT_DARK       = '#1e293b';
+const TEXT_MUTED      = '#64748b';
+const TEXT_LIGHT      = '#94a3b8';
+const LIGHT_BG        = '#f8fafc';
+const INFO_BOX_BG     = '#f0f4ff'; // matches email infoBox background
+const BORDER_COLOR    = '#e2e8f0';
+const SUCCESS_GREEN   = '#16a34a';
 
 const BUSINESS_NAME = 'Marta Subliarte';
 const BUSINESS_TAGLINE = 'Regalos personalizados con amor';
@@ -76,42 +79,46 @@ export class PdfService {
 
   private addHeader(doc: PDFKit.PDFDocument): void {
     const pageW = doc.page.width;
+    const HEADER_H = 112;
 
-    // Decorative top accent bar
-    doc.rect(0, 0, pageW, 6).fill(BRAND_ACCENT);
+    // Gradient background — matches email template header exactly
+    const grad = doc.linearGradient(0, 0, pageW, HEADER_H);
+    grad.stop(0, GRADIENT_START);
+    grad.stop(1, GRADIENT_END);
+    doc.rect(0, 0, pageW, HEADER_H).fill(grad);
 
-    // Brand name
+    // Brand name — white, uppercase, bold (same weight as email h1)
     doc
-      .fontSize(30)
+      .fontSize(26)
       .font('Helvetica-Bold')
-      .fillColor(BRAND_PRIMARY)
-      .text(BUSINESS_NAME.toUpperCase(), 50, 22, { align: 'center' });
+      .fillColor('#ffffff')
+      .text(BUSINESS_NAME.toUpperCase(), 50, 26, { align: 'center' });
 
-    // Tagline
+    // Tagline — near-white italic
     doc
-      .fontSize(9.5)
+      .fontSize(10)
       .font('Helvetica-Oblique')
-      .fillColor(TEXT_MUTED)
-      .text(BUSINESS_TAGLINE, 50, 58, { align: 'center' });
+      .fillColor('#dde4ff')
+      .text(BUSINESS_TAGLINE, 50, 61, { align: 'center' });
 
-    // Decorative accent line below tagline
+    // Thin white separator (mirrors email's decorative line)
+    const cx = pageW / 2;
     doc
-      .moveTo(50, 78)
-      .lineTo(pageW - 50, 78)
-      .strokeColor(BRAND_ACCENT)
-      .lineWidth(1.5)
+      .moveTo(cx - 55, 80)
+      .lineTo(cx + 55, 80)
+      .strokeColor('#ffffff')
+      .lineWidth(0.5)
       .stroke();
 
-    // Business contact info bar
-    const contactY = 85;
+    // Contact info — indigo-200 on gradient (readable, matches email footer)
     doc
       .fontSize(7.5)
       .font('Helvetica')
-      .fillColor(TEXT_LIGHT)
+      .fillColor('#c7d2fe')
       .text(
         `${BUSINESS_URL}  ·  ${BUSINESS_PHONE}  ·  ${BUSINESS_EMAIL}`,
         50,
-        contactY,
+        88,
         { align: 'center', width: pageW - 100 },
       );
   }
@@ -238,7 +245,9 @@ export class PdfService {
     const boxW = doc.page.width - 100;
     const boxH = data.phone ? 62 : 50;
 
-    doc.rect(50, y, boxW, boxH).fillAndStroke(LIGHT_BG, BORDER_COLOR);
+    // Info box with accent left border — matches email infoBox style
+    doc.rect(50, y, boxW, boxH).fill(INFO_BOX_BG);
+    doc.rect(50, y, 4, boxH).fill(BRAND_ACCENT);
 
     y += 10;
     doc

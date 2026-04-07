@@ -25,8 +25,9 @@ describe('BudgetsService', () => {
   ): Record<string, unknown> => {
     const storageFrom = jest.fn().mockReturnValue({
       upload: jest.fn().mockResolvedValue({ error: null }),
-      getPublicUrl: jest.fn().mockReturnValue({
-        data: { publicUrl: 'https://storage.test/file.pdf' },
+      createSignedUrl: jest.fn().mockResolvedValue({
+        data: { signedUrl: 'https://storage.test/signed/file.pdf?token=xxx' },
+        error: null,
       }),
     });
     const chain: Record<string, unknown> = {
@@ -214,8 +215,9 @@ describe('BudgetsService', () => {
         storage: {
           from: jest.fn().mockReturnValue({
             upload: jest.fn().mockResolvedValue({ error: null }),
-            getPublicUrl: jest.fn().mockReturnValue({
-              data: { publicUrl: 'https://storage.test/budget.pdf' },
+            createSignedUrl: jest.fn().mockResolvedValue({
+              data: { signedUrl: 'https://storage.test/signed/budget.pdf?token=xxx' },
+              error: null,
             }),
           }),
         },
@@ -471,8 +473,9 @@ describe('BudgetsService', () => {
           storage: {
             from: jest.fn().mockReturnValue({
               upload: jest.fn().mockResolvedValue({ error: null }),
-              getPublicUrl: jest.fn().mockReturnValue({
-                data: { publicUrl: 'https://storage.test/admin-budget.pdf' },
+              createSignedUrl: jest.fn().mockResolvedValue({
+                data: { signedUrl: 'https://storage.test/signed/admin-budget.pdf?token=xxx' },
+                error: null,
               }),
             }),
           },
@@ -487,7 +490,7 @@ describe('BudgetsService', () => {
         });
 
         expect(result.message).toContain('enviado');
-        expect(result.pdfUrl).toBe('https://storage.test/admin-budget.pdf');
+        expect(result.pdfUrl).toBe('https://storage.test/signed/admin-budget.pdf?token=xxx');
         expect(mockPdfService.generateBudgetResponsePdf).toHaveBeenCalledWith(
           expect.objectContaining({
             clientName: 'Juan',
@@ -565,7 +568,7 @@ describe('BudgetsService', () => {
               upload: jest.fn().mockResolvedValue({
                 error: { message: 'Upload failed' },
               }),
-              getPublicUrl: jest.fn(),
+              createSignedUrl: jest.fn(),
             }),
           },
         };

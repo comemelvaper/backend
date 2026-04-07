@@ -34,7 +34,10 @@ interface BudgetFinalizeResponse {
 }
 
 interface PdfResult {
+  /** Signed URL for immediate use (expires in 7 days) */
   url: string;
+  /** Storage path to persist in DB (e.g. 'finalized/budget_xxx.pdf') */
+  path: string;
   buffer: Uint8Array;
 }
 
@@ -328,18 +331,14 @@ export class BudgetsService {
       return url;
     }
 
-    const { data: urlData } = client.storage
-      .from('budgets')
-      .getPublicUrl(filePath);
-    const pdfUrl = urlData.publicUrl;
-
-    // Update client_pdf_url in DB
+    // Store the storage path in DB (not a full URL — bucket is private)
     await client
       .from('design_proposals')
-      .update({ client_pdf_url: pdfUrl })
+      .update({ client_pdf_url: filePath })
       .eq('id', proposal.id);
 
-    return pdfUrl;
+    // Return a signed URL for immediate use (e.g. email link, 7 days)
+    return this.generateSignedUrl(filePath);
   }
 
   private async generateBudgetPdf(
@@ -423,8 +422,8 @@ export class BudgetsService {
       throw new InternalServerErrorException('Error al subir el documento PDF');
     }
 
-    const { data } = client.storage.from('budgets').getPublicUrl(filePath);
-    return { url: data.publicUrl, buffer };
+    const signedUrl = await this.generateSignedUrl(filePath);
+    return { url: signedUrl, path: filePath, buffer };
   }
 
   async updateBudgetAdmin(
@@ -463,7 +462,8 @@ export class BudgetsService {
       dto.adminNotes !== undefined ||
       dto.items !== undefined;
 
-    let publicUrl = typedProposal.budget_url;
+    // signedUrl is used for the notification email (expires 7 days); paths are persisted in DB
+    let signedUrl: string | undefined = typedProposal.budget_url ?? undefined;
     let pdfBuffer: Uint8Array | undefined;
 
     if (shouldRegeneratePdf) {
@@ -471,11 +471,12 @@ export class BudgetsService {
         ...currentDetails,
         ...dto,
       });
-      publicUrl = pdfResult.url;
+      signedUrl = pdfResult.url;
       pdfBuffer = pdfResult.buffer;
-      updateData.budget_url = publicUrl;
-      updateData.admin_pdf_url = publicUrl;
-      updateData.client_pdf_url = publicUrl;
+      // Store the storage path in DB, not the signed URL
+      updateData.budget_url = pdfResult.path;
+      updateData.admin_pdf_url = pdfResult.path;
+      updateData.client_pdf_url = pdfResult.path;
     }
 
     const { data: updated, error: updateError } = await client
@@ -507,7 +508,7 @@ export class BudgetsService {
           email,
           name,
           typedProposal.title,
-          publicUrl || '',
+          signedUrl || '',
           pdfBuffer,
         )
         .catch((err: Error) =>
@@ -548,21 +549,25 @@ export class BudgetsService {
     }
     const typedProposal = proposal as unknown as ProposalWithProfile;
 
-    let publicUrl = dto.budgetUrl;
+    // signedUrl is used for the notification email; storagePath is persisted in DB
+    let signedUrl: string | undefined = dto.budgetUrl;
+    let storagePath: string | undefined = dto.budgetUrl;
     let pdfBuffer: Uint8Array | undefined;
 
-    if (!publicUrl) {
+    if (!signedUrl) {
       const pdfResult = await this.generateBudgetPdf(typedProposal, dto);
-      publicUrl = pdfResult.url;
+      signedUrl = pdfResult.url;
+      storagePath = pdfResult.path;
       pdfBuffer = pdfResult.buffer;
     }
 
     const { error: updateError } = await client
       .from('design_proposals')
       .update({
-        budget_url: publicUrl,
-        admin_pdf_url: publicUrl,
-        client_pdf_url: publicUrl,
+        // Store storage path in DB, not the signed URL
+        budget_url: storagePath,
+        admin_pdf_url: storagePath,
+        client_pdf_url: storagePath,
         status: 'reviewing',
         final_price: dto.finalPrice,
         proposed_details: dto,
@@ -596,7 +601,7 @@ export class BudgetsService {
         email,
         name,
         typedProposal.title,
-        publicUrl || '',
+        signedUrl || '',
         pdfBuffer,
         acceptUrl,
         rejectUrl,
@@ -619,12 +624,12 @@ export class BudgetsService {
       'design_proposals',
       proposalId,
       undefined,
-      { budget_url: publicUrl, price: dto.finalPrice },
+      { budget_path: storagePath, price: dto.finalPrice },
     );
 
     return {
       message: 'Presupuesto finalizado y cliente notificado',
-      url: publicUrl || '',
+      url: signedUrl || '',
     };
   }
 
@@ -1076,16 +1081,13 @@ export class BudgetsService {
       );
     }
 
-    const { data: urlData } = client.storage
-      .from('budgets')
-      .getPublicUrl(filePath);
-    const pdfUrl = urlData.publicUrl;
+    const pdfUrl = await this.generateSignedUrl(filePath);
 
-    // Update proposal in DB
+    // Update proposal in DB — store the storage path, not the signed URL
     const { error: updateError } = await client
       .from('design_proposals')
       .update({
-        admin_pdf_url: pdfUrl,
+        admin_pdf_url: filePath,
         admin_notes: body.notes ?? null,
         final_price: body.totalPrice,
         status: 'prepared',
@@ -1175,10 +1177,9 @@ export class BudgetsService {
             );
           }
 
-          const { data } = client.storage
-            .from('budgets')
-            .getPublicUrl(filePath);
-          return data.publicUrl;
+          // Return signed URL (7 days) for immediate frontend display.
+          // The caller stores this as images_urls in the proposal.
+          return this.generateSignedUrl(filePath);
         }),
       );
 
@@ -1189,5 +1190,27 @@ export class BudgetsService {
         'Error al subir las imágenes de referencia',
       );
     }
+  }
+
+  /**
+   * Generates a signed URL for a file in the private budgets bucket.
+   * @param filePath - Storage path (e.g. 'budget-pdfs/admin/xxx.pdf')
+   * @param expiresIn - Expiry in seconds (default: 7 days = 604800)
+   */
+  private async generateSignedUrl(
+    filePath: string,
+    expiresIn = 604800,
+  ): Promise<string> {
+    const client = this.supabaseService.getAdminClient();
+    const { data, error } = await client.storage
+      .from('budgets')
+      .createSignedUrl(filePath, expiresIn);
+    if (error || !data?.signedUrl) {
+      this.logger.error(
+        `Failed to generate signed URL for ${filePath}: ${error?.message}`,
+      );
+      throw new InternalServerErrorException('Error al generar URL del PDF');
+    }
+    return data.signedUrl;
   }
 }

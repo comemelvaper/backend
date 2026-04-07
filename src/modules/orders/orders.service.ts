@@ -414,15 +414,10 @@ export class OrdersService {
             return;
           }
 
-          const { data: urlData } = client.storage
-            .from('budgets')
-            .getPublicUrl(filePath);
-          const invoiceUrl = urlData.publicUrl;
-
-          // Update order with invoice URL
+          // Update order with the storage path (not a signed URL — it would expire)
           await client
             .from('orders')
-            .update({ invoice_pdf_url: invoiceUrl })
+            .update({ invoice_pdf_url: filePath })
             .eq('id', order.id);
 
           // Send confirmation email with PDF attached

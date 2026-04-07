@@ -56,6 +56,7 @@ interface ProposalWithProfile extends DbDesignProposal {
   profiles: {
     email: string;
     full_name: string;
+    phone?: string;
   } | null;
   guest_email: string | null;
   guest_name: string | null;

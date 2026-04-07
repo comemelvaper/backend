@@ -47,8 +47,8 @@ import { StructuredLoggerService } from './common/services/logger.service';
       validationSchema: Joi.object({
         // --- Variables críticas (la app NO arranca sin estas) ---
         SUPABASE_URL: Joi.string().uri().required(),
-        SUPABASE_SERVICE_KEY: Joi.string().required(),
-        JWT_SECRET: Joi.string().min(32).required(),
+        SUPABASE_SERVICE_ROLE_KEY: Joi.string().required(),
+        JWT_SECRET: Joi.string().min(32).optional(),
         NODE_ENV: Joi.string()
           .valid('development', 'production', 'test')
           .required(),

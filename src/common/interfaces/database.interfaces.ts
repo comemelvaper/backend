@@ -23,7 +23,7 @@ export interface DbProfile {
   totp_secret: string | null;
   backup_codes: string[] | null;
   design_preferences: DbDesignPreferences | null;
-  is_disabled?: boolean;
+  is_disabled: boolean; // NOT NULL DEFAULT false (20260403100000)
   created_at: string;
   updated_at: string;
 }

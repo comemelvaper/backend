@@ -161,6 +161,7 @@ export class AdminService {
         role: profile?.role ?? 'user',
         two_factor_enabled: profile?.two_factor_enabled ?? false,
         design_preferences: profile?.design_preferences ?? null,
+        is_disabled: profile?.is_disabled ?? false,
         created_at: authUser.created_at,
         updated_at: profile?.updated_at ?? authUser.created_at,
         email_confirmed: authUser.email_confirmed_at !== null,

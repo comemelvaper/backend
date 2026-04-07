@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { EmailQueueService } from '../notifications/email-queue.service';
+import { buildCampaignEmail } from '../notifications/email-templates';
 import type {
   DbNewsletterSubscriber,
   DbNewsletterCampaign,
@@ -427,10 +428,11 @@ export class NewsletterService {
           status: 'pending',
         });
 
-        // Append signature if present
-        const finalHtml = typedCampaign.signature
-          ? `${typedCampaign.html_content}<hr style="border:none;border-top:1px solid #e2e8f0;margin:32px 0 24px;">${typedCampaign.signature}`
-          : typedCampaign.html_content;
+        // Wrap content in brand template, replacing default signature if custom one provided
+        const finalHtml = buildCampaignEmail(
+          typedCampaign.html_content,
+          typedCampaign.signature,
+        );
 
         // Queue the email
         await this.emailQueue.enqueue(
@@ -545,6 +547,14 @@ export class NewsletterService {
   </table>
 </body>
 </html>`;
+  }
+
+  /**
+   * Render the final HTML for a campaign preview (content + signature + brand template).
+   * Stateless — takes content directly, no DB lookup required.
+   */
+  previewCampaignHtml(htmlContent: string, signature?: string | null): string {
+    return buildCampaignEmail(htmlContent, signature);
   }
 
   /**

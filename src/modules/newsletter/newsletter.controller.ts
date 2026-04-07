@@ -7,7 +7,9 @@ import {
   Body,
   Query,
   UseGuards,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { NewsletterService } from './newsletter.service';
@@ -133,6 +135,26 @@ export class NewsletterController {
   @ApiResponse({ status: 200, description: 'Campana enviada' })
   async sendCampaign(@Param('id') id: string): Promise<{ message: string }> {
     return this.newsletterService.sendCampaign(id);
+  }
+
+  /**
+   * Render preview HTML for a campaign (admin only, stateless).
+   * Returns full branded HTML so the admin can see exactly what subscribers receive.
+   */
+  @Post('campaigns/preview')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Vista previa renderizada de campaña (admin)' })
+  @ApiResponse({ status: 200, description: 'HTML renderizado de la campaña' })
+  previewCampaign(
+    @Body() body: { htmlContent: string; signature?: string | null },
+    @Res() res: Response,
+  ): void {
+    const html = this.newsletterService.previewCampaignHtml(
+      body.htmlContent,
+      body.signature,
+    );
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
   }
 
   /**

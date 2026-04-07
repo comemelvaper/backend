@@ -6,7 +6,19 @@ const SITE_URL = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
 const WHATSAPP_NUMBER =
   process.env['WHATSAPP_BUSINESS_NUMBER'] ?? '34676791445';
 
-function baseTemplate(content: string, headerSubtitle?: string): string {
+function baseTemplate(
+  content: string,
+  headerSubtitle?: string,
+  customSignature?: string,
+): string {
+  const signatureSection = customSignature
+    ? `<div style="border-top:1px solid #e8ecf0;padding-top:20px;">${customSignature}</div>`
+    : `<div style="border-top:1px solid #e8ecf0;padding-top:20px;">
+        <p style="margin:0;font-size:14px;color:#64748b;font-style:italic;">Con cariño,</p>
+        <p style="margin:5px 0 0;font-size:17px;font-weight:800;color:${BRAND_COLOR};">Marta</p>
+        <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">martasubliarte@martasubliarte.com · +34 676 791 445</p>
+      </div>`;
+
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -38,11 +50,7 @@ function baseTemplate(content: string, headerSubtitle?: string): string {
           <!-- Signature -->
           <tr>
             <td style="padding:0 40px 28px;">
-              <div style="border-top:1px solid #e8ecf0;padding-top:20px;">
-                <p style="margin:0;font-size:14px;color:#64748b;font-style:italic;">Con cariño,</p>
-                <p style="margin:5px 0 0;font-size:17px;font-weight:800;color:${BRAND_COLOR};">Marta</p>
-                <p style="margin:4px 0 0;font-size:12px;color:#94a3b8;">martasubliarte@martasubliarte.com · +34 676 791 445</p>
-              </div>
+              ${signatureSection}
             </td>
           </tr>
 
@@ -67,6 +75,26 @@ function baseTemplate(content: string, headerSubtitle?: string): string {
   </table>
 </body>
 </html>`;
+}
+
+/**
+ * Builds the final HTML for a newsletter campaign.
+ * Wraps body content in the brand template with optional custom signature.
+ * If the admin provides a full HTML document, it is sent as-is.
+ */
+export function buildCampaignEmail(
+  htmlContent: string,
+  customSignature?: string | null,
+): string {
+  const trimmed = htmlContent.trim().toLowerCase();
+  if (trimmed.startsWith('<!doctype') || trimmed.startsWith('<html')) {
+    return htmlContent;
+  }
+  return baseTemplate(
+    htmlContent,
+    'Novedades de Marta Subliarte',
+    customSignature ?? undefined,
+  );
 }
 
 function ctaButton(text: string, url: string, bg = ACCENT_GRADIENT): string {

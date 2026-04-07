@@ -175,7 +175,9 @@ export class BudgetsController {
    */
   @Get(':id/pdf')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Obtener PDF de presupuesto con redirect a signed URL (admin)' })
+  @ApiOperation({
+    summary: 'Obtener PDF de presupuesto con redirect a signed URL (admin)',
+  })
   @ApiResponse({ status: 302, description: 'Redirige a la signed URL del PDF' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiResponse({ status: 404, description: 'Presupuesto o PDF no encontrado' })

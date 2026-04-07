@@ -18,7 +18,10 @@ process.on('uncaughtException', (err) => {
 });
 
 process.on('unhandledRejection', (reason) => {
-  logger.error('Unhandled rejection', reason instanceof Error ? reason.stack : String(reason));
+  logger.error(
+    'Unhandled rejection',
+    reason instanceof Error ? reason.stack : String(reason),
+  );
   process.exit(1);
 });
 

@@ -378,7 +378,10 @@ export class BudgetsService {
 
     const { error: uploadError } = await client.storage
       .from('budgets')
-      .upload(filePath, buffer, { contentType: 'application/pdf', upsert: true });
+      .upload(filePath, buffer, {
+        contentType: 'application/pdf',
+        upsert: true,
+      });
 
     if (uploadError) {
       this.logger.error(`Error de carga PDF: ${uploadError.message}`);

@@ -70,7 +70,7 @@ describe('ProductsController', () => {
         meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
       });
 
-      const mockReq = { cookies: {}, headers: {} } as any;
+      const mockReq = { cookies: {}, headers: {} } as unknown;
       const result = await controller.findAllPaginated({ page: 1, limit: 20 }, mockReq);
 
       expect(result.data).toHaveLength(1);
@@ -87,7 +87,7 @@ describe('ProductsController', () => {
         meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
       });
 
-      const mockReq = { cookies: {}, headers: {} } as any;
+      const mockReq = { cookies: {}, headers: {} } as unknown;
       await controller.findAllPaginated(
         { page: 1, limit: 10, category: 'tazas', search: 'personalizada' },
         mockReq

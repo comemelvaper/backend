@@ -50,18 +50,18 @@ interface OrderSummaryData {
 }
 
 // Brand palette — matches email-templates.ts exactly
-const BRAND_PRIMARY   = '#0f172a';
-const BRAND_ACCENT    = '#6366f1';
-const BRAND_ROSE      = '#f43f5e';
-const GRADIENT_START  = '#667eea'; // email header gradient start
-const GRADIENT_END    = '#764ba2'; // email header gradient end
-const TEXT_DARK       = '#1e293b';
-const TEXT_MUTED      = '#64748b';
-const TEXT_LIGHT      = '#94a3b8';
-const LIGHT_BG        = '#f8fafc';
-const INFO_BOX_BG     = '#f0f4ff'; // matches email infoBox background
-const BORDER_COLOR    = '#e2e8f0';
-const SUCCESS_GREEN   = '#16a34a';
+const BRAND_PRIMARY = '#0f172a';
+const BRAND_ACCENT = '#6366f1';
+const BRAND_ROSE = '#f43f5e';
+const GRADIENT_START = '#667eea'; // email header gradient start
+const GRADIENT_END = '#764ba2'; // email header gradient end
+const TEXT_DARK = '#1e293b';
+const TEXT_MUTED = '#64748b';
+const TEXT_LIGHT = '#94a3b8';
+const LIGHT_BG = '#f8fafc';
+const INFO_BOX_BG = '#f0f4ff'; // matches email infoBox background
+const BORDER_COLOR = '#e2e8f0';
+const SUCCESS_GREEN = '#16a34a';
 
 const BUSINESS_NAME = 'Marta Subliarte';
 const BUSINESS_TAGLINE = 'Regalos personalizados con amor';

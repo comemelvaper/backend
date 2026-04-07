@@ -1,14 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Logger, UnauthorizedException, BadRequestException, HttpException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { RegisterDto } from './dto/register.dto';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SessionStoreService } from '../../common/session-store/session-store.service';
-import {
-  UnauthorizedException,
-  BadRequestException,
-  HttpException,
-} from '@nestjs/common';
 
 interface MockAuthClient {
   signInWithPassword: jest.Mock;
@@ -43,6 +39,7 @@ describe('AuthService', () => {
   let mockSessionStore: Record<string, jest.Mock>;
 
   beforeEach(async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     mockClient = {
       auth: {
         signInWithPassword: jest.fn().mockResolvedValue({ data: {}, error: null }),

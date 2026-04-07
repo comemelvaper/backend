@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { ProductsService } from './products.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -75,6 +76,7 @@ describe('ProductsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     mockAdminClient.from.mockReturnThis();
     mockAdminClient.select.mockReturnThis();
     mockAdminClient.insert.mockReturnThis();

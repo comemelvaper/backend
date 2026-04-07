@@ -1193,6 +1193,37 @@ export class BudgetsService {
   }
 
   /**
+   * Returns a long-lived signed URL (10 years) for the PDF of a design proposal.
+   * Used by the admin dashboard to access PDFs from the private budgets bucket.
+   * @param proposalId - UUID of the design_proposal row
+   */
+  async getAdminPdfSignedUrl(proposalId: string): Promise<string> {
+    const client = this.supabaseService.getAdminClient();
+
+    const { data: proposal, error } = await client
+      .from('design_proposals')
+      .select('admin_pdf_url, budget_url')
+      .eq('id', proposalId)
+      .single();
+
+    if (error || !proposal) {
+      throw new NotFoundException(`Presupuesto ${proposalId} no encontrado`);
+    }
+
+    const filePath = proposal.admin_pdf_url ?? proposal.budget_url;
+
+    if (!filePath) {
+      throw new NotFoundException(
+        `El presupuesto ${proposalId} no tiene PDF asociado`,
+      );
+    }
+
+    // 10 years in seconds — effectively permanent for admin access
+    const TEN_YEARS_SECONDS = 315_360_000;
+    return this.generateSignedUrl(filePath, TEN_YEARS_SECONDS);
+  }
+
+  /**
    * Generates a signed URL for a file in the private budgets bucket.
    * @param filePath - Storage path (e.g. 'budget-pdfs/admin/xxx.pdf')
    * @param expiresIn - Expiry in seconds (default: 7 days = 604800)

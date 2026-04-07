@@ -61,16 +61,7 @@ export class AiAgentController implements OnModuleInit {
    * the security boundary is enforced per-request, not at module init.
    */
   onModuleInit(): void {
-    const isProd = this.configService.get<string>('NODE_ENV') === 'production';
-    if (isProd) {
-      const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET');
-      if (!appSecret) {
-        console.warn(
-          '[AiAgentController] WARNING: WHATSAPP_APP_SECRET is not set. ' +
-            'WhatsApp webhook signature verification is disabled — all webhook calls will return 401.',
-        );
-      }
-    }
+    // La verificación de secretos se realiza por petición.
   }
 
   @Post('chat')

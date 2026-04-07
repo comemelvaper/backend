@@ -169,6 +169,25 @@ export class BudgetsController {
   }
 
   /**
+   * Devuelve una signed URL de larga duración (10 años) para el PDF del presupuesto.
+   * Redirige con 302 a la URL firmada — el token siempre es fresco.
+   * GET /budgets/:id/pdf
+   */
+  @Get(':id/pdf')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Obtener PDF de presupuesto con redirect a signed URL (admin)' })
+  @ApiResponse({ status: 302, description: 'Redirige a la signed URL del PDF' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  @ApiResponse({ status: 404, description: 'Presupuesto o PDF no encontrado' })
+  async getAdminPdf(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const url = await this.budgetsService.getAdminPdfSignedUrl(id);
+    res.redirect(302, url);
+  }
+
+  /**
    * Respuesta del cliente al presupuesto mediante enlace firmado (HMAC).
    * GET /budgets/:id/respond?action=accept|reject&token=<hmac>
    */

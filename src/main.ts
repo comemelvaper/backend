@@ -10,12 +10,16 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import { json, urlencoded } from 'express';
+const logger = new Logger('Bootstrap');
 
 process.on('uncaughtException', (err) => {
-  console.error('[uncaughtException]', err);
+  logger.error('Uncaught exception', err?.stack ?? String(err));
+  process.exit(1);
 });
+
 process.on('unhandledRejection', (reason) => {
-  console.error('[unhandledRejection]', reason);
+  logger.error('Unhandled rejection', reason instanceof Error ? reason.stack : String(reason));
+  process.exit(1);
 });
 
 async function bootstrap(): Promise<void> {

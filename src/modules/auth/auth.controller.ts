@@ -154,7 +154,10 @@ export class AuthController {
     @Res() res: Response,
   ): Promise<void> {
     const proto = (req.headers['x-forwarded-proto'] as string) ?? req.protocol;
-    const host = (req.headers['x-forwarded-host'] as string) ?? req.get('host') ?? 'localhost:3000';
+    const host =
+      (req.headers['x-forwarded-host'] as string) ??
+      req.get('host') ??
+      'localhost:3000';
     const callbackBaseUrl = `${proto}://${host}`;
     const url = await this.authService.getOAuthUrl(provider, callbackBaseUrl);
     res.redirect(url);

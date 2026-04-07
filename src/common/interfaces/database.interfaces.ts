@@ -200,6 +200,7 @@ export interface DbNewsletterCampaign {
   id: string;
   subject: string;
   html_content: string;
+  signature: string | null;
   plain_text: string | null;
   status: 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed';
   scheduled_at: string | null;

@@ -11,6 +11,11 @@ export class CreateCampaignDto {
   @IsString()
   htmlContent!: string;
 
+  @ApiPropertyOptional({ description: 'Firma HTML del email (se añade al final)' })
+  @IsOptional()
+  @IsString()
+  signature?: string;
+
   @ApiPropertyOptional({ description: 'Contenido en texto plano (fallback)' })
   @IsOptional()
   @IsString()
@@ -28,6 +33,11 @@ export class UpdateCampaignDto {
   @IsOptional()
   @IsString()
   htmlContent?: string;
+
+  @ApiPropertyOptional({ description: 'Firma HTML del email (se añade al final)' })
+  @IsOptional()
+  @IsString()
+  signature?: string;
 
   @ApiPropertyOptional({ description: 'Contenido en texto plano (fallback)' })
   @IsOptional()

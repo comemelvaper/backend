@@ -376,9 +376,13 @@ export class AuthService {
    * Genera la URL de OAuth de Supabase para el proveedor indicado.
    * redirectTo apunta al endpoint /auth/callback del backend (BFF).
    */
-  async getOAuthUrl(provider: string, callbackBaseUrl?: string): Promise<string> {
+  async getOAuthUrl(
+    provider: string,
+    callbackBaseUrl?: string,
+  ): Promise<string> {
     const client = this.supabaseService.getClient();
-    const backendUrl = callbackBaseUrl ?? process.env['BACKEND_URL'] ?? 'http://localhost:3000';
+    const backendUrl =
+      callbackBaseUrl ?? process.env['BACKEND_URL'] ?? 'http://localhost:3000';
     const { data, error } = await client.auth.signInWithOAuth({
       provider: provider as 'google' | 'apple' | 'github',
       options: {

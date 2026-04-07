@@ -103,6 +103,7 @@ export class NewsletterController {
     const campaign = await this.newsletterService.createCampaign(
       dto.subject,
       dto.htmlContent,
+      dto.signature,
       dto.plainText,
     );
     return { ...campaign, message: 'Campaña creada correctamente' };

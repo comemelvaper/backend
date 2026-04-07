@@ -30,7 +30,12 @@ export class PagesService {
         siteConfig[item.key] = item.value;
       });
 
-      return { siteConfig, categories, featuredProducts: featured, bestsellers };
+      return {
+        siteConfig,
+        categories,
+        featuredProducts: featured,
+        bestsellers,
+      };
     } catch (error: unknown) {
       this.logger.error(
         `Error consolidating home page data: ${(error as Error).message}`,

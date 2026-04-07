@@ -272,6 +272,7 @@ export class NewsletterService {
   async createCampaign(
     subject: string,
     htmlContent: string,
+    signature?: string,
     plainText?: string,
   ): Promise<DbNewsletterCampaign> {
     const client = this.supabaseService.getAdminClient();
@@ -281,6 +282,7 @@ export class NewsletterService {
       .insert({
         subject,
         html_content: htmlContent,
+        signature: signature ?? null,
         plain_text: plainText ?? null,
         status: 'draft',
         total_recipients: 0,
@@ -288,7 +290,7 @@ export class NewsletterService {
         total_failed: 0,
       })
       .select(
-        'id, subject, html_content, plain_text, status, scheduled_at, sent_at, total_recipients, total_sent, total_failed, created_at, updated_at',
+        'id, subject, html_content, signature, plain_text, status, scheduled_at, sent_at, total_recipients, total_sent, total_failed, created_at, updated_at',
       )
       .single();
 
@@ -307,7 +309,7 @@ export class NewsletterService {
    */
   async updateCampaign(
     id: string,
-    updates: { subject?: string; htmlContent?: string; plainText?: string },
+    updates: { subject?: string; htmlContent?: string; signature?: string; plainText?: string },
   ): Promise<DbNewsletterCampaign> {
     const client = this.supabaseService.getAdminClient();
 
@@ -330,6 +332,8 @@ export class NewsletterService {
     if (updates.subject !== undefined) updateData.subject = updates.subject;
     if (updates.htmlContent !== undefined)
       updateData.html_content = updates.htmlContent;
+    if (updates.signature !== undefined)
+      updateData.signature = updates.signature || null;
     if (updates.plainText !== undefined)
       updateData.plain_text = updates.plainText;
 
@@ -338,7 +342,7 @@ export class NewsletterService {
       .update(updateData)
       .eq('id', id)
       .select(
-        'id, subject, html_content, plain_text, status, scheduled_at, sent_at, total_recipients, total_sent, total_failed, created_at, updated_at',
+        'id, subject, html_content, signature, plain_text, status, scheduled_at, sent_at, total_recipients, total_sent, total_failed, created_at, updated_at',
       )
       .single();
 
@@ -361,7 +365,7 @@ export class NewsletterService {
     // 1. Fetch and validate campaign
     const { data: campaign, error: fetchError } = await client
       .from('newsletter_campaigns')
-      .select('id, subject, html_content, plain_text, status')
+      .select('id, subject, html_content, signature, plain_text, status, scheduled_at, sent_at, total_recipients, total_sent, total_failed, created_at, updated_at')
       .eq('id', campaignId)
       .single();
 
@@ -416,11 +420,16 @@ export class NewsletterService {
           status: 'pending',
         });
 
+        // Append signature if present
+        const finalHtml = typedCampaign.signature
+          ? `${typedCampaign.html_content}<hr style="border:none;border-top:1px solid #e2e8f0;margin:32px 0 24px;">${typedCampaign.signature}`
+          : typedCampaign.html_content;
+
         // Queue the email
         await this.emailQueue.enqueue(
           subscriber.email,
           typedCampaign.subject,
-          typedCampaign.html_content,
+          finalHtml,
         );
 
         // Update send log to sent

@@ -10,6 +10,7 @@ import {
   Res,
   UseGuards,
   UseInterceptors,
+  UploadedFile,
   UploadedFiles,
   ParseFilePipe,
   MaxFileSizeValidator,
@@ -17,7 +18,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
@@ -27,19 +28,15 @@ import {
 import { BudgetsService } from './budgets.service';
 import { RequestBudgetDto } from './dto/request-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
-import { FinalizeBudgetDto } from './dto/finalize-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { CreateAdminProposalDto } from './dto/create-admin-proposal.dto';
+import { AdminUploadPdfDto } from './dto/admin-upload-pdf.dto';
+import { RequestRevisionDto } from './dto/request-revision.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import {
   PaginationDto,
   PaginatedResponse,
 } from '../../common/dto/pagination.dto';
-
-interface BudgetFinalizeResponse {
-  message: string;
-  url: string;
-}
 
 /**
  * @controller BudgetsController
@@ -91,21 +88,6 @@ export class BudgetsController {
   }
 
   /**
-   * Finaliza un presupuesto: genera PDF, actualiza estado y notifica al cliente.
-   */
-  @Post(':id/finalize')
-  @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Finalizar presupuesto (admin)' })
-  @ApiResponse({ status: 200, description: 'Presupuesto finalizado' })
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async finalizeBudget(
-    @Param('id') id: string,
-    @Body() dto: FinalizeBudgetDto & { budgetUrl?: string },
-  ): Promise<BudgetFinalizeResponse> {
-    return this.budgetsService.finalizeBudget(id, dto);
-  }
-
-  /**
    * Actualiza un presupuesto (Admin): permite "llenar" el presupuesto con detalles técnicos y precio.
    */
   @Patch(':id')
@@ -121,23 +103,52 @@ export class BudgetsController {
   }
 
   /**
-   * Admin responds to a budget request with itemized pricing, generates PDF, notifies client.
+   * Admin uploads a manually-generated PDF for a budget, marks it prepared and notifies client.
    */
-  @Post('admin-response/:proposalId')
+  @Post(':id/admin-upload-pdf')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
-  @ApiOperation({ summary: 'Responder presupuesto con detalles y PDF (admin)' })
-  @ApiResponse({ status: 200, description: 'Presupuesto enviado al cliente' })
-  async adminRespondToBudget(
-    @Param('proposalId') proposalId: string,
-    @Body()
-    body: {
-      items: { name: string; quantity: number; unitPrice: number }[];
-      notes?: string;
-      totalPrice: number;
-      discount?: number;
-    },
-  ): Promise<{ message: string; pdfUrl: string }> {
-    return this.budgetsService.adminRespondToBudget(proposalId, body);
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Subir PDF de presupuesto preparado por el admin (admin)',
+  })
+  @ApiResponse({ status: 200, description: 'PDF subido y cliente notificado' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  async adminUploadPdf(
+    @Param('id') id: string,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: 'application/pdf' }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+    @Body() dto: AdminUploadPdfDto,
+  ): Promise<{
+    id: string;
+    status: string;
+    admin_pdf_url: string;
+    signed_url: string;
+  }> {
+    return this.budgetsService.adminUploadPdf(id, file, dto);
+  }
+
+  /**
+   * Cliente autenticado solicita una revisión de su presupuesto preparado.
+   */
+  @Post(':id/request-revision')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiOperation({ summary: 'Solicitar revisión de un presupuesto (cliente)' })
+  @ApiResponse({ status: 200, description: 'Revisión solicitada' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  async requestRevision(
+    @Param('id') id: string,
+    @Body() dto: RequestRevisionDto,
+    @Req() req: Request & { user: { id: string } },
+  ): Promise<{ id: string; status: string }> {
+    return this.budgetsService.requestRevision(id, req.user.id, dto.reason);
   }
 
   @Post('admin-create')

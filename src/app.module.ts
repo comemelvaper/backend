@@ -35,6 +35,8 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SitemapModule } from './modules/sitemap/sitemap.module';
 import { ImagesModule } from './modules/images/images.module';
 import { PagesModule } from './modules/pages/pages.module';
+import { CostProductsModule } from './modules/cost-products/cost-products.module';
+import { AdminNotesModule } from './modules/admin-notes/admin-notes.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { ImageUrlTransformInterceptor } from './common/interceptors/image-url-transform.interceptor';
@@ -102,6 +104,8 @@ import { StructuredLoggerService } from './common/services/logger.service';
     SitemapModule,
     ImagesModule,
     PagesModule,
+    CostProductsModule,
+    AdminNotesModule,
   ],
   controllers: [AppController],
   providers: [

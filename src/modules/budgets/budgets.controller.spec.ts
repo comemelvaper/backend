@@ -11,10 +11,11 @@ describe('BudgetsController', () => {
   const mockBudgetsService = {
     createProposal: jest.fn(),
     findAllPaginated: jest.fn(),
-    finalizeBudget: jest.fn(),
     updateBudgetAdmin: jest.fn(),
     createAdminProposal: jest.fn(),
     updateBudgetStatus: jest.fn(),
+    adminUploadPdf: jest.fn(),
+    requestRevision: jest.fn(),
   };
 
   const mockAuthService = {

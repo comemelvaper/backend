@@ -120,6 +120,12 @@ async function bootstrap(): Promise<void> {
   }
 
   // 6. CORS Dinámico y Seguro
+  // NOTE: the separate `marta-presupuestos` frontend (admin calculator/budgets app)
+  // is deployed on Vercel and must be added to `CORS_ORIGINS` in the Railway env vars
+  // as a comma-separated list (e.g.
+  // `CORS_ORIGINS=https://martasubliarte.com,https://marta-presupuestos.vercel.app`).
+  // Vercel preview URLs matching `*.vercel.app` that include `marta` are already
+  // allowed automatically by the matcher below.
   const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || [
     'http://localhost:4200',
     'https://martasubliarte.com',

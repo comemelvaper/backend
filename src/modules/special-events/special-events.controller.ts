@@ -7,8 +7,10 @@ import {
   Body,
   Param,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { SpecialEventsService } from './special-events.service';
 import { CreateSpecialEventDto } from './dto/create-special-event.dto';
 import { UpdateSpecialEventDto } from './dto/update-special-event.dto';
@@ -36,6 +38,7 @@ export class SpecialEventsController {
    */
   @Get('admin')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @UseInterceptors(NoCacheCacheControlInterceptor)
   @ApiOperation({ summary: 'Listar todos los eventos (admin)' })
   @ApiResponse({ status: 200, description: 'Lista completa de eventos' })
   async findAll(): Promise<DbSpecialEvent[]> {

@@ -8,9 +8,11 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { CouponsService } from './coupons.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
@@ -43,6 +45,7 @@ export class CouponsController {
 
   @Get()
   @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @UseInterceptors(NoCacheCacheControlInterceptor)
   @ApiOperation({ summary: 'List all coupons (Admin)' })
   @ApiResponse({ status: 200, description: 'List of coupons' })
   async findAll(): Promise<DbCoupon[]> {

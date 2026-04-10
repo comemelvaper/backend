@@ -8,8 +8,10 @@ import {
   Param,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { ReviewsService, ProductReview, AdminReview } from './reviews.service';
 import { CreateReviewDto, AdminReplyDto } from './dto/create-review.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -98,6 +100,7 @@ export class ReviewsController {
 @ApiTags('Admin — Reviews')
 @Controller('admin/reviews')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
+@UseInterceptors(NoCacheCacheControlInterceptor)
 export class AdminReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 

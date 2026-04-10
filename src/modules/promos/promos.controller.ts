@@ -7,8 +7,10 @@ import {
   Body,
   Param,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { PromosService } from './promos.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { CreatePromoDto, UpdatePromoDto } from './dto/promo.dto';
@@ -28,6 +30,7 @@ export class PromosController {
 
   @Get('all')
   @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @UseInterceptors(NoCacheCacheControlInterceptor)
   @ApiOperation({ summary: 'Obtener todas las promociones (Admin)' })
   @ApiResponse({ status: 200, description: 'Todas las promociones' })
   async getAllPromos(): Promise<DbPromo[]> {

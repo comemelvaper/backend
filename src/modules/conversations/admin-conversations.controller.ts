@@ -7,9 +7,11 @@ import {
   Body,
   Query,
   UseGuards,
+  UseInterceptors,
   Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { ConversationsService } from './conversations.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -33,6 +35,7 @@ interface AuthenticatedRequest {
 @ApiTags('Admin Conversations')
 @Controller('admin/conversations')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
+@UseInterceptors(NoCacheCacheControlInterceptor)
 export class AdminConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 

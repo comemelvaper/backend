@@ -6,9 +6,11 @@ import {
   Body,
   Query,
   UseGuards,
+  UseInterceptors,
   Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { CustomRequestsService } from './custom-requests.service';
 import { RespondCustomRequestDto } from './dto/respond-custom-request.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -29,6 +31,7 @@ interface AuthenticatedRequest {
 @ApiTags('Admin Custom Requests')
 @Controller('admin/custom-requests')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
+@UseInterceptors(NoCacheCacheControlInterceptor)
 export class AdminCustomRequestsController {
   constructor(private readonly customRequestsService: CustomRequestsService) {}
 

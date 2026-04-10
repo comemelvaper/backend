@@ -22,6 +22,7 @@ import {
   ApiConsumes,
 } from '@nestjs/swagger';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { AdminService } from './admin.service';
 import { UploadService } from '../upload/upload.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -59,6 +60,7 @@ interface CustomerHistoryResponse {
 @ApiTags('Admin')
 @Controller('admin')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
+@UseInterceptors(NoCacheCacheControlInterceptor)
 export class AdminController {
   constructor(
     private readonly adminService: AdminService,

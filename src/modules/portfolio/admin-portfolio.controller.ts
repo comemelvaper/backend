@@ -8,8 +8,10 @@ import {
   Body,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { PortfolioService } from './portfolio.service';
 import { SocialSyncService } from './social-sync.service';
 import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
@@ -32,6 +34,7 @@ import type {
 @ApiTags('Admin Portfolio')
 @Controller('admin/portfolio')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
+@UseInterceptors(NoCacheCacheControlInterceptor)
 export class AdminPortfolioController {
   constructor(
     private readonly portfolioService: PortfolioService,

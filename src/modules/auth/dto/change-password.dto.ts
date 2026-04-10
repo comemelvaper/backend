@@ -6,8 +6,8 @@ export class ChangePasswordDto {
   @IsString()
   currentPassword: string;
 
-  @ApiProperty({ description: 'Nueva contraseña', minLength: 6 })
+  @ApiProperty({ description: 'Nueva contraseña', minLength: 8 })
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
   newPassword: string;
 }

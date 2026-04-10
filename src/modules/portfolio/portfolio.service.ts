@@ -46,7 +46,8 @@ export class PortfolioService {
       .from('portfolio_items')
       .select(this.SELECT_FIELDS)
       .eq('published', true)
-      .order('display_order', { ascending: true });
+      .order('display_order', { ascending: true })
+      .limit(200);
 
     if (error) {
       this.logger.error(`Error fetching portfolio: ${error.message}`);

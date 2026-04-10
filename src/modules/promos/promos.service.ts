@@ -60,7 +60,8 @@ export class PromosService {
       .getAdminClient()
       .from(this.TABLE)
       .select(PROMO_COLUMNS)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(200);
 
     if (error) {
       this.logger.error(`Error fetching all promos: ${error.message}`);

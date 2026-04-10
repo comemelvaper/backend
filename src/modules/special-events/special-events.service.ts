@@ -26,7 +26,8 @@ export class SpecialEventsService {
       .select(SPECIAL_EVENT_COLUMNS)
       .eq('active', true)
       .order('event_type', { ascending: true })
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: true })
+      .limit(200);
     if (error) throw new InternalServerErrorException(error.message);
     return data as DbSpecialEvent[];
   }
@@ -41,7 +42,8 @@ export class SpecialEventsService {
       .from('special_events')
       .select(SPECIAL_EVENT_COLUMNS)
       .order('event_type', { ascending: true })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(200);
     if (error) throw new InternalServerErrorException(error.message);
     return data as DbSpecialEvent[];
   }

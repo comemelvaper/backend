@@ -4,6 +4,7 @@ import { ApiTags, ApiExcludeEndpoint } from '@nestjs/swagger';
 import type { Request } from 'express';
 import Stripe from 'stripe';
 import { OrdersService } from './orders.service';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 
 interface RawBodyRequest {
   headers: Request['headers'];
@@ -20,6 +21,7 @@ export class WebhookController {
   constructor(
     private readonly configService: ConfigService,
     private readonly ordersService: OrdersService,
+    private readonly supabaseService: SupabaseService,
   ) {
     const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY');
     this.stripe = stripeKey
@@ -78,6 +80,35 @@ export class WebhookController {
       // 5 minutes
       this.logger.warn('Stale webhook event rejected');
       return { received: true };
+    }
+
+    // Idempotency: skip events already processed
+    const adminClient = this.supabaseService.getAdminClient();
+    const { data: existingEvent } = await adminClient
+      .from('webhook_events')
+      .select('id')
+      .eq('stripe_event_id', event.id)
+      .maybeSingle();
+
+    if (existingEvent) {
+      this.logger.log(`Webhook ${event.id} ya procesado, ignorando`);
+      return { received: true };
+    }
+
+    // Registrar el evento ANTES de procesarlo para garantizar idempotencia
+    const { error: insertError } = await adminClient
+      .from('webhook_events')
+      .insert({
+        stripe_event_id: event.id,
+        event_type: event.type,
+        payload: event,
+      });
+
+    if (insertError) {
+      this.logger.error(
+        `Error al registrar webhook event ${event.id}: ${insertError.message}`,
+      );
+      // No abortamos: el evento debe procesarse aunque falle el registro
     }
 
     switch (event.type) {

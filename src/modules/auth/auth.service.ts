@@ -128,16 +128,10 @@ export class AuthService {
       this.logger.error(
         `Error creando usuario en Auth: ${createError.message}`,
       );
-      if (
-        createError.message.includes('already been registered') ||
-        createError.message.includes('already exists')
-      ) {
-        throw new BadRequestException(
-          'Ya existe una cuenta con ese email. Iniciá sesión o recuperá tu contraseña.',
-        );
-      }
+      // Mensaje genérico para prevenir enumeración de emails (email enumeration attack).
+      // No se debe revelar si el email ya existe o no — siempre respuesta idéntica.
       throw new BadRequestException(
-        'No se pudo crear la cuenta. Verificá los datos e intentá de nuevo.',
+        'No se pudo completar el registro. Verificá los datos ingresados.',
       );
     }
 

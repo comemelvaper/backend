@@ -57,7 +57,8 @@ export class AdminNotesService {
     const { data, error } = await client
       .from(TABLE)
       .select(COLUMNS)
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false })
+      .limit(200);
 
     if (error) {
       this.logger.error(`Error listing admin_notes: ${error.message}`);
@@ -65,7 +66,7 @@ export class AdminNotesService {
         'No se pudieron cargar las notas. Intentá de nuevo.',
       );
     }
-    return (data as AdminNoteRow[] | null ?? []).map((row) =>
+    return ((data as AdminNoteRow[] | null) ?? []).map((row) =>
       this.toResponse(row),
     );
   }

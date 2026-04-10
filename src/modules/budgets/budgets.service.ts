@@ -660,7 +660,7 @@ export class BudgetsService {
   }
 
   async findAllPaginated(
-    pagination: PaginationDto,
+    pagination: PaginationDto & { status?: string; search?: string },
   ): Promise<PaginatedResponse<SanitizedBudget>> {
     const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
@@ -668,11 +668,22 @@ export class BudgetsService {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    const { count } = await client
+    let countQuery = client
       .from('design_proposals')
       .select('id', { count: 'exact', head: true });
 
-    const { data, error } = await client
+    if (pagination.status) {
+      countQuery = countQuery.eq('status', pagination.status);
+    }
+    if (pagination.search) {
+      countQuery = countQuery.or(
+        `guest_name.ilike.%${pagination.search}%,guest_email.ilike.%${pagination.search}%,title.ilike.%${pagination.search}%`,
+      );
+    }
+
+    const { count } = await countQuery;
+
+    let dataQuery = client
       .from('design_proposals')
       .select(
         'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, created_at, updated_at, profiles(full_name, email)',
@@ -681,6 +692,17 @@ export class BudgetsService {
         ascending: pagination.sortOrder === 'asc',
       })
       .range(from, to);
+
+    if (pagination.status) {
+      dataQuery = dataQuery.eq('status', pagination.status);
+    }
+    if (pagination.search) {
+      dataQuery = dataQuery.or(
+        `guest_name.ilike.%${pagination.search}%,guest_email.ilike.%${pagination.search}%,title.ilike.%${pagination.search}%`,
+      );
+    }
+
+    const { data, error } = await dataQuery;
 
     if (error) {
       this.logger.error(`Error listing budgets: ${error.message}`);
@@ -960,8 +982,7 @@ export class BudgetsService {
     if (isGuestBased) {
       if (dto.clientEmail !== undefined)
         updateData.guest_email = dto.clientEmail;
-      if (dto.clientName !== undefined)
-        updateData.guest_name = dto.clientName;
+      if (dto.clientName !== undefined) updateData.guest_name = dto.clientName;
     }
     if (dto.clientPhone !== undefined) {
       updateData.phone = dto.clientPhone;
@@ -1078,9 +1099,7 @@ export class BudgetsService {
     }
 
     if (typed.user_id !== userId) {
-      throw new ForbiddenException(
-        'No tenés permisos sobre este presupuesto',
-      );
+      throw new ForbiddenException('No tenés permisos sobre este presupuesto');
     }
 
     const now = new Date().toISOString();
@@ -1103,8 +1122,7 @@ export class BudgetsService {
 
     const clientName =
       typed.profiles?.full_name || typed.guest_name || 'Cliente';
-    const adminEmail =
-      process.env['ADMIN_EMAIL'] ?? 'hello@martasubliarte.com';
+    const adminEmail = process.env['ADMIN_EMAIL'] ?? 'hello@martasubliarte.com';
 
     this.notificationsService
       .sendAdminNotification(

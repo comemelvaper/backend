@@ -33,10 +33,8 @@ import { CreateAdminProposalDto } from './dto/create-admin-proposal.dto';
 import { AdminUploadPdfDto } from './dto/admin-upload-pdf.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import { PaginatedResponse } from '../../common/dto/pagination.dto';
+import { BudgetFilterDto } from './dto/budget-filter.dto';
 
 /**
  * @controller BudgetsController
@@ -82,9 +80,9 @@ export class BudgetsController {
   @ApiResponse({ status: 200, description: 'Lista de presupuestos paginada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   async findAll(
-    @Query() pagination: PaginationDto,
+    @Query() filter: BudgetFilterDto,
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
-    return this.budgetsService.findAllPaginated(pagination);
+    return this.budgetsService.findAllPaginated(filter);
   }
 
   /**

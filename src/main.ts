@@ -46,35 +46,22 @@ async function bootstrap(): Promise<void> {
   app.use(urlencoded({ limit: '10mb', extended: true }));
 
   // 3. Seguridad
-  // NOTE (CSP): Este servidor es una API REST pura — no sirve HTML ni ejecuta scripts
-  // en el cliente. La CSP declarada aquí aplica como cabecera defensiva de profundidad
-  // para el caso hipotético de que Swagger UI quede expuesto en producción.
-  //
-  // 'unsafe-inline' en scriptSrc se mantiene SOLO para Swagger UI (habilitado únicamente
-  // en NODE_ENV=development). En producción Swagger está deshabilitado, por lo que
-  // 'unsafe-inline' queda inactivo de facto. Para eliminarla definitivamente habría que
-  // implementar nonces en el middleware de Swagger, lo cual queda fuera del scope actual.
-  //
-  // TODO (security): cuando se decida exponer Swagger en producción, implementar nonces
-  // via helmet CSP nonce middleware y eliminar 'unsafe-inline' de scriptSrc.
+  const isDev = process.env.NODE_ENV !== 'production';
+  const scriptSrc: string[] = ["'self'", 'https://js.stripe.com', 'https://www.googletagmanager.com'];
+  const styleSrc: string[] = ["'self'", 'https://fonts.googleapis.com'];
+  // unsafe-inline only needed for Swagger UI in development
+  if (isDev) {
+    scriptSrc.push("'unsafe-inline'");
+    styleSrc.push("'unsafe-inline'");
+  }
+
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: [
-            "'self'",
-            // 'unsafe-inline' requerido por Swagger UI (solo activo en development).
-            // En producción Swagger está deshabilitado — ver bloque de NODE_ENV=development abajo.
-            "'unsafe-inline'",
-            'https://js.stripe.com',
-            'https://www.googletagmanager.com',
-          ],
-          styleSrc: [
-            "'self'",
-            "'unsafe-inline'",
-            'https://fonts.googleapis.com',
-          ],
+          scriptSrc,
+          styleSrc,
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
           imgSrc: [
             "'self'",

@@ -55,6 +55,23 @@ export class LongCacheControlInterceptor implements NestInterceptor {
   }
 }
 
+/**
+ * @interceptor ShortCacheControlInterceptor
+ * @description Short caching for frequently-updated data (site config, background image).
+ * - 5 min browser cache, 5 min CDN cache, 1 min stale-while-revalidate
+ */
+@Injectable()
+export class ShortCacheControlInterceptor implements NestInterceptor {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const response = context.switchToHttp().getResponse<Response>();
+    response.setHeader(
+      'Cache-Control',
+      'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
+    );
+    return next.handle();
+  }
+}
+
 @Injectable()
 export class NoCacheCacheControlInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {

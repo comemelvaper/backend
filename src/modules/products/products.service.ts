@@ -96,11 +96,6 @@ export class ProductsService {
       query = query.ilike('name', `%${filter.search}%`);
     }
 
-    // Recipient filter — tags is a text[] column, use @> (contains)
-    if (filter.recipient) {
-      query = query.contains('tags', [filter.recipient]);
-    }
-
     // Occasion filter — same tags array
     if (filter.occasion) {
       query = query.contains('tags', [filter.occasion]);

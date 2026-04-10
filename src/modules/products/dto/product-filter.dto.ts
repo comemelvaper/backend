@@ -15,14 +15,6 @@ export class ProductFilterDto extends PaginationDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por destinatario (tag)',
-    example: 'para-ella',
-  })
-  @IsOptional()
-  @IsString()
-  recipient?: string;
-
-  @ApiPropertyOptional({
     description: 'Filtrar por ocasión (tag)',
     example: 'cumpleanos',
   })

@@ -41,9 +41,11 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id.midd
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { ImageUrlTransformInterceptor } from './common/interceptors/image-url-transform.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
+import { SentryModule } from '@sentry/nestjs/setup';
 
 @Module({
   imports: [
+    SentryModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({

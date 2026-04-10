@@ -36,7 +36,9 @@ export class CostProductsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Obtener un producto de la calculadora por id (admin)' })
+  @ApiOperation({
+    summary: 'Obtener un producto de la calculadora por id (admin)',
+  })
   @ApiResponse({ status: 200, description: 'Producto' })
   async findOne(@Param('id') id: string): Promise<CostProductResponse> {
     return this.costProductsService.findOne(id);

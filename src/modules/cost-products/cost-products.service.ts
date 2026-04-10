@@ -94,7 +94,7 @@ export class CostProductsService {
       );
     }
 
-    return (data as CostProductRow[] | null ?? []).map((row) =>
+    return ((data as CostProductRow[] | null) ?? []).map((row) =>
       this.toResponse(row),
     );
   }
@@ -163,9 +163,7 @@ export class CostProductsService {
     const client = this.supabaseService.getAdminClient();
     const { error } = await client.from(TABLE).delete().eq('id', id);
     if (error) {
-      this.logger.error(
-        `Error deleting cost_product ${id}: ${error.message}`,
-      );
+      this.logger.error(`Error deleting cost_product ${id}: ${error.message}`);
       throw new InternalServerErrorException(
         'No se pudo eliminar el producto. Intentá de nuevo.',
       );

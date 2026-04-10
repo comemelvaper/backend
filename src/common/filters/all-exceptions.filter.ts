@@ -1,12 +1,13 @@
 import {
   ExceptionFilter,
   Catch,
-  ArgumentsHost,
   HttpException,
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import type { ArgumentsHost } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { SentryExceptionCaptured } from '@sentry/nestjs';
 
 interface HttpExceptionResponse {
   message?: string | string[];
@@ -23,6 +24,7 @@ interface HttpExceptionResponse {
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('HttpError');
 
+  @SentryExceptionCaptured()
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();

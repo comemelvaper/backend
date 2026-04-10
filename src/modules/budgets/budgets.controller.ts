@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Body,
   Query,
@@ -98,6 +99,19 @@ export class BudgetsController {
     @Body() dto: UpdateBudgetDto,
   ): Promise<Record<string, unknown>> {
     return this.budgetsService.updateBudgetAdmin(id, dto);
+  }
+
+  /**
+   * Eliminar un presupuesto (Admin).
+   */
+  @Delete(':id')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Eliminar presupuesto (Admin)' })
+  @ApiResponse({ status: 200, description: 'Presupuesto eliminado' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  async deleteBudget(@Param('id') id: string): Promise<{ deleted: boolean }> {
+    await this.budgetsService.deleteBudget(id);
+    return { deleted: true };
   }
 
   /**

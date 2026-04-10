@@ -659,6 +659,21 @@ export class BudgetsService {
     };
   }
 
+  async deleteBudget(id: string): Promise<void> {
+    const client = this.supabaseService.getAdminClient();
+    const { error } = await client
+      .from('design_proposals')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      this.logger.error(`Error deleting budget ${id}: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error al eliminar el presupuesto.',
+      );
+    }
+  }
+
   async findAllPaginated(
     pagination: PaginationDto & { status?: string; search?: string },
   ): Promise<PaginatedResponse<SanitizedBudget>> {

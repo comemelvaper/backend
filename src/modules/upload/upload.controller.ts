@@ -68,6 +68,23 @@ export class UploadController {
     return { url };
   }
 
+  @Post('note-image')
+  @UseGuards(SupabaseAuthGuard)
+  @Throttle({ long: { ttl: 900000, limit: 10 } })
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a note image (auth required, stored in marta-assets/notes/)' })
+  @ApiResponse({
+    status: 201,
+    description: 'File uploaded, returns relative storage path',
+  })
+  async uploadNoteImage(
+    @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
+  ): Promise<{ path: string }> {
+    const path = await this.uploadService.uploadNoteImage(file);
+    return { path };
+  }
+
   @Post('review-photos')
   @UseGuards(SupabaseAuthGuard)
   @Throttle({ long: { ttl: 900000, limit: 10 } })

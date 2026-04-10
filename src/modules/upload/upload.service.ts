@@ -96,6 +96,30 @@ export class UploadService {
     return data.publicUrl;
   }
 
+  async uploadNoteImage(file: Express.Multer.File): Promise<string> {
+    this.validateExtension(file.originalname, file.mimetype);
+    const client = this.supabaseService.getAdminClient();
+    const ext = file.originalname.split('.').pop();
+    const fileName = `${crypto.randomUUID()}-${Date.now()}.${ext}`;
+    const storagePath = `notes/${fileName}`;
+
+    const { error } = await client.storage
+      .from('marta-assets')
+      .upload(storagePath, file.buffer, {
+        contentType: file.mimetype,
+        cacheControl: '31536000',
+        upsert: false,
+      });
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Error al subir imagen de nota: ${error.message}`,
+      );
+    }
+
+    return `marta-assets/${storagePath}`;
+  }
+
   async uploadReviewPhotos(files: Express.Multer.File[]): Promise<string[]> {
     const client = this.supabaseService.getAdminClient();
     const urls: string[] = [];

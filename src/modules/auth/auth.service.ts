@@ -214,8 +214,9 @@ export class AuthService {
         user_agent: userAgent ?? null,
       });
     } catch (e) {
-      this.logger.error(
-        `Failed to record login attempt: ${e instanceof Error ? e.message : String(e)}`,
+      // Non-critical background telemetry — warn, do not propagate
+      this.logger.warn(
+        `login_attempts insert failed: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
   }
@@ -710,8 +711,10 @@ export class AuthService {
     // Invalidate all existing sessions so old session cookies cannot bypass 2FA.
     // updateUserById with no field changes triggers a session refresh cycle in
     // Supabase Auth, effectively revoking all JWTs issued before this point.
-    const { error: sessionError } =
-      await adminClient.auth.admin.updateUserById(userId, {});
+    const { error: sessionError } = await adminClient.auth.admin.updateUserById(
+      userId,
+      {},
+    );
     if (sessionError) {
       this.logger.warn(
         `enable2FA: could not invalidate previous sessions for ${userId}: ${sessionError.message}`,

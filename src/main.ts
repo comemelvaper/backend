@@ -48,7 +48,11 @@ async function bootstrap(): Promise<void> {
 
   // 3. Seguridad
   const isDev = process.env.NODE_ENV !== 'production';
-  const scriptSrc: string[] = ["'self'", 'https://js.stripe.com', 'https://www.googletagmanager.com'];
+  const scriptSrc: string[] = [
+    "'self'",
+    'https://js.stripe.com',
+    'https://www.googletagmanager.com',
+  ];
   const styleSrc: string[] = ["'self'", 'https://fonts.googleapis.com'];
   // unsafe-inline only needed for Swagger UI in development
   if (isDev) {
@@ -121,16 +125,17 @@ async function bootstrap(): Promise<void> {
   }
 
   // 6. CORS Dinámico y Seguro
-  // NOTE: the separate `marta-presupuestos` frontend (admin calculator/budgets app)
-  // is deployed on Vercel and must be added to `CORS_ORIGINS` in the Railway env vars
-  // as a comma-separated list (e.g.
-  // `CORS_ORIGINS=https://martasubliarte.com,https://marta-presupuestos.vercel.app`).
-  // Vercel preview URLs matching `*.vercel.app` that include `marta` are already
-  // allowed automatically by the matcher below.
-  const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || [
-    'http://localhost:4200',
+  // Explicit CORS whitelist — no wildcard matchers allowed.
+  // To permit a new origin (e.g. a new Vercel deployment), add it to the
+  // CORS_ORIGINS env var in Railway as a comma-separated list.
+  // Default list covers production domains and local dev ports.
+  const allowedOrigins: string[] = process.env.CORS_ORIGINS?.split(',').map(
+    (o) => o.trim(),
+  ) || [
     'https://martasubliarte.com',
     'https://www.martasubliarte.com',
+    'http://localhost:4200',
+    'http://localhost:5173',
   ];
   app.enableCors({
     origin: (origin, callback) => {
@@ -141,16 +146,11 @@ async function bootstrap(): Promise<void> {
         const isDev = process.env.NODE_ENV !== 'production';
         return callback(null, isDev);
       }
-      // Permitir si está en la lista explícita o si es un preview de Vercel
-      // restringido al proyecto marta-web.
-      if (
-        allowedOrigins.includes(origin) ||
-        (origin.endsWith('.vercel.app') && origin.includes('marta'))
-      ) {
+      if (allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         logger.warn(`CORS blocked origin: ${origin}`);
-        callback(null, false);
+        callback(new Error('Not allowed by CORS'));
       }
     },
     credentials: true,

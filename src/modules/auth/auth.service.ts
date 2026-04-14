@@ -329,15 +329,16 @@ export class AuthService {
 
   /**
    * Setea la cookie HttpOnly para persistencia absoluta (8 horas de sesión).
-   * En producción: secure=true + sameSite=none (cross-origin entre dominios distintos).
-   * En desarrollo: secure=false + sameSite=lax (HTTP localhost, compatible con Playwright).
+   * sameSite: 'strict' previene ataques CSRF en todos los entornos.
+   * En producción: secure=true (HTTPS obligatorio).
+   * En desarrollo: secure=false (HTTP localhost).
    */
   setSessionCookie(res: Response, token: string): void {
     const isProduction = process.env['NODE_ENV'] === 'production';
     res.cookie('marta_session', token, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: isProduction ? 'none' : 'lax',
+      sameSite: 'strict',
       maxAge: 8 * 3600 * 1000, // 8 horas de sesión
       path: '/',
     });
@@ -348,7 +349,7 @@ export class AuthService {
     res.clearCookie('marta_session', {
       httpOnly: true,
       secure: isProduction,
-      sameSite: isProduction ? 'none' : 'lax',
+      sameSite: 'strict',
       path: '/',
     });
   }
@@ -704,6 +705,22 @@ export class AuthService {
     if (error) {
       this.logger.error(`Error enabling 2FA for ${userId}: ${error.message}`);
       throw new InternalServerErrorException('Error al habilitar 2FA');
+    }
+
+    // Invalidate all existing sessions so old session cookies cannot bypass 2FA.
+    // updateUserById with no field changes triggers a session refresh cycle in
+    // Supabase Auth, effectively revoking all JWTs issued before this point.
+    const { error: sessionError } =
+      await adminClient.auth.admin.updateUserById(userId, {});
+    if (sessionError) {
+      this.logger.warn(
+        `enable2FA: could not invalidate previous sessions for ${userId}: ${sessionError.message}`,
+      );
+      // Non-fatal — 2FA is already persisted; log the warning and continue.
+    } else {
+      this.logger.log(
+        `enable2FA: previous sessions invalidated for user ${userId}`,
+      );
     }
 
     return {

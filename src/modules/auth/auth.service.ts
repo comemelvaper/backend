@@ -329,22 +329,26 @@ export class AuthService {
 
   /**
    * Setea la cookie HttpOnly para persistencia absoluta (8 horas de sesión).
+   * En producción: secure=true + sameSite=none (cross-origin entre dominios distintos).
+   * En desarrollo: secure=false + sameSite=lax (HTTP localhost, compatible con Playwright).
    */
   setSessionCookie(res: Response, token: string): void {
+    const isProduction = process.env['NODE_ENV'] === 'production';
     res.cookie('marta_session', token, {
       httpOnly: true,
-      secure: true, // Siempre secure en producción/Vercel
-      sameSite: 'none', // Necesario para cross-site cookies si Front/Back están en dominios distintos
+      secure: isProduction,
+      sameSite: isProduction ? 'none' : 'lax',
       maxAge: 8 * 3600 * 1000, // 8 horas de sesión
       path: '/',
     });
   }
 
   clearSessionCookie(res: Response): void {
+    const isProduction = process.env['NODE_ENV'] === 'production';
     res.clearCookie('marta_session', {
       httpOnly: true,
-      secure: true,
-      sameSite: 'none',
+      secure: isProduction,
+      sameSite: isProduction ? 'none' : 'lax',
       path: '/',
     });
   }

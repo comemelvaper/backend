@@ -74,8 +74,18 @@ import { SentryModule } from '@sentry/nestjs/setup';
       max: 1000,
     }),
     ThrottlerModule.forRoot([
-      { name: 'short', ttl: 60000, limit: 120 },
-      { name: 'long', ttl: 900000, limit: 1000 },
+      {
+        name: 'short',
+        ttl: 60000,
+        limit: 120,
+        skipIf: () => process.env['NODE_ENV'] !== 'production',
+      },
+      {
+        name: 'long',
+        ttl: 900000,
+        limit: 1000,
+        skipIf: () => process.env['NODE_ENV'] !== 'production',
+      },
     ]),
     ScheduleModule.forRoot(),
     SupabaseModule,

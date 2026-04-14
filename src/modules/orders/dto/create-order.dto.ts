@@ -7,6 +7,7 @@ import {
   IsArray,
   IsBoolean,
   IsUrl,
+  IsUUID,
   ValidateNested,
   IsPhoneNumber,
   Min,
@@ -158,4 +159,13 @@ export class CreateOrderDto {
   @IsOptional()
   @IsBoolean()
   gift_wrap?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Clave de idempotencia (UUID v4). Si se omite, el servidor genera una automáticamente. Enviar el mismo UUID evita crear órdenes duplicadas ante reintentos.',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @IsOptional()
+  @IsUUID(4, { message: 'idempotency_key debe ser un UUID v4 válido' })
+  idempotency_key?: string;
 }

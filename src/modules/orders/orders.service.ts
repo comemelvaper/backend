@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
@@ -135,12 +136,32 @@ export class OrdersService {
 
   /**
    * Guarda la orden en Supabase. Precios calculados SERVER-SIDE desde la DB.
+   * Soporta idempotencia: si se envía un idempotency_key ya existente,
+   * devuelve la orden original sin crear una nueva.
    */
   async saveOrder(
     dto: CreateOrderDto,
     userId: string,
   ): Promise<SanitizedOrder> {
     const client = this.supabaseService.getAdminClient();
+    const idempotencyKey = dto.idempotency_key ?? randomUUID();
+
+    // 0. Idempotency check: devolver orden existente si el key ya fue usado
+    const { data: existingOrder } = await client
+      .from('orders')
+      .select(
+        'id, user_id, full_name, email, phone, address, total_amount, discount_amount, status, payment_intent_id, tracking_number, updated_at, created_at',
+      )
+      .eq('idempotency_key', idempotencyKey)
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (existingOrder) {
+      this.logger.log(
+        `Idempotent order request: returning existing order id=${existingOrder.id} for key=${idempotencyKey}`,
+      );
+      return sanitizeOrder(existingOrder as DbOrder);
+    }
 
     // 1. Fetch real prices from database
     const productIds = dto.items.map((i) => i.productId);
@@ -211,6 +232,7 @@ export class OrdersService {
       discount_amount: discountAmount,
       status: 'pending',
       metadata: metadata,
+      idempotency_key: idempotencyKey,
     };
 
     if (dto.notes) {

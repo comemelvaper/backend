@@ -71,14 +71,19 @@ export class ConversationsService {
   }
 
   /**
-   * Get messages for a conversation. Validates access.
+   * Get messages for a conversation. Validates access. Supports pagination.
    */
   async getMessages(
     conversationId: string,
     userId: string,
     role: string,
-  ): Promise<DbConversationMessage[]> {
+    pagination: PaginationDto,
+  ): Promise<PaginatedResponse<DbConversationMessage>> {
     const client = this.supabaseService.getAdminClient();
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 50;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
 
     // Verify access
     const { data: conversation, error: convError } = await client
@@ -93,13 +98,19 @@ export class ConversationsService {
       throw new ForbiddenException('No tenés acceso a esta conversación');
     }
 
+    const { count } = await client
+      .from('conversation_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('conversation_id', conversationId);
+
     const { data, error } = await client
       .from('conversation_messages')
       .select(
         'id, conversation_id, sender_id, sender_role, content, read, created_at',
       )
       .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: true })
+      .range(from, to);
 
     if (error) {
       this.logger.error(`Error fetching messages: ${error.message}`);
@@ -107,7 +118,12 @@ export class ConversationsService {
         'Error al cargar los mensajes. Intentá de nuevo.',
       );
     }
-    return (data ?? []) as DbConversationMessage[];
+
+    const total = count ?? 0;
+    return {
+      data: (data ?? []) as DbConversationMessage[],
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   /**

@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
+import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
 import { AdminNoteResponse, AdminNotesService } from './admin-notes.service';
 import { CreateAdminNoteDto } from './dto/create-admin-note.dto';
 import { UpdateAdminNoteDto } from './dto/update-admin-note.dto';
@@ -23,7 +24,7 @@ import { AdminGuard, SupabaseAuthGuard } from '../auth/guards/auth.guard';
 @ApiTags('AdminNotes')
 @Controller('admin-notes')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
-@UseInterceptors(NoCacheCacheControlInterceptor)
+@UseInterceptors(NoCacheCacheControlInterceptor, AuditInterceptor)
 export class AdminNotesController {
   constructor(private readonly adminNotesService: AdminNotesService) {}
 

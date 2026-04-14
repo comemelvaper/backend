@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
+import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
 import { ConversationsService } from './conversations.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -35,7 +36,7 @@ interface AuthenticatedRequest {
 @ApiTags('Admin Conversations')
 @Controller('admin/conversations')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
-@UseInterceptors(NoCacheCacheControlInterceptor)
+@UseInterceptors(NoCacheCacheControlInterceptor, AuditInterceptor)
 export class AdminConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 
@@ -62,13 +63,21 @@ export class AdminConversationsController {
   }
 
   @Get(':id/messages')
-  @ApiOperation({ summary: 'Obtener mensajes de una conversación (admin)' })
+  @ApiOperation({
+    summary: 'Obtener mensajes de una conversación (admin, paginado)',
+  })
   @ApiResponse({ status: 200, description: 'Mensajes de la conversación' })
   async getMessages(
     @Param('id') id: string,
+    @Query() pagination: PaginationDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbConversationMessage[]> {
-    return this.conversationsService.getMessages(id, req.user.id, 'admin');
+  ): Promise<PaginatedResponse<DbConversationMessage>> {
+    return this.conversationsService.getMessages(
+      id,
+      req.user.id,
+      'admin',
+      pagination,
+    );
   }
 
   @Post(':id/messages')

@@ -50,16 +50,18 @@ export class ConversationsController {
   }
 
   @Get(':id/messages')
-  @ApiOperation({ summary: 'Obtener mensajes de una conversación' })
+  @ApiOperation({ summary: 'Obtener mensajes de una conversación (paginado)' })
   @ApiResponse({ status: 200, description: 'Mensajes de la conversación' })
   async getMessages(
     @Param('id') id: string,
+    @Query() pagination: PaginationDto,
     @Req() req: AuthenticatedRequest,
-  ): Promise<DbConversationMessage[]> {
+  ): Promise<PaginatedResponse<DbConversationMessage>> {
     return this.conversationsService.getMessages(
       id,
       req.user.id,
       req.user.profile.role,
+      pagination,
     );
   }
 

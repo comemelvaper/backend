@@ -12,13 +12,14 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
+import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
 import { SiteConfigService } from './site-config.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
 @ApiTags('Admin / SiteConfig')
 @Controller('admin/site-config')
 @UseGuards(SupabaseAuthGuard, AdminGuard)
-@UseInterceptors(NoCacheCacheControlInterceptor)
+@UseInterceptors(NoCacheCacheControlInterceptor, AuditInterceptor)
 export class AdminSiteConfigController {
   private readonly logger = new Logger(AdminSiteConfigController.name);
 

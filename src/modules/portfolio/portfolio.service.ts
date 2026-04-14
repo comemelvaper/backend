@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
 import type {
@@ -25,7 +26,10 @@ export class PortfolioService {
   private readonly logger = new Logger(PortfolioService.name);
   private readonly cache = new Map<string, CacheEntry<unknown>>();
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   private readonly SELECT_FIELDS =
     'id, title, description, image_url, category, source, media_type, display_order, published, created_at, updated_at';
@@ -146,6 +150,10 @@ export class PortfolioService {
       );
     }
     this.invalidateCache();
+    this.eventEmitter.emit('portfolio.mutated', {
+      action: 'create',
+      id: (data as DbPortfolioItem).id,
+    });
     return data as DbPortfolioItem;
   }
 
@@ -173,6 +181,10 @@ export class PortfolioService {
     if (!data)
       throw new NotFoundException('El elemento del portfolio no existe');
     this.invalidateCache();
+    this.eventEmitter.emit('portfolio.mutated', {
+      action: 'update',
+      id: (data as DbPortfolioItem).id,
+    });
     return data as DbPortfolioItem;
   }
 
@@ -192,6 +204,7 @@ export class PortfolioService {
       );
     }
     this.invalidateCache();
+    this.eventEmitter.emit('portfolio.mutated', { action: 'delete', id });
   }
 
   /** Patterns that identify transient Instagram/Facebook CDN URLs */

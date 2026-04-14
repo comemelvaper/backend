@@ -214,8 +214,8 @@ export class AuthService {
         user_agent: userAgent ?? null,
       });
     } catch (e) {
-      // Non-critical background telemetry — warn, do not propagate
-      this.logger.warn(
+      // Non-critical background telemetry — error because a failed DB write for security audit is critical
+      this.logger.error(
         `login_attempts insert failed: ${e instanceof Error ? e.message : String(e)}`,
       );
     }

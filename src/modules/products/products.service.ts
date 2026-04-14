@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
@@ -28,6 +29,7 @@ export class ProductsService {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
+    private readonly eventEmitter: EventEmitter2,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
@@ -220,6 +222,10 @@ export class ProductsService {
       await this.cacheManager.del(`products:bestsellers:${limit}`);
     }
 
+    this.eventEmitter.emit('products.mutated', {
+      action: 'update',
+      id: (data as DbProduct).id,
+    });
     return data as DbProduct;
   }
 
@@ -306,6 +312,10 @@ export class ProductsService {
     );
 
     await this.clearProductsCache();
+    this.eventEmitter.emit('products.mutated', {
+      action: 'create',
+      id: (data as DbProduct).id,
+    });
     return data as DbProduct;
   }
 
@@ -380,6 +390,10 @@ export class ProductsService {
     }
 
     await this.clearProductsCache();
+    this.eventEmitter.emit('products.mutated', {
+      action: 'update',
+      id: (data as DbProduct).id,
+    });
     return data as DbProduct;
   }
 
@@ -411,6 +425,7 @@ export class ProductsService {
       );
     }
     await this.clearProductsCache();
+    this.eventEmitter.emit('products.mutated', { action: 'delete', id });
   }
 
   /**

@@ -4,6 +4,7 @@ import * as Joi from 'joi';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CacheModule } from '@nestjs/cache-manager';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -41,6 +42,7 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id.midd
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { ImageUrlTransformInterceptor } from './common/interceptors/image-url-transform.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
+import { CacheInvalidationListener } from './common/listeners/cache-invalidation.listener';
 import { SentryModule } from '@sentry/nestjs/setup';
 
 @Module({
@@ -78,16 +80,17 @@ import { SentryModule } from '@sentry/nestjs/setup';
         name: 'short',
         ttl: 60000,
         limit: 120,
-        skipIf: () => process.env['NODE_ENV'] !== 'production',
+        skipIf: (): boolean => process.env['NODE_ENV'] !== 'production',
       },
       {
         name: 'long',
         ttl: 900000,
         limit: 1000,
-        skipIf: () => process.env['NODE_ENV'] !== 'production',
+        skipIf: (): boolean => process.env['NODE_ENV'] !== 'production',
       },
     ]),
     ScheduleModule.forRoot(),
+    EventEmitterModule.forRoot(),
     SupabaseModule,
     ProductsModule,
     OrdersModule,
@@ -123,6 +126,7 @@ import { SentryModule } from '@sentry/nestjs/setup';
   providers: [
     AppService,
     StructuredLoggerService,
+    CacheInvalidationListener,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: PerformanceInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ImageUrlTransformInterceptor },

@@ -309,16 +309,19 @@ export class AuthService {
 
   /**
    * Setea la cookie HttpOnly para persistencia absoluta (8 horas de sesión).
-   * sameSite: 'strict' previene ataques CSRF en todos los entornos.
-   * En producción: secure=true (HTTPS obligatorio).
-   * En desarrollo: secure=false (HTTP localhost).
+   * sameSite: 'none' + secure: true es OBLIGATORIO para cross-origin auth
+   * (frontend en Vercel, backend en Railway = dominios distintos).
+   * sameSite: 'strict' bloqueaba la cookie en TODAS las requests cross-origin,
+   * causando 401 en /profiles/me y endpoints autenticados.
+   * Seguridad: CORS whitelist + httpOnly mitigan CSRF sin sameSite: strict.
+   * En desarrollo: sameSite: 'lax' + secure: false (HTTP localhost).
    */
   setSessionCookie(res: Response, token: string): void {
     const isProduction = process.env['NODE_ENV'] === 'production';
     res.cookie('marta_session', token, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'strict',
+      sameSite: isProduction ? 'none' : 'lax',
       maxAge: 8 * 3600 * 1000, // 8 horas de sesión
       path: '/',
     });
@@ -329,7 +332,7 @@ export class AuthService {
     res.clearCookie('marta_session', {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'strict',
+      sameSite: isProduction ? 'none' : 'lax',
       path: '/',
     });
   }

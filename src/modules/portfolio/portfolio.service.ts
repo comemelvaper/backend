@@ -285,7 +285,7 @@ export class PortfolioService {
         source: item.source,
         media_type: item.media_type ?? 'photo',
         category: null, // category is reserved for product categories only
-        published: true,
+        published: false,
         display_order: 0,
       });
 

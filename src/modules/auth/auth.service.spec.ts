@@ -422,4 +422,201 @@ describe('AuthService', () => {
       expect(result.message).toContain('Si el email está registrado');
     });
   });
+
+  // ─── getUserProfile ───────────────────────────────────────────────────────
+
+  describe('getUserProfile()', () => {
+    it('deberia devolver el perfil del usuario', async () => {
+      const mockProfile = {
+        id: 'user-1',
+        full_name: 'Juan',
+        email: 'juan@test.com',
+        role: 'user',
+        two_factor_enabled: false,
+        totp_secret: null,
+        backup_codes: null,
+      };
+
+      mockAdminClient.from.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          eq: jest.fn().mockReturnValue({
+            maybeSingle: jest.fn().mockResolvedValue({ data: mockProfile, error: null }),
+          }),
+        }),
+      });
+
+      const result = await service.getUserProfile('user-1');
+
+      expect(result.id).toBe('user-1');
+      expect(result.full_name).toBe('Juan');
+    });
+
+    it('deberia lanzar UnauthorizedException cuando el perfil no existe', async () => {
+      mockAdminClient.from.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          eq: jest.fn().mockReturnValue({
+            maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      });
+
+      await expect(service.getUserProfile('user-no-profile')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  // ─── setSessionCookie / clearSessionCookie ────────────────────────────────
+
+  describe('setSessionCookie()', () => {
+    it('deberia configurar la cookie con opciones correctas', () => {
+      const mockRes = { cookie: jest.fn() } as unknown as import('express').Response;
+      service.setSessionCookie(mockRes, 'token-123');
+
+      expect(mockRes.cookie).toHaveBeenCalledWith(
+        'marta_session',
+        'token-123',
+        expect.objectContaining({
+          httpOnly: true,
+          sameSite: 'lax',
+          path: '/',
+        }),
+      );
+    });
+
+    it('deberia limpiar la cookie correctamente', () => {
+      const mockRes = { clearCookie: jest.fn() } as unknown as import('express').Response;
+      service.clearSessionCookie(mockRes);
+
+      expect(mockRes.clearCookie).toHaveBeenCalledWith(
+        'marta_session',
+        expect.objectContaining({ httpOnly: true }),
+      );
+    });
+  });
+
+  // ─── enable2FA ────────────────────────────────────────────────────────────
+
+  describe('enable2FA()', () => {
+    it('deberia lanzar BadRequestException con token TOTP invalido', async () => {
+      // Invalid secret/token combo — verifySync will return false
+      await expect(
+        service.enable2FA('user-1', '000000', 'invalid-secret-for-test'),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── verify2FA ────────────────────────────────────────────────────────────
+
+  describe('verify2FA()', () => {
+    it('deberia lanzar UnauthorizedException cuando el temp token no existe', async () => {
+      mockSessionStore.get.mockResolvedValueOnce(null);
+
+      await expect(service.verify2FA('expired-temp-token', '123456')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('deberia lanzar UnauthorizedException con codigo TOTP incorrecto', async () => {
+      const mockProfile = {
+        id: 'user-1',
+        full_name: 'Juan',
+        email: 'juan@test.com',
+        role: 'user',
+        two_factor_enabled: true,
+        totp_secret: 'VALID_SECRET_123',
+        backup_codes: [],
+      };
+
+      mockSessionStore.get.mockResolvedValueOnce({
+        userId: 'user-1',
+        accessToken: 'access-token-123',
+      });
+
+      mockAdminClient.from.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          eq: jest.fn().mockReturnValue({
+            maybeSingle: jest.fn().mockResolvedValue({ data: mockProfile, error: null }),
+          }),
+        }),
+      });
+
+      await expect(service.verify2FA('valid-temp-token', '000000')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  // ─── disable2FA ───────────────────────────────────────────────────────────
+
+  describe('disable2FA()', () => {
+    it('deberia lanzar BadRequestException cuando 2FA no esta habilitado', async () => {
+      mockAdminClient.from.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          eq: jest.fn().mockReturnValue({
+            maybeSingle: jest.fn().mockResolvedValue({
+              data: {
+                id: 'user-1',
+                full_name: 'Juan',
+                email: 'juan@test.com',
+                role: 'user',
+                two_factor_enabled: false,
+                totp_secret: null,
+                backup_codes: null,
+              },
+              error: null,
+            }),
+          }),
+        }),
+      });
+
+      await expect(service.disable2FA('user-1', '123456')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── getOAuthUrl ──────────────────────────────────────────────────────────
+
+  describe('getOAuthUrl()', () => {
+    it('deberia lanzar InternalServerErrorException cuando Supabase falla', async () => {
+      mockClient.auth = {
+        ...mockClient.auth,
+        signInWithOAuth: jest.fn().mockResolvedValue({
+          data: null,
+          error: { message: 'OAuth error' },
+        }),
+      } as unknown as typeof mockClient.auth;
+
+      await expect(service.getOAuthUrl('google')).rejects.toThrow();
+    });
+  });
+
+  // ─── refreshSession ───────────────────────────────────────────────────────
+
+  describe('refreshSession()', () => {
+    it('deberia lanzar UnauthorizedException cuando la sesion no puede ser refrescada', async () => {
+      mockClient.auth = {
+        ...mockClient.auth,
+        refreshSession: jest
+          .fn()
+          .mockResolvedValue({ data: { session: null }, error: { message: 'Expired' } }),
+        getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }),
+      } as unknown as typeof mockClient.auth;
+
+      await expect(service.refreshSession('old-token')).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('deberia devolver nuevo token cuando la sesion es valida', async () => {
+      mockClient.auth = {
+        ...mockClient.auth,
+        refreshSession: jest.fn().mockResolvedValue({
+          data: { session: { access_token: 'new-token-456' } },
+          error: null,
+        }),
+      } as unknown as typeof mockClient.auth;
+
+      const result = await service.refreshSession('old-token');
+
+      expect(result.access_token).toBe('new-token-456');
+    });
+  });
 });

@@ -116,13 +116,24 @@ export class SoftAuthGuard implements CanActivate {
   }
 }
 
+interface AdminCacheEntry {
+  isDisabled: boolean;
+  expiresAt: number;
+}
+
 /**
  * @guard AdminGuard
  * @description Solo permite el paso si el usuario tiene rol 'admin' y la cuenta no fue deshabilitada.
+ * Incluye caché in-memory con TTL de 5 minutos para evitar una DB query por request.
+ * No Redis (regla del proyecto) — in-memory es correcto para un guard de rol.
  */
 @Injectable()
 export class AdminGuard implements CanActivate {
   private readonly logger = new Logger(AdminGuard.name);
+  private readonly CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+  /** In-memory cache: userId → { isDisabled, expiresAt } */
+  private readonly disabledCache = new Map<string, AdminCacheEntry>();
 
   constructor(private readonly supabaseService: SupabaseService) {}
 
@@ -134,28 +145,51 @@ export class AdminGuard implements CanActivate {
       );
     }
 
-    // Verify account is not disabled in the profiles table.
-    // Migration: supabase/migrations/20260403100000_add_is_disabled_to_profiles.sql
+    const isDisabled = await this.checkIsDisabled(user.id);
+    if (isDisabled) {
+      throw new UnauthorizedException('Cuenta deshabilitada');
+    }
+
+    return true;
+  }
+
+  /**
+   * Returns whether the admin account is disabled, using an in-memory TTL cache
+   * to avoid hitting the DB on every request.
+   */
+  private async checkIsDisabled(userId: string): Promise<boolean> {
+    const cached = this.disabledCache.get(userId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.isDisabled;
+    }
+
+    // Cache miss or expired — query the database
     try {
       const client = this.supabaseService.getAdminClient();
       const { data: profile, error } = await client
         .from('profiles')
         .select('is_disabled')
-        .eq('id', user.id)
+        .eq('id', userId)
         .single();
 
       if (error) {
         this.logger.warn(
-          `Could not verify admin account status for user ${user.id}: ${error.message}`,
+          `Could not verify admin account status for user ${userId}: ${error.message}`,
         );
         throw new ForbiddenException(
           'No se pudo verificar el estado de la cuenta.',
         );
       }
 
-      if ((profile as { is_disabled?: boolean })?.is_disabled === true) {
-        throw new UnauthorizedException('Cuenta deshabilitada');
-      }
+      const isDisabled =
+        (profile as { is_disabled?: boolean })?.is_disabled === true;
+
+      this.disabledCache.set(userId, {
+        isDisabled,
+        expiresAt: Date.now() + this.CACHE_TTL_MS,
+      });
+
+      return isDisabled;
     } catch (e) {
       if (e instanceof ForbiddenException || e instanceof UnauthorizedException)
         throw e;
@@ -167,7 +201,13 @@ export class AdminGuard implements CanActivate {
         'No se pudo verificar el estado de la cuenta.',
       );
     }
+  }
 
-    return true;
+  /**
+   * Evicts a user from the cache immediately (e.g., after disabling an account).
+   * Call this from AdminService when disabling an account to bypass the TTL.
+   */
+  invalidateCache(userId: string): void {
+    this.disabledCache.delete(userId);
   }
 }

@@ -29,25 +29,18 @@ export class WebhookController {
           apiVersion: '2025-02-24-preview' as Stripe.LatestApiVersion,
         })
       : null;
-    this.webhookSecret =
-      this.configService.get<string>('STRIPE_WEBHOOK_SECRET') ?? '';
+    this.webhookSecret = this.configService.get<string>('STRIPE_WEBHOOK_SECRET') ?? '';
     if (!this.stripe) {
-      this.logger.warn(
-        'STRIPE_SECRET_KEY not set — webhook endpoint is disabled',
-      );
+      this.logger.warn('STRIPE_SECRET_KEY not set — webhook endpoint is disabled');
     }
     if (this.stripe && !this.webhookSecret) {
-      this.logger.warn(
-        'STRIPE_WEBHOOK_SECRET not set — webhook signature verification will fail',
-      );
+      this.logger.warn('STRIPE_WEBHOOK_SECRET not set — webhook signature verification will fail');
     }
   }
 
   @Post('stripe')
   @ApiExcludeEndpoint()
-  async handleStripeWebhook(
-    @Req() req: RawBodyRequest,
-  ): Promise<{ received: boolean }> {
+  async handleStripeWebhook(@Req() req: RawBodyRequest): Promise<{ received: boolean }> {
     if (!this.stripe) {
       this.logger.warn('Webhook received but Stripe is not configured');
       return { received: false };
@@ -63,15 +56,9 @@ export class WebhookController {
 
     let event: Stripe.Event;
     try {
-      event = this.stripe.webhooks.constructEvent(
-        rawBody,
-        sig,
-        this.webhookSecret,
-      );
+      event = this.stripe.webhooks.constructEvent(rawBody, sig, this.webhookSecret);
     } catch (err) {
-      this.logger.error(
-        `Webhook signature verification failed: ${(err as Error).message}`,
-      );
+      this.logger.error(`Webhook signature verification failed: ${(err as Error).message}`);
       return { received: false };
     }
 
@@ -96,18 +83,14 @@ export class WebhookController {
     }
 
     // Registrar el evento ANTES de procesarlo para garantizar idempotencia
-    const { error: insertError } = await adminClient
-      .from('webhook_events')
-      .insert({
-        stripe_event_id: event.id,
-        event_type: event.type,
-        payload: event,
-      });
+    const { error: insertError } = await adminClient.from('webhook_events').insert({
+      stripe_event_id: event.id,
+      event_type: event.type,
+      payload: event,
+    });
 
     if (insertError) {
-      this.logger.error(
-        `Error al registrar webhook event ${event.id}: ${insertError.message}`,
-      );
+      this.logger.error(`Error al registrar webhook event ${event.id}: ${insertError.message}`);
       // No abortamos: el evento debe procesarse aunque falle el registro
     }
 
@@ -126,12 +109,8 @@ export class WebhookController {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.type === 'budget' && session.metadata.budgetId) {
-          await this.ordersService.handleBudgetCheckoutSuccess(
-            session.metadata.budgetId,
-          );
-          this.logger.log(
-            `Budget checkout completed: ${session.metadata.budgetId}`,
-          );
+          await this.ordersService.handleBudgetCheckoutSuccess(session.metadata.budgetId);
+          this.logger.log(`Budget checkout completed: ${session.metadata.budgetId}`);
         }
         break;
       }

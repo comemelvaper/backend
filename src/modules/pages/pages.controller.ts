@@ -11,8 +11,7 @@ export class PagesController {
   @Get('home')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary:
-      'Obtener datos consolidados para la página de inicio (LCP/CLS Optimization)',
+    summary: 'Obtener datos consolidados para la página de inicio (LCP/CLS Optimization)',
   })
   @ApiResponse({
     status: 200,

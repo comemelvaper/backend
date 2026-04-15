@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 const BASE_URL = 'https://www.martasubliarte.com';
@@ -146,12 +142,7 @@ export class SitemapService {
       this.fetchBlogUrls(today),
     ]);
 
-    const allUrls = [
-      ...staticUrls,
-      ...categoryUrls,
-      ...productUrls,
-      ...blogUrls,
-    ];
+    const allUrls = [...staticUrls, ...categoryUrls, ...productUrls, ...blogUrls];
 
     return this.buildXml(allUrls);
   }
@@ -164,9 +155,7 @@ export class SitemapService {
       .order('slug', { ascending: true });
 
     if (error) {
-      this.logger.error(
-        `Error fetching categories for sitemap: ${error.message}`,
-      );
+      this.logger.error(`Error fetching categories for sitemap: ${error.message}`);
       throw new InternalServerErrorException('Error generating sitemap');
     }
 
@@ -188,17 +177,13 @@ export class SitemapService {
       .order('slug', { ascending: true });
 
     if (error) {
-      this.logger.error(
-        `Error fetching products for sitemap: ${error.message}`,
-      );
+      this.logger.error(`Error fetching products for sitemap: ${error.message}`);
       throw new InternalServerErrorException('Error generating sitemap');
     }
 
     return (data as ProductRow[]).map((product) => ({
       loc: `${BASE_URL}/categoria/${product.category}/producto/${product.slug}`,
-      lastmod: product.updated_at
-        ? product.updated_at.split('T')[0]
-        : fallbackDate,
+      lastmod: product.updated_at ? product.updated_at.split('T')[0] : fallbackDate,
       changefreq: 'weekly',
       priority: '0.7',
     }));
@@ -214,9 +199,7 @@ export class SitemapService {
       .order('updated_at', { ascending: false });
 
     if (error) {
-      this.logger.warn(
-        `Error fetching blog posts for sitemap: ${error.message}`,
-      );
+      this.logger.warn(`Error fetching blog posts for sitemap: ${error.message}`);
       // Non-critical — return empty rather than throwing
       return [];
     }

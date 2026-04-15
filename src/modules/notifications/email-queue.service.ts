@@ -18,9 +18,7 @@ export class EmailQueueService {
     if (apiKey && !apiKey.includes('PLACEHOLDER')) {
       this.resend = new Resend(apiKey);
     } else {
-      this.logger.warn(
-        'RESEND_API_KEY not configured — email sending disabled',
-      );
+      this.logger.warn('RESEND_API_KEY not configured — email sending disabled');
     }
   }
 
@@ -37,9 +35,7 @@ export class EmailQueueService {
       status: 'pending',
     });
     if (error) {
-      this.logger.error(
-        `Failed to enqueue email to ${toEmail}: ${error.message}`,
-      );
+      this.logger.error(`Failed to enqueue email to ${toEmail}: ${error.message}`);
     } else {
       this.logger.log(`Email successfully enqueued for ${toEmail}`);
     }
@@ -56,15 +52,12 @@ export class EmailQueueService {
     attachments: { filename: string; content: Buffer }[],
   ): Promise<void> {
     if (!this.resend) {
-      this.logger.warn(
-        `Resend not configured — skipping direct email to ${toEmail}`,
-      );
+      this.logger.warn(`Resend not configured — skipping direct email to ${toEmail}`);
       return;
     }
 
     const fromEmail =
-      this.configService.get<string>('RESEND_FROM_EMAIL') ??
-      'no-reply@martasubliarte.com';
+      this.configService.get<string>('RESEND_FROM_EMAIL') ?? 'no-reply@martasubliarte.com';
 
     this.logger.log(`Sending direct email to ${toEmail}: ${subject}...`);
     const { error: sendError } = await this.resend.emails.send({
@@ -76,9 +69,7 @@ export class EmailQueueService {
     });
 
     if (sendError) {
-      this.logger.error(
-        `Direct email to ${toEmail} failed: ${sendError.message}`,
-      );
+      this.logger.error(`Direct email to ${toEmail} failed: ${sendError.message}`);
       throw new Error(sendError.message);
     }
 
@@ -92,9 +83,7 @@ export class EmailQueueService {
   @Cron('*/1 * * * *')
   async processQueue(): Promise<void> {
     if (!this.resend) {
-      this.logger.warn(
-        'EmailQueue: Resend not configured, skipping queue processing',
-      );
+      this.logger.warn('EmailQueue: Resend not configured, skipping queue processing');
       return;
     }
 
@@ -113,9 +102,7 @@ export class EmailQueueService {
       .select('id, to_email');
 
     if (stuckError) {
-      this.logger.error(
-        `EmailQueue: Error recovering stuck emails: ${stuckError.message}`,
-      );
+      this.logger.error(`EmailQueue: Error recovering stuck emails: ${stuckError.message}`);
     } else if (stuckEmails && stuckEmails.length > 0) {
       this.logger.warn(
         `EmailQueue: Recovered ${stuckEmails.length} stuck email(s): ${stuckEmails.map((e) => e.id).join(', ')}`,
@@ -125,9 +112,7 @@ export class EmailQueueService {
     // Fetch pending and retryable emails
     const { data: emails, error } = await adminClient
       .from('email_queue')
-      .select(
-        'id, to_email, subject, html, status, retry_count, next_retry_at, created_at',
-      )
+      .select('id, to_email, subject, html, status, retry_count, next_retry_at, created_at')
       .in('status', ['pending', 'failed'])
       .lte('next_retry_at', new Date().toISOString())
       .lt('retry_count', this.MAX_RETRIES)
@@ -146,8 +131,7 @@ export class EmailQueueService {
     for (const email of emails) {
       try {
         const fromEmail =
-          this.configService.get<string>('RESEND_FROM_EMAIL') ??
-          'no-reply@martasubliarte.com';
+          this.configService.get<string>('RESEND_FROM_EMAIL') ?? 'no-reply@martasubliarte.com';
 
         // Atomic check/update: only proceed if we can mark it as 'processing' first
         // This prevents race conditions if multiple instances run simultaneously
@@ -180,9 +164,7 @@ export class EmailQueueService {
         });
 
         if (sendError) {
-          this.logger.error(
-            `EmailQueue: Resend error for ${email.id}: ${sendError.message}`,
-          );
+          this.logger.error(`EmailQueue: Resend error for ${email.id}: ${sendError.message}`);
           throw new Error(sendError.message);
         }
 
@@ -200,9 +182,7 @@ export class EmailQueueService {
             `EmailQueue: Failed to mark email ${email.id} as sent: ${finalError.message}`,
           );
         } else {
-          this.logger.log(
-            `EmailQueue: Sent successfully to ${email.to_email}: ${email.subject}`,
-          );
+          this.logger.log(`EmailQueue: Sent successfully to ${email.to_email}: ${email.subject}`);
         }
       } catch (err) {
         const retryCount = (email.retry_count ?? 0) + 1;
@@ -210,8 +190,7 @@ export class EmailQueueService {
         const backoffMs = Math.pow(2, retryCount) * 60 * 1000; // 2m, 4m, 8m, 16m, 32m
         const nextRetry = new Date(Date.now() + backoffMs).toISOString();
 
-        const newStatus =
-          retryCount >= this.MAX_RETRIES ? 'dead_letter' : 'failed';
+        const newStatus = retryCount >= this.MAX_RETRIES ? 'dead_letter' : 'failed';
 
         await adminClient
           .from('email_queue')

@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Param,
-  Body,
-  Query,
-  UseGuards,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -16,10 +6,7 @@ import { NewsletterService } from './newsletter.service';
 import { SubscribeDto, UnsubscribeDto } from './dto/subscribe.dto';
 import { CreateCampaignDto, UpdateCampaignDto } from './dto/campaign.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type {
   DbNewsletterSubscriber,
   DbNewsletterCampaign,
@@ -149,10 +136,7 @@ export class NewsletterController {
     @Body() body: { htmlContent: string; signature?: string | null },
     @Res() res: Response,
   ): void {
-    const html = this.newsletterService.previewCampaignHtml(
-      body.htmlContent,
-      body.signature,
-    );
+    const html = this.newsletterService.previewCampaignHtml(body.htmlContent, body.signature);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   }

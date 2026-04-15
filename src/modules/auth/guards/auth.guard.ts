@@ -50,18 +50,13 @@ export class SupabaseAuthGuard implements CanActivate {
 
       // BLOQUEO: Si el email no está confirmado
       if (!user.email_confirmed) {
-        throw new ForbiddenException(
-          'Debes confirmar tu correo electrónico antes de operar.',
-        );
+        throw new ForbiddenException('Debes confirmar tu correo electrónico antes de operar.');
       }
 
       request.user = user;
       return true;
     } catch (e) {
-      if (
-        e instanceof UnauthorizedException ||
-        e instanceof ForbiddenException
-      ) {
+      if (e instanceof UnauthorizedException || e instanceof ForbiddenException) {
         throw e;
       }
       throw new UnauthorizedException('Sesión expirada o inválida');
@@ -140,9 +135,7 @@ export class AdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (user?.profile?.role !== 'admin') {
-      throw new ForbiddenException(
-        'Acceso denegado: Se requieren permisos de administrador.',
-      );
+      throw new ForbiddenException('Acceso denegado: Se requieren permisos de administrador.');
     }
 
     const isDisabled = await this.checkIsDisabled(user.id);
@@ -176,13 +169,10 @@ export class AdminGuard implements CanActivate {
         this.logger.warn(
           `Could not verify admin account status for user ${userId}: ${error.message}`,
         );
-        throw new ForbiddenException(
-          'No se pudo verificar el estado de la cuenta.',
-        );
+        throw new ForbiddenException('No se pudo verificar el estado de la cuenta.');
       }
 
-      const isDisabled =
-        (profile as { is_disabled?: boolean })?.is_disabled === true;
+      const isDisabled = (profile as { is_disabled?: boolean })?.is_disabled === true;
 
       this.disabledCache.set(userId, {
         isDisabled,
@@ -191,15 +181,12 @@ export class AdminGuard implements CanActivate {
 
       return isDisabled;
     } catch (e) {
-      if (e instanceof ForbiddenException || e instanceof UnauthorizedException)
-        throw e;
+      if (e instanceof ForbiddenException || e instanceof UnauthorizedException) throw e;
       this.logger.error(
         `AdminGuard DB check failed: ${e instanceof Error ? e.message : String(e)}`,
       );
       // Do not silently swallow unknown errors — deny access
-      throw new ForbiddenException(
-        'No se pudo verificar el estado de la cuenta.',
-      );
+      throw new ForbiddenException('No se pudo verificar el estado de la cuenta.');
     }
   }
 

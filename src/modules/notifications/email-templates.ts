@@ -3,14 +3,9 @@ const ACCENT_COLOR = '#6366f1';
 const ACCENT_GRADIENT = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
 const BG_COLOR = '#f8f7f4';
 const SITE_URL = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
-const WHATSAPP_NUMBER =
-  process.env['WHATSAPP_BUSINESS_NUMBER'] ?? '34676791445';
+const WHATSAPP_NUMBER = process.env['WHATSAPP_BUSINESS_NUMBER'] ?? '34676791445';
 
-function baseTemplate(
-  content: string,
-  headerSubtitle?: string,
-  customSignature?: string,
-): string {
+function baseTemplate(content: string, headerSubtitle?: string, customSignature?: string): string {
   const signatureSection = customSignature
     ? `<div style="border-top:1px solid #e8ecf0;padding-top:20px;">${customSignature}</div>`
     : `<div style="border-top:1px solid #e8ecf0;padding-top:20px;">
@@ -82,19 +77,12 @@ function baseTemplate(
  * Wraps body content in the brand template with optional custom signature.
  * If the admin provides a full HTML document, it is sent as-is.
  */
-export function buildCampaignEmail(
-  htmlContent: string,
-  customSignature?: string | null,
-): string {
+export function buildCampaignEmail(htmlContent: string, customSignature?: string | null): string {
   const trimmed = htmlContent.trim().toLowerCase();
   if (trimmed.startsWith('<!doctype') || trimmed.startsWith('<html')) {
     return htmlContent;
   }
-  return baseTemplate(
-    htmlContent,
-    'Novedades de Marta Subliarte',
-    customSignature ?? undefined,
-  );
+  return baseTemplate(htmlContent, 'Novedades de Marta Subliarte', customSignature ?? undefined);
 }
 
 function ctaButton(text: string, url: string, bg = ACCENT_GRADIENT): string {
@@ -137,10 +125,7 @@ export const EmailTemplates = {
     };
   },
 
-  verificationEmail(
-    name: string,
-    link: string,
-  ): { subject: string; html: string } {
+  verificationEmail(name: string, link: string): { subject: string; html: string } {
     return {
       subject: 'Confirmá tu cuenta en Marta Subliarte',
       html: baseTemplate(
@@ -158,10 +143,7 @@ export const EmailTemplates = {
     };
   },
 
-  budgetRequested(
-    name: string,
-    title: string,
-  ): { subject: string; html: string } {
+  budgetRequested(name: string, title: string): { subject: string; html: string } {
     return {
       subject: `Recibí tu solicitud: "${title}"`,
       html: baseTemplate(
@@ -289,10 +271,7 @@ export const EmailTemplates = {
     };
   },
 
-  orderDelivered(
-    name: string,
-    orderId: string,
-  ): { subject: string; html: string } {
+  orderDelivered(name: string, orderId: string): { subject: string; html: string } {
     return {
       subject: `Tu pedido #${orderId.slice(0, 8)} fue entregado!`,
       html: baseTemplate(
@@ -326,10 +305,7 @@ export const EmailTemplates = {
     };
   },
 
-  adminNotification(
-    subject: string,
-    message: string,
-  ): { subject: string; html: string } {
+  adminNotification(subject: string, message: string): { subject: string; html: string } {
     return {
       subject,
       html: baseTemplate(
@@ -373,10 +349,7 @@ export const EmailTemplates = {
     };
   },
 
-  adminNewRequest(
-    clientName: string,
-    pdfUrl: string,
-  ): { subject: string; html: string } {
+  adminNewRequest(clientName: string, pdfUrl: string): { subject: string; html: string } {
     const pdfSection = pdfUrl
       ? `<div style="text-align:center;margin:20px 0;">
           ${ctaButton('Ver PDF de la solicitud', pdfUrl)}
@@ -399,10 +372,7 @@ export const EmailTemplates = {
     };
   },
 
-  budgetAccepted(
-    name?: string,
-    reference?: string,
-  ): { subject: string; html: string } {
+  budgetAccepted(name?: string, reference?: string): { subject: string; html: string } {
     const greeting = name || 'amigo/a';
     const refBox = reference
       ? infoBox(
@@ -426,10 +396,7 @@ export const EmailTemplates = {
     };
   },
 
-  budgetRejected(
-    name?: string,
-    reference?: string,
-  ): { subject: string; html: string } {
+  budgetRejected(name?: string, reference?: string): { subject: string; html: string } {
     const greeting = name || 'amigo/a';
     const refBox = reference
       ? infoBox(
@@ -490,14 +457,9 @@ export const EmailTemplates = {
     };
   },
 
-  conversationReply(
-    clientName: string,
-    messagePreview: string,
-  ): { subject: string; html: string } {
+  conversationReply(clientName: string, messagePreview: string): { subject: string; html: string } {
     const truncated =
-      messagePreview.length > 200
-        ? messagePreview.slice(0, 200) + '...'
-        : messagePreview;
+      messagePreview.length > 200 ? messagePreview.slice(0, 200) + '...' : messagePreview;
     return {
       subject: 'Tenés una nueva respuesta de Marta',
       html: baseTemplate(
@@ -577,10 +539,7 @@ export const EmailTemplates = {
     };
   },
 
-  paymentFailed(
-    name: string,
-    orderId: string,
-  ): { subject: string; html: string } {
+  paymentFailed(name: string, orderId: string): { subject: string; html: string } {
     return {
       subject: `Problema con tu pago #${orderId.slice(0, 8)}`,
       html: baseTemplate(
@@ -609,9 +568,7 @@ export const EmailTemplates = {
       : `Actualicé el precio de <strong>"${productName}"</strong>. Pasate por la tienda a ver las novedades.`;
 
     return {
-      subject: isNew
-        ? `Nuevo en la tienda: ${productName}`
-        : `Novedad sobre ${productName}`,
+      subject: isNew ? `Nuevo en la tienda: ${productName}` : `Novedad sobre ${productName}`,
       html: baseTemplate(
         `
         ${sectionTitle(`Hola ${subscriberName || 'suscriptor/a'}!`)}

@@ -30,14 +30,7 @@ export class PaginationDto {
   @ApiPropertyOptional({
     description: 'Campo de ordenamiento',
     default: 'created_at',
-    enum: [
-      'created_at',
-      'updated_at',
-      'name',
-      'price',
-      'total_amount',
-      'status',
-    ],
+    enum: ['created_at', 'updated_at', 'name', 'price', 'total_amount', 'status'],
   })
   @IsOptional()
   @IsIn(['created_at', 'updated_at', 'name', 'price', 'total_amount', 'status'])

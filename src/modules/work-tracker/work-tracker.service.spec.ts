@@ -1,8 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { WorkTrackerService } from './work-tracker.service';
 import type { CreateWorkEntryDto } from './dto/create-work-entry.dto';
 import type { UpdateWorkEntryDto } from './dto/update-work-entry.dto';
@@ -16,9 +13,7 @@ describe('WorkTrackerService', () => {
   let mockAdminClient: Record<string, jest.Mock>;
   let mockSupabaseService: Record<string, jest.Mock>;
 
-  const buildMockChain = (
-    terminalResult?: unknown,
-  ): Record<string, jest.Mock> => {
+  const buildMockChain = (terminalResult?: unknown): Record<string, jest.Mock> => {
     const chain: Record<string, jest.Mock> = {
       from: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
@@ -46,10 +41,7 @@ describe('WorkTrackerService', () => {
     };
 
     module = await Test.createTestingModule({
-      providers: [
-        WorkTrackerService,
-        { provide: SupabaseService, useValue: mockSupabaseService },
-      ],
+      providers: [WorkTrackerService, { provide: SupabaseService, useValue: mockSupabaseService }],
     }).compile();
 
     service = module.get<WorkTrackerService>(WorkTrackerService);
@@ -188,9 +180,7 @@ describe('WorkTrackerService', () => {
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await expect(service.findAll()).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(service.findAll()).rejects.toThrow(InternalServerErrorException);
     });
   });
 
@@ -217,9 +207,7 @@ describe('WorkTrackerService', () => {
       });
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await expect(service.findOne('nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findOne('nonexistent')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -262,9 +250,7 @@ describe('WorkTrackerService', () => {
             insert: jest.fn().mockResolvedValue({ error: null }),
             select: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest
-                  .fn()
-                  .mockResolvedValue({ data: mockFull, error: null }),
+                single: jest.fn().mockResolvedValue({ data: mockFull, error: null }),
               }),
             }),
           };
@@ -312,9 +298,9 @@ describe('WorkTrackerService', () => {
         items: [],
       };
 
-      await expect(
-        service.create(dto as unknown as CreateWorkEntryDto),
-      ).rejects.toThrow(InternalServerErrorException);
+      await expect(service.create(dto as unknown as CreateWorkEntryDto)).rejects.toThrow(
+        InternalServerErrorException,
+      );
     });
   });
 
@@ -335,19 +321,15 @@ describe('WorkTrackerService', () => {
         from: jest.fn().mockImplementation((table: string) => {
           if (table === 'work_entries') {
             return {
-              update: jest
-                .fn()
-                .mockImplementation((data: Record<string, unknown>) => {
-                  capturedUpdate = data;
-                  return {
-                    eq: jest.fn().mockResolvedValue({ error: null }),
-                  };
-                }),
+              update: jest.fn().mockImplementation((data: Record<string, unknown>) => {
+                capturedUpdate = data;
+                return {
+                  eq: jest.fn().mockResolvedValue({ error: null }),
+                };
+              }),
               select: jest.fn().mockReturnValue({
                 eq: jest.fn().mockReturnValue({
-                  single: jest
-                    .fn()
-                    .mockResolvedValue({ data: mockFull, error: null }),
+                  single: jest.fn().mockResolvedValue({ data: mockFull, error: null }),
                 }),
               }),
             };
@@ -379,17 +361,13 @@ describe('WorkTrackerService', () => {
 
       const client = {
         from: jest.fn().mockImplementation(() => ({
-          update: jest
-            .fn()
-            .mockImplementation((data: Record<string, unknown>) => {
-              capturedUpdate = data;
-              return { eq: jest.fn().mockResolvedValue({ error: null }) };
-            }),
+          update: jest.fn().mockImplementation((data: Record<string, unknown>) => {
+            capturedUpdate = data;
+            return { eq: jest.fn().mockResolvedValue({ error: null }) };
+          }),
           select: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
-              single: jest
-                .fn()
-                .mockResolvedValue({ data: mockFull, error: null }),
+              single: jest.fn().mockResolvedValue({ data: mockFull, error: null }),
             }),
           }),
         })),
@@ -407,9 +385,7 @@ describe('WorkTrackerService', () => {
       const client = {
         from: jest.fn().mockReturnValue({
           update: jest.fn().mockReturnValue({
-            eq: jest
-              .fn()
-              .mockResolvedValue({ error: { message: 'Update failed' } }),
+            eq: jest.fn().mockResolvedValue({ error: { message: 'Update failed' } }),
           }),
         }),
       };
@@ -440,17 +416,13 @@ describe('WorkTrackerService', () => {
       const client = {
         from: jest.fn().mockReturnValue({
           delete: jest.fn().mockReturnValue({
-            eq: jest
-              .fn()
-              .mockResolvedValue({ error: { message: 'Delete failed' } }),
+            eq: jest.fn().mockResolvedValue({ error: { message: 'Delete failed' } }),
           }),
         }),
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await expect(service.remove('1')).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(service.remove('1')).rejects.toThrow(InternalServerErrorException);
     });
   });
 
@@ -482,9 +454,7 @@ describe('WorkTrackerService', () => {
           return {
             insert: jest.fn().mockReturnValue({
               select: jest.fn().mockReturnValue({
-                single: jest
-                  .fn()
-                  .mockResolvedValue({ data: mockItem, error: null }),
+                single: jest.fn().mockResolvedValue({ data: mockItem, error: null }),
               }),
             }),
           };
@@ -511,9 +481,7 @@ describe('WorkTrackerService', () => {
           update: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
               select: jest.fn().mockReturnValue({
-                single: jest
-                  .fn()
-                  .mockResolvedValue({ data: mockUpdated, error: null }),
+                single: jest.fn().mockResolvedValue({ data: mockUpdated, error: null }),
               }),
             }),
           }),
@@ -573,17 +541,13 @@ describe('WorkTrackerService', () => {
       const client = {
         from: jest.fn().mockReturnValue({
           delete: jest.fn().mockReturnValue({
-            eq: jest
-              .fn()
-              .mockResolvedValue({ error: { message: 'Delete failed' } }),
+            eq: jest.fn().mockResolvedValue({ error: { message: 'Delete failed' } }),
           }),
         }),
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await expect(service.removeItem('item-1')).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(service.removeItem('item-1')).rejects.toThrow(InternalServerErrorException);
     });
   });
 });

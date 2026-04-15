@@ -31,9 +31,7 @@ export class SessionStoreService implements ISessionStoreService {
       );
 
     if (error) {
-      this.logger.error(
-        `Error setting session for key ${key}: ${error.message}`,
-      );
+      this.logger.error(`Error setting session for key ${key}: ${error.message}`);
       throw new Error(`SessionStore error: ${error.message}`);
     }
   }
@@ -55,9 +53,7 @@ export class SessionStoreService implements ISessionStoreService {
       .maybeSingle();
 
     if (error) {
-      this.logger.error(
-        `Error getting session for key ${key}: ${error.message}`,
-      );
+      this.logger.error(`Error getting session for key ${key}: ${error.message}`);
       return null;
     }
 
@@ -76,9 +72,7 @@ export class SessionStoreService implements ISessionStoreService {
       .eq('key', key);
 
     if (error) {
-      this.logger.error(
-        `Error deleting session for key ${key}: ${error.message}`,
-      );
+      this.logger.error(`Error deleting session for key ${key}: ${error.message}`);
     }
   }
 

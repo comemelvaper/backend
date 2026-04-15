@@ -17,8 +17,7 @@ const authenticator = {
   generateSecret: (): string => generateSecret(),
   keyuri: (user: string, service: string, secret: string): string =>
     generateURI({ label: user, issuer: service, secret }),
-  verify: (opts: { token: string; secret: string }): boolean =>
-    verifySync(opts).valid,
+  verify: (opts: { token: string; secret: string }): boolean => verifySync(opts).valid,
 };
 
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -112,22 +111,19 @@ export class AuthService {
     this.logger.log(`Iniciando registro para: ${dto.email}`);
 
     // 1. Crear el usuario manualmente
-    const { data: userData, error: createError } =
-      await adminClient.auth.admin.createUser({
-        email: dto.email,
-        password: dto.password,
-        email_confirm: false,
-        user_metadata: {
-          full_name: dto.fullName,
-          phone: dto.phone,
-        },
+    const { data: userData, error: createError } = await adminClient.auth.admin.createUser({
+      email: dto.email,
+      password: dto.password,
+      email_confirm: false,
+      user_metadata: {
+        full_name: dto.fullName,
         phone: dto.phone,
-      });
+      },
+      phone: dto.phone,
+    });
 
     if (createError) {
-      this.logger.error(
-        `Error creando usuario en Auth: ${createError.message}`,
-      );
+      this.logger.error(`Error creando usuario en Auth: ${createError.message}`);
       // Mensaje genérico para prevenir enumeración de emails (email enumeration attack).
       // No se debe revelar si el email ya existe o no — siempre respuesta idéntica.
       throw new BadRequestException(
@@ -153,46 +149,31 @@ export class AuthService {
     }
 
     // 2. Generar el link de confirmación oficial
-    const { data: linkData, error: linkError } =
-      await adminClient.auth.admin.generateLink({
-        type: 'signup',
-        email: dto.email,
-        password: dto.password, // Requerido para el tipo 'signup'
-        options: {
-          redirectTo:
-            process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com',
-        },
-      });
+    const { data: linkData, error: linkError } = await adminClient.auth.admin.generateLink({
+      type: 'signup',
+      email: dto.email,
+      password: dto.password, // Requerido para el tipo 'signup'
+      options: {
+        redirectTo: process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com',
+      },
+    });
 
     if (linkError || !linkData.properties?.action_link) {
-      this.logger.error(
-        `Error generando link de verificación: ${linkError?.message}`,
-      );
+      this.logger.error(`Error generando link de verificación: ${linkError?.message}`);
       // Si el link falla, al menos el usuario ya existe, pero el flujo se rompe
-      throw new InternalServerErrorException(
-        'Error al generar el enlace de verificación',
-      );
+      throw new InternalServerErrorException('Error al generar el enlace de verificación');
     }
 
     // 3. Enviar el email personalizado
     await this.notificationsService
-      .sendVerificationEmail(
-        dto.email,
-        dto.fullName,
-        linkData.properties.action_link,
-      )
-      .catch((e) =>
-        this.logger.error(`Error al encolar email de verificación: ${e}`),
-      );
+      .sendVerificationEmail(dto.email, dto.fullName, linkData.properties.action_link)
+      .catch((e) => this.logger.error(`Error al encolar email de verificación: ${e}`));
 
-    this.logger.log(
-      `Usuario creado y email de verificación encolado para: ${dto.email}`,
-    );
+    this.logger.log(`Usuario creado y email de verificación encolado para: ${dto.email}`);
 
     return {
       user: userData.user,
-      message:
-        'Cuenta creada. Por favor revisa tu email para confirmar tu cuenta.',
+      message: 'Cuenta creada. Por favor revisa tu email para confirmar tu cuenta.',
     };
   }
 
@@ -320,9 +301,7 @@ export class AuthService {
 
     if (!data) {
       this.logger.warn(`Intento de login para usuario sin perfil: ${userId}`);
-      throw new UnauthorizedException(
-        'El perfil de usuario no existe. Contacte al administrador.',
-      );
+      throw new UnauthorizedException('El perfil de usuario no existe. Contacte al administrador.');
     }
 
     return data as DbProfile;
@@ -359,9 +338,7 @@ export class AuthService {
     const client = this.supabaseService.getClient();
     const { data, error } = await client.auth.getUser(token);
     if (error || !data.user)
-      throw new UnauthorizedException(
-        'Tu sesión expiró. Iniciá sesión de nuevo.',
-      );
+      throw new UnauthorizedException('Tu sesión expiró. Iniciá sesión de nuevo.');
 
     const profile = await this.getUserProfile(data.user.id);
     return {
@@ -376,13 +353,9 @@ export class AuthService {
    * Genera la URL de OAuth de Supabase para el proveedor indicado.
    * redirectTo apunta al endpoint /auth/callback del backend (BFF).
    */
-  async getOAuthUrl(
-    provider: string,
-    callbackBaseUrl?: string,
-  ): Promise<string> {
+  async getOAuthUrl(provider: string, callbackBaseUrl?: string): Promise<string> {
     const client = this.supabaseService.getClient();
-    const backendUrl =
-      callbackBaseUrl ?? process.env['BACKEND_URL'] ?? 'http://localhost:3000';
+    const backendUrl = callbackBaseUrl ?? process.env['BACKEND_URL'] ?? 'http://localhost:3000';
     const { data, error } = await client.auth.signInWithOAuth({
       provider: provider as 'google' | 'apple' | 'github',
       options: {
@@ -392,12 +365,8 @@ export class AuthService {
     });
 
     if (error || !data?.url) {
-      this.logger.error(
-        `Error generating OAuth URL for ${provider}: ${error?.message}`,
-      );
-      throw new InternalServerErrorException(
-        'Error al iniciar autenticación social',
-      );
+      this.logger.error(`Error generating OAuth URL for ${provider}: ${error?.message}`);
+      throw new InternalServerErrorException('Error al iniciar autenticación social');
     }
 
     return data.url;
@@ -412,9 +381,7 @@ export class AuthService {
 
     if (error || !data.session || !data.user) {
       this.logger.error(`Error exchanging code for session: ${error?.message}`);
-      throw new UnauthorizedException(
-        'Código de autenticación inválido o expirado',
-      );
+      throw new UnauthorizedException('Código de autenticación inválido o expirado');
     }
 
     // Usamos el access_token obtenido para cargar el perfil
@@ -446,9 +413,7 @@ export class AuthService {
       .maybeSingle();
 
     if (!existingProfile) {
-      this.logger.warn(
-        `Social login: no profile found for ${user.id}, creating fallback profile`,
-      );
+      this.logger.warn(`Social login: no profile found for ${user.id}, creating fallback profile`);
       const fullName =
         (user.user_metadata?.['full_name'] as string | undefined) ??
         (user.user_metadata?.['name'] as string | undefined) ??
@@ -464,9 +429,7 @@ export class AuthService {
         this.logger.error(
           `Failed to create fallback profile for ${user.id}: ${upsertError.message}`,
         );
-        throw new InternalServerErrorException(
-          'Error al crear el perfil de usuario',
-        );
+        throw new InternalServerErrorException('Error al crear el perfil de usuario');
       }
     }
 
@@ -502,8 +465,7 @@ export class AuthService {
     // Always return success to prevent email enumeration
     if (error) this.logger.warn(`Forgot password error: ${error.message}`);
     return {
-      message:
-        'Si el email está registrado, recibirás un enlace para restablecer tu contraseña.',
+      message: 'Si el email está registrado, recibirás un enlace para restablecer tu contraseña.',
     };
   }
 
@@ -517,9 +479,7 @@ export class AuthService {
     // 1. Get user email to verify current password
     const { data: userData } = await adminClient.auth.admin.getUserById(userId);
     if (!userData?.user?.email) {
-      throw new InternalServerErrorException(
-        'No se pudo verificar el usuario.',
-      );
+      throw new InternalServerErrorException('No se pudo verificar el usuario.');
     }
 
     // 2. Validate current password by attempting sign-in
@@ -530,37 +490,25 @@ export class AuthService {
     });
 
     if (signInError) {
-      this.logger.warn(
-        `Change password: wrong current password for user ${userId}`,
-      );
+      this.logger.warn(`Change password: wrong current password for user ${userId}`);
       throw new UnauthorizedException('La contraseña actual es incorrecta');
     }
 
     // 3. Update password via admin API
-    const { error: updateError } = await adminClient.auth.admin.updateUserById(
-      userId,
-      {
-        password: newPassword,
-      },
-    );
+    const { error: updateError } = await adminClient.auth.admin.updateUserById(userId, {
+      password: newPassword,
+    });
 
     if (updateError) {
-      this.logger.error(
-        `Change password error for ${userId}: ${updateError.message}`,
-      );
-      throw new InternalServerErrorException(
-        'Error al actualizar la contraseña',
-      );
+      this.logger.error(`Change password error for ${userId}: ${updateError.message}`);
+      throw new InternalServerErrorException('Error al actualizar la contraseña');
     }
 
     this.logger.log(`Password changed successfully for user ${userId}`);
     return { message: 'Contraseña actualizada correctamente' };
   }
 
-  async resetPassword(
-    token: string,
-    newPassword: string,
-  ): Promise<{ message: string }> {
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
     const client = this.supabaseService.getClient();
     // Verify the recovery token and set new password
     const { error: verifyError } = await client.auth.verifyOtp({
@@ -573,10 +521,7 @@ export class AuthService {
       );
 
     const { error } = await client.auth.updateUser({ password: newPassword });
-    if (error)
-      throw new InternalServerErrorException(
-        'Error al actualizar la contraseña',
-      );
+    if (error) throw new InternalServerErrorException('Error al actualizar la contraseña');
     return { message: 'Contraseña actualizada exitosamente.' };
   }
 
@@ -596,15 +541,13 @@ export class AuthService {
     // Se usa 'magiclink' porque 'signup' requiere password (que no se almacena en backend).
     // Al hacer click, Supabase confirma el email y autentica al usuario directamente.
     const adminClient = this.supabaseService.getAdminClient();
-    const { data: linkData, error: linkError } =
-      await adminClient.auth.admin.generateLink({
-        type: 'magiclink',
-        email,
-        options: {
-          redirectTo:
-            process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com',
-        },
-      });
+    const { data: linkData, error: linkError } = await adminClient.auth.admin.generateLink({
+      type: 'magiclink',
+      email,
+      options: {
+        redirectTo: process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com',
+      },
+    });
 
     if (linkError || !linkData?.properties?.action_link) {
       this.logger.warn(
@@ -619,32 +562,22 @@ export class AuthService {
     // 3. Enviar el email personalizado vía Resend
     await this.notificationsService
       .sendVerificationEmail(email, name, linkData.properties.action_link)
-      .catch((e) =>
-        this.logger.error(
-          `resendVerification: error enviando email a ${email}: ${e}`,
-        ),
-      );
+      .catch((e) => this.logger.error(`resendVerification: error enviando email a ${email}: ${e}`));
 
     return {
       message: 'Si el email existe, se reenviará el correo de verificación.',
     };
   }
 
-  async refreshSession(
-    currentToken: string,
-  ): Promise<{ access_token: string }> {
+  async refreshSession(currentToken: string): Promise<{ access_token: string }> {
     const client = this.supabaseService.getClient();
     const { data, error } = await client.auth.refreshSession();
     if (error || !data.session) {
       // Try with the token directly
       const { data: userData } = await client.auth.getUser(currentToken);
       if (!userData.user)
-        throw new UnauthorizedException(
-          'Tu sesión expiró. Iniciá sesión de nuevo.',
-        );
-      throw new UnauthorizedException(
-        'No se pudo refrescar la sesión. Iniciá sesión de nuevo.',
-      );
+        throw new UnauthorizedException('Tu sesión expiró. Iniciá sesión de nuevo.');
+      throw new UnauthorizedException('No se pudo refrescar la sesión. Iniciá sesión de nuevo.');
     }
     return { access_token: data.session.access_token };
   }
@@ -671,11 +604,7 @@ export class AuthService {
    * Verifica el código TOTP y habilita 2FA.
    * Persiste el secreto y genera códigos de respaldo.
    */
-  async enable2FA(
-    userId: string,
-    token: string,
-    secret: string,
-  ): Promise<Enable2FAResult> {
+  async enable2FA(userId: string, token: string, secret: string): Promise<Enable2FAResult> {
     // Verify the token against the provided secret
     const isValid = authenticator.verify({ token, secret });
     if (!isValid) {
@@ -683,9 +612,7 @@ export class AuthService {
     }
 
     // Generate 8 backup codes
-    const backupCodes = Array.from({ length: 8 }, () =>
-      crypto.randomBytes(4).toString('hex'),
-    );
+    const backupCodes = Array.from({ length: 8 }, () => crypto.randomBytes(4).toString('hex'));
 
     // Hash backup codes before storing
     const hashedCodes = backupCodes.map((code) =>
@@ -713,10 +640,7 @@ export class AuthService {
     // Supabase Auth, effectively revoking all JWTs issued before this point.
     // CRITICAL: If this fails, we MUST rollback 2FA activation. A pre-2FA session
     // token remaining valid is an account takeover vector.
-    const { error: sessionError } = await adminClient.auth.admin.updateUserById(
-      userId,
-      {},
-    );
+    const { error: sessionError } = await adminClient.auth.admin.updateUserById(userId, {});
     if (sessionError) {
       this.logger.error(
         `enable2FA: failed to invalidate previous sessions for ${userId}: ${sessionError.message}. Rolling back 2FA activation.`,
@@ -736,9 +660,7 @@ export class AuthService {
       );
     }
 
-    this.logger.log(
-      `enable2FA: previous sessions invalidated for user ${userId}`,
-    );
+    this.logger.log(`enable2FA: previous sessions invalidated for user ${userId}`);
 
     return {
       backupCodes,
@@ -759,18 +681,14 @@ export class AuthService {
     }>(key);
 
     if (!stored) {
-      throw new UnauthorizedException(
-        'La sesión de verificación expiró. Iniciá sesión de nuevo',
-      );
+      throw new UnauthorizedException('La sesión de verificación expiró. Iniciá sesión de nuevo');
     }
 
     const { userId, accessToken } = stored;
     const profile = await this.getUserProfile(userId);
 
     if (!profile.totp_secret) {
-      throw new BadRequestException(
-        '2FA no está configurado para este usuario',
-      );
+      throw new BadRequestException('2FA no está configurado para este usuario');
     }
 
     // 2. Try TOTP verification
@@ -781,10 +699,7 @@ export class AuthService {
 
     // 3. Fallback to backup codes
     if (!isValid && profile.backup_codes?.length) {
-      const hashedInput = crypto
-        .createHash('sha256')
-        .update(token)
-        .digest('hex');
+      const hashedInput = crypto.createHash('sha256').update(token).digest('hex');
       const codeIndex = profile.backup_codes.indexOf(hashedInput);
 
       if (codeIndex !== -1) {
@@ -793,10 +708,7 @@ export class AuthService {
         updatedCodes.splice(codeIndex, 1);
 
         const adminClient = this.supabaseService.getAdminClient();
-        await adminClient
-          .from('profiles')
-          .update({ backup_codes: updatedCodes })
-          .eq('id', userId);
+        await adminClient.from('profiles').update({ backup_codes: updatedCodes }).eq('id', userId);
       }
     }
 
@@ -824,10 +736,7 @@ export class AuthService {
   /**
    * Deshabilita 2FA (requiere código TOTP válido para confirmar).
    */
-  async disable2FA(
-    userId: string,
-    token: string,
-  ): Promise<{ message: string }> {
+  async disable2FA(userId: string, token: string): Promise<{ message: string }> {
     const profile = await this.getUserProfile(userId);
 
     if (!profile.two_factor_enabled || !profile.totp_secret) {

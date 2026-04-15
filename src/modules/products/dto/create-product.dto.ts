@@ -1,11 +1,4 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsNumber,
-  IsArray,
-  IsOptional,
-  Min,
-} from 'class-validator';
+import { IsString, IsNotEmpty, IsNumber, IsArray, IsOptional, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
@@ -45,8 +38,6 @@ export class CreateProductDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  @Transform(({ value }: { value: unknown }) =>
-    Array.isArray(value) ? value : [],
-  )
+  @Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value : []))
   tags?: string[];
 }

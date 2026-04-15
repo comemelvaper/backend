@@ -15,22 +15,14 @@ import {
   MaxFileSizeValidator,
   FileTypeValidator,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiConsumes,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from '@nestjs/swagger';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
 import { AdminService } from './admin.service';
 import { UploadService } from '../upload/upload.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import {
   DbProfile,
   DbProduct,
@@ -39,10 +31,7 @@ import {
 import { SendCouponBulkDto } from './dto/send-coupon-bulk.dto';
 import { BatchUpdateTagsDto } from './dto/batch-update-tags.dto';
 import { UpdateConfigDto } from './dto/update-config.dto';
-import {
-  SanitizedOrder,
-  SanitizedBudget,
-} from '../../common/utils/sanitize-response';
+import { SanitizedOrder, SanitizedBudget } from '../../common/utils/sanitize-response';
 
 interface CustomerHistoryResponse {
   customer: DbProfile;
@@ -114,9 +103,7 @@ export class AdminController {
   @Get('customers/:id/history')
   @ApiOperation({ summary: 'Obtener historial completo de un cliente' })
   @ApiResponse({ status: 200, description: 'Historial cargado' })
-  async getCustomerHistory(
-    @Param('id') id: string,
-  ): Promise<CustomerHistoryResponse> {
+  async getCustomerHistory(@Param('id') id: string): Promise<CustomerHistoryResponse> {
     return this.adminService.getCustomerHistory(id);
   }
 
@@ -130,9 +117,7 @@ export class AdminController {
 
   @Get('config/:key')
   @ApiOperation({ summary: 'Obtener valor de configuración global' })
-  async getConfig(
-    @Param('key') key: string,
-  ): Promise<{ value: string | null }> {
+  async getConfig(@Param('key') key: string): Promise<{ value: string | null }> {
     const value = await this.adminService.getSiteConfig(key);
     return { value };
   }
@@ -178,14 +163,8 @@ export class AdminController {
     status: 200,
     description: 'Cantidad de productos actualizados',
   })
-  async batchUpdateTags(
-    @Body() dto: BatchUpdateTagsDto,
-  ): Promise<{ updated: number }> {
-    return this.adminService.batchUpdateTags(
-      dto.productIds,
-      dto.tags,
-      dto.mode,
-    );
+  async batchUpdateTags(@Body() dto: BatchUpdateTagsDto): Promise<{ updated: number }> {
+    return this.adminService.batchUpdateTags(dto.productIds, dto.tags, dto.mode);
   }
 
   @Post('upload')
@@ -214,8 +193,7 @@ export class AdminController {
   @UseInterceptors(FilesInterceptor('files', 10))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary:
-      'Subir múltiples imágenes al bucket (máx 10 × 2MB, JPEG/PNG/WebP/AVIF)',
+    summary: 'Subir múltiples imágenes al bucket (máx 10 × 2MB, JPEG/PNG/WebP/AVIF)',
   })
   async uploadFiles(
     @UploadedFiles(

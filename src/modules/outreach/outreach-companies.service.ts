@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { ImportCompaniesDto } from './dto/outreach.dto';
@@ -15,9 +11,7 @@ export class OutreachCompaniesService {
 
   constructor(private readonly supabase: SupabaseService) {}
 
-  async getCompanies(
-    filter: OutreachFilterDto = {},
-  ): Promise<PaginatedResponse<OutreachCompany>> {
+  async getCompanies(filter: OutreachFilterDto = {}): Promise<PaginatedResponse<OutreachCompany>> {
     const page = filter.page ?? 1;
     const limit = filter.limit ?? 20;
     const from = (page - 1) * limit;
@@ -56,9 +50,7 @@ export class OutreachCompaniesService {
     };
   }
 
-  async importCompanies(
-    dto: ImportCompaniesDto,
-  ): Promise<{ imported: number }> {
+  async importCompanies(dto: ImportCompaniesDto): Promise<{ imported: number }> {
     if (!dto.companies.length) return { imported: 0 };
 
     const { data, error } = await this.supabase
@@ -81,10 +73,7 @@ export class OutreachCompaniesService {
     if (error) throw new InternalServerErrorException(error.message);
   }
 
-  async isDuplicateCompany(
-    name: string,
-    email: string | null,
-  ): Promise<boolean> {
+  async isDuplicateCompany(name: string, email: string | null): Promise<boolean> {
     const admin = this.supabase.getAdminClient();
 
     if (email) {
@@ -112,8 +101,6 @@ export class OutreachCompaniesService {
       .from('outreach_companies')
       .insert({ ...company, status: 'pending' });
 
-    this.logger.log(
-      `Scraped new company: ${company.name} (${company.email ?? 'no email'})`,
-    );
+    this.logger.log(`Scraped new company: ${company.name} (${company.email ?? 'no email'})`);
   }
 }

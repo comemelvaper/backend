@@ -6,16 +6,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { Messages } from '../../common/constants/messages';
 import { EmailQueueService } from '../notifications/email-queue.service';
 import { buildCampaignEmail } from '../notifications/email-templates';
 import type {
   DbNewsletterSubscriber,
   DbNewsletterCampaign,
 } from '../../common/interfaces/database.interfaces';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 
 interface CampaignStats {
   totalRecipients: number;
@@ -36,10 +34,7 @@ export class NewsletterService {
   /**
    * Subscribe an email (upsert: reactivates if previously unsubscribed).
    */
-  async subscribe(
-    email: string,
-    fullName?: string,
-  ): Promise<{ message: string }> {
+  async subscribe(email: string, fullName?: string): Promise<{ message: string }> {
     const client = this.supabaseService.getAdminClient();
     const normalizedEmail = email.toLowerCase().trim();
 
@@ -155,10 +150,7 @@ export class NewsletterService {
   /**
    * Update subscriber preferences.
    */
-  async updatePreferences(
-    email: string,
-    preferences: unknown,
-  ): Promise<{ message: string }> {
+  async updatePreferences(email: string, preferences: unknown): Promise<{ message: string }> {
     const client = this.supabaseService.getAdminClient();
     const normalizedEmail = email.toLowerCase().trim();
 
@@ -169,9 +161,7 @@ export class NewsletterService {
 
     if (error) {
       this.logger.error(`Error updating preferences: ${error.message}`);
-      throw new InternalServerErrorException(
-        'No se pudieron actualizar las preferencias.',
-      );
+      throw new InternalServerErrorException('No se pudieron actualizar las preferencias.');
     }
 
     return { message: 'Preferencias actualizadas correctamente.' };
@@ -196,18 +186,12 @@ export class NewsletterService {
 
     let dataQuery = client
       .from('newsletter_subscribers')
-      .select(
-        'id, email, full_name, user_id, subscribed_at, unsubscribed_at, active, source',
-      );
+      .select('id, email, full_name, user_id, subscribed_at, unsubscribed_at, active, source');
 
     if (search) {
       const pattern = `%${search}%`;
-      countQuery = countQuery.or(
-        `email.ilike.${pattern},full_name.ilike.${pattern}`,
-      );
-      dataQuery = dataQuery.or(
-        `email.ilike.${pattern},full_name.ilike.${pattern}`,
-      );
+      countQuery = countQuery.or(`email.ilike.${pattern},full_name.ilike.${pattern}`);
+      dataQuery = dataQuery.or(`email.ilike.${pattern},full_name.ilike.${pattern}`);
     }
 
     const { count } = await countQuery;
@@ -217,9 +201,7 @@ export class NewsletterService {
 
     if (error) {
       this.logger.error(`Newsletter error: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al procesar la operación. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al procesar la operación. Intentá de nuevo.');
     }
 
     const total = count ?? 0;
@@ -232,9 +214,7 @@ export class NewsletterService {
   /**
    * List campaigns (admin, paginated).
    */
-  async getCampaigns(
-    pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbNewsletterCampaign>> {
+  async getCampaigns(pagination: PaginationDto): Promise<PaginatedResponse<DbNewsletterCampaign>> {
     const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -255,9 +235,7 @@ export class NewsletterService {
 
     if (error) {
       this.logger.error(`Newsletter error: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al procesar la operación. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al procesar la operación. Intentá de nuevo.');
     }
 
     const total = count ?? 0;
@@ -297,9 +275,7 @@ export class NewsletterService {
 
     if (error) {
       this.logger.error(`Newsletter error: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al procesar la operación. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al procesar la operación. Intentá de nuevo.');
     }
     this.logger.log(`Campaign created: ${subject}`);
     return data as DbNewsletterCampaign;
@@ -327,21 +303,16 @@ export class NewsletterService {
       .single();
 
     if (fetchError || !campaign)
-      throw new NotFoundException('Campana no encontrada');
+      throw new NotFoundException(Messages.Newsletter.CAMPAIGN_NOT_FOUND);
     if ((campaign as DbNewsletterCampaign).status !== 'draft') {
-      throw new BadRequestException(
-        'Solo se pueden editar campanas en estado borrador',
-      );
+      throw new BadRequestException('Solo se pueden editar campanas en estado borrador');
     }
 
     const updateData: Record<string, unknown> = {};
     if (updates.subject !== undefined) updateData.subject = updates.subject;
-    if (updates.htmlContent !== undefined)
-      updateData.html_content = updates.htmlContent;
-    if (updates.signature !== undefined)
-      updateData.signature = updates.signature || null;
-    if (updates.plainText !== undefined)
-      updateData.plain_text = updates.plainText;
+    if (updates.htmlContent !== undefined) updateData.html_content = updates.htmlContent;
+    if (updates.signature !== undefined) updateData.signature = updates.signature || null;
+    if (updates.plainText !== undefined) updateData.plain_text = updates.plainText;
 
     const { data, error } = await client
       .from('newsletter_campaigns')
@@ -354,9 +325,7 @@ export class NewsletterService {
 
     if (error) {
       this.logger.error(`Newsletter error: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al procesar la operación. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al procesar la operación. Intentá de nuevo.');
     }
     return data as DbNewsletterCampaign;
   }
@@ -378,20 +347,15 @@ export class NewsletterService {
       .single();
 
     if (fetchError || !campaign)
-      throw new NotFoundException('Campana no encontrada');
+      throw new NotFoundException(Messages.Newsletter.CAMPAIGN_NOT_FOUND);
     const typedCampaign = campaign as DbNewsletterCampaign;
 
     if (typedCampaign.status !== 'draft') {
-      throw new BadRequestException(
-        'Solo se pueden enviar campanas en estado borrador',
-      );
+      throw new BadRequestException('Solo se pueden enviar campanas en estado borrador');
     }
 
     // 2. Mark as sending
-    await client
-      .from('newsletter_campaigns')
-      .update({ status: 'sending' })
-      .eq('id', campaignId);
+    await client.from('newsletter_campaigns').update({ status: 'sending' }).eq('id', campaignId);
 
     // 3. Fetch all active subscribers
     const { data: subscribers, error: subError } = await client
@@ -429,17 +393,10 @@ export class NewsletterService {
         });
 
         // Wrap content in brand template, replacing default signature if custom one provided
-        const finalHtml = buildCampaignEmail(
-          typedCampaign.html_content,
-          typedCampaign.signature,
-        );
+        const finalHtml = buildCampaignEmail(typedCampaign.html_content, typedCampaign.signature);
 
         // Queue the email
-        await this.emailQueue.enqueue(
-          subscriber.email,
-          typedCampaign.subject,
-          finalHtml,
-        );
+        await this.emailQueue.enqueue(subscriber.email, typedCampaign.subject, finalHtml);
 
         // Update send log to sent
         await client
@@ -452,9 +409,7 @@ export class NewsletterService {
       } catch (err) {
         totalFailed++;
         const errMsg = err instanceof Error ? err.message : 'Unknown error';
-        this.logger.error(
-          `Failed to queue email for ${subscriber.email}: ${errMsg}`,
-        );
+        this.logger.error(`Failed to queue email for ${subscriber.email}: ${errMsg}`);
 
         // Update send log to failed
         await client
@@ -557,10 +512,7 @@ export class NewsletterService {
     const html = buildCampaignEmail(htmlContent, signature);
     // Strip script tags — email clients don't support JS, and avoids browser
     // sandbox "Blocked script execution" warnings in the preview iframe.
-    return html.replace(
-      /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-      '',
-    );
+    return html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   }
 
   /**
@@ -575,8 +527,7 @@ export class NewsletterService {
       .eq('id', campaignId)
       .single();
 
-    if (error || !campaign)
-      throw new NotFoundException('Campana no encontrada');
+    if (error || !campaign) throw new NotFoundException(Messages.Newsletter.CAMPAIGN_NOT_FOUND);
 
     const typed = campaign as DbNewsletterCampaign;
     return {

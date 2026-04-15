@@ -115,9 +115,7 @@ export class SocialSyncService {
           'User-Agent': BROWSER_UA,
           Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
           Referer:
-            source === 'instagram'
-              ? 'https://www.instagram.com/'
-              : 'https://www.tiktok.com/',
+            source === 'instagram' ? 'https://www.instagram.com/' : 'https://www.tiktok.com/',
         },
       });
 
@@ -161,9 +159,7 @@ export class SocialSyncService {
       this.logger.log(`Uploaded ${source}[${safeKey}] → ${publicUrl}`);
       return publicUrl;
     } catch (err: unknown) {
-      this.logger.warn(
-        `Image upload error: ${(err as Error).message} — using CDN fallback`,
-      );
+      this.logger.warn(`Image upload error: ${(err as Error).message} — using CDN fallback`);
       return cdnUrl;
     }
   }
@@ -181,9 +177,7 @@ export class SocialSyncService {
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, APIFY_POLL_INTERVAL_MS));
 
-      const resp = await fetch(
-        `${APIFY_BASE}/actor-runs/${runId}?token=${token}`,
-      );
+      const resp = await fetch(`${APIFY_BASE}/actor-runs/${runId}?token=${token}`);
 
       if (!resp.ok) {
         throw new Error(`Apify run status check failed: HTTP ${resp.status}`);
@@ -205,21 +199,14 @@ export class SocialSyncService {
       // Still RUNNING or READY — keep polling
     }
 
-    throw new Error(
-      `Apify run ${runId} did not complete within ${APIFY_TIMEOUT_MS / 1000}s`,
-    );
+    throw new Error(`Apify run ${runId} did not complete within ${APIFY_TIMEOUT_MS / 1000}s`);
   }
 
   /**
    * Fetches all items from an Apify dataset.
    */
-  private async fetchApifyDataset<T>(
-    datasetId: string,
-    token: string,
-  ): Promise<T[]> {
-    const resp = await fetch(
-      `${APIFY_BASE}/datasets/${datasetId}/items?token=${token}`,
-    );
+  private async fetchApifyDataset<T>(datasetId: string, token: string): Promise<T[]> {
+    const resp = await fetch(`${APIFY_BASE}/datasets/${datasetId}/items?token=${token}`);
 
     if (!resp.ok) {
       throw new Error(`Apify dataset fetch failed: HTTP ${resp.status}`);
@@ -245,9 +232,7 @@ export class SocialSyncService {
     }
 
     this.syncLock = true;
-    this.logger.log(
-      `[Instagram Sync] Starting via Apify actor for @${IG_USERNAME}...`,
-    );
+    this.logger.log(`[Instagram Sync] Starting via Apify actor for @${IG_USERNAME}...`);
 
     try {
       // ── Step 1: Trigger the Apify actor run ────────────────────────────────
@@ -277,22 +262,15 @@ export class SocialSyncService {
 
       const startBody = (await startResp.json()) as ApifyRunResponse;
       const runId = startBody.data.id;
-      this.logger.log(
-        `[Instagram Sync] Apify run started: ${runId}. Polling...`,
-      );
+      this.logger.log(`[Instagram Sync] Apify run started: ${runId}. Polling...`);
 
       // ── Step 2: Poll until finished ────────────────────────────────────────
       const datasetId = await this.pollApifyRun(runId, token);
       this.logger.log(`[Instagram Sync] Run succeeded. Dataset: ${datasetId}`);
 
       // ── Step 3: Fetch results ──────────────────────────────────────────────
-      const items = await this.fetchApifyDataset<ApifyInstagramItem>(
-        datasetId,
-        token,
-      );
-      this.logger.log(
-        `[Instagram Sync] ${items.length} raw items fetched from dataset.`,
-      );
+      const items = await this.fetchApifyDataset<ApifyInstagramItem>(datasetId, token);
+      this.logger.log(`[Instagram Sync] ${items.length} raw items fetched from dataset.`);
 
       // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
       const posts: SyncedPost[] = [];
@@ -311,8 +289,7 @@ export class SocialSyncService {
 
         posts.push({
           title:
-            caption.slice(0, 80).trim() ||
-            (isVideo ? 'Video de Instagram' : 'Post de Instagram'),
+            caption.slice(0, 80).trim() || (isVideo ? 'Video de Instagram' : 'Post de Instagram'),
           description: caption.slice(0, 300),
           image_url: imageUrl,
           source: 'instagram',
@@ -339,9 +316,7 @@ export class SocialSyncService {
    * No longer applicable — kept for backward-compat with controller import.
    */
   async refreshInstagramToken(): Promise<InstagramTokenRefreshResult> {
-    throw new Error(
-      'Instagram token refresh is no longer applicable. Sync now uses Apify.',
-    );
+    throw new Error('Instagram token refresh is no longer applicable. Sync now uses Apify.');
   }
 
   /**
@@ -356,9 +331,7 @@ export class SocialSyncService {
       return [];
     }
 
-    this.logger.log(
-      `[TikTok Sync] Starting via Apify actor for @${TT_USERNAME}...`,
-    );
+    this.logger.log(`[TikTok Sync] Starting via Apify actor for @${TT_USERNAME}...`);
 
     try {
       // ── Step 1: Trigger the Apify actor run ────────────────────────────────
@@ -391,13 +364,8 @@ export class SocialSyncService {
       this.logger.log(`[TikTok Sync] Run succeeded. Dataset: ${datasetId}`);
 
       // ── Step 3: Fetch results ──────────────────────────────────────────────
-      const items = await this.fetchApifyDataset<ApifyTikTokItem>(
-        datasetId,
-        token,
-      );
-      this.logger.log(
-        `[TikTok Sync] ${items.length} raw items fetched from dataset.`,
-      );
+      const items = await this.fetchApifyDataset<ApifyTikTokItem>(datasetId, token);
+      this.logger.log(`[TikTok Sync] ${items.length} raw items fetched from dataset.`);
 
       // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
       const posts: SyncedPost[] = [];
@@ -409,16 +377,11 @@ export class SocialSyncService {
         const coverCdnUrl = item.covers?.[0] ?? item.coverUrl ?? '';
         if (!coverCdnUrl) continue;
 
-        const imageUrl = await this.uploadImageToStorage(
-          coverCdnUrl,
-          'tiktok',
-          stableKey,
-        );
+        const imageUrl = await this.uploadImageToStorage(coverCdnUrl, 'tiktok', stableKey);
 
         const caption = item.text ?? '';
         const permalink =
-          item.webVideoUrl ??
-          `https://www.tiktok.com/@${TT_USERNAME}/video/${item.id}`;
+          item.webVideoUrl ?? `https://www.tiktok.com/@${TT_USERNAME}/video/${item.id}`;
 
         // createTime is a unix timestamp in seconds
         const postedAt = item.createTime

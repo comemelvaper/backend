@@ -20,11 +20,7 @@ import {
   OutreachCompany,
   CampaignLogEvent,
 } from './outreach.service';
-import {
-  ImportCompaniesDto,
-  LaunchCampaignDto,
-  CreateCompanyDto,
-} from './dto/outreach.dto';
+import { ImportCompaniesDto, LaunchCampaignDto, CreateCompanyDto } from './dto/outreach.dto';
 import { OutreachFilterDto } from './dto/outreach-filter.dto';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -55,17 +51,13 @@ export class OutreachController {
   @Post('companies/import')
   @ApiOperation({ summary: 'Importar lista de empresas (JSON array)' })
   @ApiResponse({ status: 201 })
-  async importCompanies(
-    @Body() dto: ImportCompaniesDto,
-  ): Promise<{ imported: number }> {
+  async importCompanies(@Body() dto: ImportCompaniesDto): Promise<{ imported: number }> {
     return this.outreach.importCompanies(dto);
   }
 
   @Post('companies')
   @ApiOperation({ summary: 'Añadir empresa individual' })
-  async addCompany(
-    @Body() dto: CreateCompanyDto,
-  ): Promise<{ success: boolean; message: string }> {
+  async addCompany(@Body() dto: CreateCompanyDto): Promise<{ success: boolean; message: string }> {
     await this.outreach.importCompanies({ companies: [dto] });
     return { success: true, message: 'Empresa añadida' };
   }
@@ -97,9 +89,7 @@ export class OutreachController {
 
   @Post('campaigns')
   @ApiOperation({ summary: 'Lanzar campaña de email con AI' })
-  async launchCampaign(
-    @Body() dto: LaunchCampaignDto,
-  ): Promise<OutreachCampaign> {
+  async launchCampaign(@Body() dto: LaunchCampaignDto): Promise<OutreachCampaign> {
     return this.outreach.launchCampaign(dto);
   }
 
@@ -115,19 +105,12 @@ export class OutreachController {
   @ApiOperation({
     summary: 'SSE: stream de logs en tiempo real de una campaña',
   })
-  streamCampaignLogs(
-    @Param('id') id: string,
-    @Req() req: Request,
-    @Res() res: Response,
-  ): void {
+  streamCampaignLogs(@Param('id') id: string, @Req() req: Request, @Res() res: Response): void {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
 
-    const allowedOrigins = [
-      'https://www.martasubliarte.com',
-      'https://martasubliarte.com',
-    ];
+    const allowedOrigins = ['https://www.martasubliarte.com', 'https://martasubliarte.com'];
     const origin = req.headers.origin;
     if (origin && allowedOrigins.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);

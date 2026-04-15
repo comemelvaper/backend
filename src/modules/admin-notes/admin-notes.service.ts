@@ -43,9 +43,7 @@ export class AdminNotesService {
     };
   }
 
-  private toDbPayload(
-    dto: CreateAdminNoteDto | UpdateAdminNoteDto,
-  ): Record<string, unknown> {
+  private toDbPayload(dto: CreateAdminNoteDto | UpdateAdminNoteDto): Record<string, unknown> {
     const payload: Record<string, unknown> = {};
     if (dto.title !== undefined) payload.title = dto.title;
     if (dto.content !== undefined) payload.content = dto.content;
@@ -62,22 +60,14 @@ export class AdminNotesService {
 
     if (error) {
       this.logger.error(`Error listing admin_notes: ${error.message}`);
-      throw new InternalServerErrorException(
-        'No se pudieron cargar las notas. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('No se pudieron cargar las notas. Intentá de nuevo.');
     }
-    return ((data as AdminNoteRow[] | null) ?? []).map((row) =>
-      this.toResponse(row),
-    );
+    return ((data as AdminNoteRow[] | null) ?? []).map((row) => this.toResponse(row));
   }
 
   async findOne(id: string): Promise<AdminNoteResponse> {
     const client = this.supabaseService.getAdminClient();
-    const { data, error } = await client
-      .from(TABLE)
-      .select(COLUMNS)
-      .eq('id', id)
-      .single();
+    const { data, error } = await client.from(TABLE).select(COLUMNS).eq('id', id).single();
 
     if (error || !data) {
       throw new NotFoundException('Nota no encontrada');
@@ -88,27 +78,16 @@ export class AdminNotesService {
   async create(dto: CreateAdminNoteDto): Promise<AdminNoteResponse> {
     const client = this.supabaseService.getAdminClient();
     const payload = this.toDbPayload(dto);
-    const { data, error } = await client
-      .from(TABLE)
-      .insert(payload)
-      .select(COLUMNS)
-      .single();
+    const { data, error } = await client.from(TABLE).insert(payload).select(COLUMNS).single();
 
     if (error || !data) {
-      this.logger.error(
-        `Error creating admin_note: ${error?.message ?? 'unknown'}`,
-      );
-      throw new InternalServerErrorException(
-        'No se pudo crear la nota. Intentá de nuevo.',
-      );
+      this.logger.error(`Error creating admin_note: ${error?.message ?? 'unknown'}`);
+      throw new InternalServerErrorException('No se pudo crear la nota. Intentá de nuevo.');
     }
     return this.toResponse(data as AdminNoteRow);
   }
 
-  async update(
-    id: string,
-    dto: UpdateAdminNoteDto,
-  ): Promise<AdminNoteResponse> {
+  async update(id: string, dto: UpdateAdminNoteDto): Promise<AdminNoteResponse> {
     const client = this.supabaseService.getAdminClient();
     const payload = this.toDbPayload(dto);
 
@@ -124,9 +103,7 @@ export class AdminNotesService {
       .single();
 
     if (error || !data) {
-      this.logger.error(
-        `Error updating admin_note ${id}: ${error?.message ?? 'unknown'}`,
-      );
+      this.logger.error(`Error updating admin_note ${id}: ${error?.message ?? 'unknown'}`);
       throw new NotFoundException('Nota no encontrada');
     }
     return this.toResponse(data as AdminNoteRow);
@@ -137,9 +114,7 @@ export class AdminNotesService {
     const { error } = await client.from(TABLE).delete().eq('id', id);
     if (error) {
       this.logger.error(`Error deleting admin_note ${id}: ${error.message}`);
-      throw new InternalServerErrorException(
-        'No se pudo eliminar la nota. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('No se pudo eliminar la nota. Intentá de nuevo.');
     }
   }
 }

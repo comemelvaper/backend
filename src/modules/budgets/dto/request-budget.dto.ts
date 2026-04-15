@@ -9,10 +9,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export type DesignPreferenceChoice =
-  | 'use_profile_prefs'
-  | 'new_design'
-  | 'admin_choice';
+export type DesignPreferenceChoice = 'use_profile_prefs' | 'new_design' | 'admin_choice';
 
 export class RequestBudgetDto {
   @ApiProperty({ description: 'Título del presupuesto' })
@@ -40,8 +37,7 @@ export class RequestBudgetDto {
   designFileUrl?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Preferencias de diseño en formato JSON stringified (opcional)',
+    description: 'Preferencias de diseño en formato JSON stringified (opcional)',
   })
   @IsOptional()
   @IsString()
@@ -74,9 +70,6 @@ export class RequestBudgetDto {
     description: 'Fecha deseada para el evento o entrega (YYYY-MM-DD)',
   })
   @IsOptional()
-  @IsDateString(
-    {},
-    { message: 'eventDate debe ser una fecha ISO válida (YYYY-MM-DD)' },
-  )
+  @IsDateString({}, { message: 'eventDate debe ser una fecha ISO válida (YYYY-MM-DD)' })
   eventDate?: string;
 }

@@ -8,10 +8,7 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { DbCustomRequest } from '../../common/interfaces/database.interfaces';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 
 interface CreateCustomRequestInput {
   description: string;
@@ -52,9 +49,7 @@ export class CustomRequestsService {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    let countQuery = client
-      .from('custom_requests')
-      .select('id', { count: 'exact', head: true });
+    let countQuery = client.from('custom_requests').select('id', { count: 'exact', head: true });
     let dataQuery = client.from('custom_requests').select(this.SELECT_FIELDS);
 
     if (role !== 'admin' && userId) {
@@ -69,9 +64,7 @@ export class CustomRequestsService {
 
     if (error) {
       this.logger.error(`Error fetching custom requests: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar las solicitudes. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar las solicitudes. Intentá de nuevo.');
     }
 
     const total = count ?? 0;
@@ -84,10 +77,7 @@ export class CustomRequestsService {
   /**
    * Create a custom request. Authenticated users or guests with email+phone.
    */
-  async create(
-    dto: CreateCustomRequestInput,
-    userId: string | null,
-  ): Promise<DbCustomRequest> {
+  async create(dto: CreateCustomRequestInput, userId: string | null): Promise<DbCustomRequest> {
     const client = this.supabaseService.getAdminClient();
 
     const { data, error } = await client
@@ -106,9 +96,7 @@ export class CustomRequestsService {
 
     if (error) {
       this.logger.error(`Error creating custom request: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al crear la solicitud. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al crear la solicitud. Intentá de nuevo.');
     }
 
     // Notify admin(s)
@@ -125,10 +113,7 @@ export class CustomRequestsService {
   /**
    * Admin responds with price + message.
    */
-  async respond(
-    id: string,
-    dto: RespondCustomRequestInput,
-  ): Promise<DbCustomRequest> {
+  async respond(id: string, dto: RespondCustomRequestInput): Promise<DbCustomRequest> {
     const client = this.supabaseService.getAdminClient();
 
     const { data: existing, error: fetchError } = await client
@@ -137,8 +122,7 @@ export class CustomRequestsService {
       .eq('id', id)
       .single();
 
-    if (fetchError || !existing)
-      throw new NotFoundException('Solicitud no encontrada');
+    if (fetchError || !existing) throw new NotFoundException('Solicitud no encontrada');
 
     if (existing.status !== 'pending') {
       throw new ForbiddenException('Esta solicitud ya fue respondida');
@@ -158,23 +142,15 @@ export class CustomRequestsService {
 
     if (error) {
       this.logger.error(`Error responding to custom request: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al responder la solicitud. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al responder la solicitud. Intentá de nuevo.');
     }
 
     // Notify client via email
-    const clientEmail =
-      existing.guest_email ?? (await this.getUserEmail(existing.user_id));
+    const clientEmail = existing.guest_email ?? (await this.getUserEmail(existing.user_id));
     if (clientEmail) {
       const clientName = existing.guest_name ?? 'Cliente';
       this.notificationsService
-        .sendCustomRequestResponse(
-          clientEmail,
-          clientName,
-          dto.admin_response,
-          dto.proposed_price,
-        )
+        .sendCustomRequestResponse(clientEmail, clientName, dto.admin_response, dto.proposed_price)
         .catch((e) => this.logger.error(`Email error: ${e}`));
     }
 
@@ -184,11 +160,7 @@ export class CustomRequestsService {
   private async getUserEmail(userId: string | null): Promise<string | null> {
     if (!userId) return null;
     const client = this.supabaseService.getAdminClient();
-    const { data } = await client
-      .from('profiles')
-      .select('email')
-      .eq('id', userId)
-      .single();
+    const { data } = await client.from('profiles').select('email').eq('id', userId).single();
     return data?.email ?? null;
   }
 }

@@ -20,9 +20,7 @@ describe('BudgetsService', () => {
   let mockAudit: Record<string, jest.Mock>;
   let mockPdfService: Record<string, jest.Mock>;
 
-  const buildMockClient = (
-    overrides: Record<string, unknown> = {},
-  ): Record<string, unknown> => {
+  const buildMockClient = (overrides: Record<string, unknown> = {}): Record<string, unknown> => {
     const storageFrom = jest.fn().mockReturnValue({
       upload: jest.fn().mockResolvedValue({ error: null }),
       createSignedUrl: jest.fn().mockResolvedValue({
@@ -75,15 +73,9 @@ describe('BudgetsService', () => {
     };
 
     mockPdfService = {
-      generateBudgetRequestPdf: jest
-        .fn()
-        .mockResolvedValue(Buffer.from('pdf-request')),
-      generateBudgetResponsePdf: jest
-        .fn()
-        .mockResolvedValue(Buffer.from('pdf-response')),
-      generateOrderSummaryPdf: jest
-        .fn()
-        .mockResolvedValue(Buffer.from('pdf-order')),
+      generateBudgetRequestPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-request')),
+      generateBudgetResponsePdf: jest.fn().mockResolvedValue(Buffer.from('pdf-response')),
+      generateOrderSummaryPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-order')),
     };
 
     module = await Test.createTestingModule({
@@ -124,9 +116,7 @@ describe('BudgetsService', () => {
       };
 
       const client = buildMockClient({
-        single: jest
-          .fn()
-          .mockResolvedValue({ data: mockProposal, error: null }),
+        single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
       });
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
@@ -149,9 +139,9 @@ describe('BudgetsService', () => {
       });
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await expect(
-        service.createProposal('user-1', 'Titulo', 'Descripcion'),
-      ).rejects.toThrow(InternalServerErrorException);
+      await expect(service.createProposal('user-1', 'Titulo', 'Descripcion')).rejects.toThrow(
+        InternalServerErrorException,
+      );
     });
   });
 
@@ -187,9 +177,7 @@ describe('BudgetsService', () => {
               return {
                 select: jest.fn().mockReturnValue({
                   eq: jest.fn().mockReturnValue({
-                    single: jest
-                      .fn()
-                      .mockResolvedValue({ data: mockProposal, error: null }),
+                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
                   }),
                 }),
               };
@@ -248,9 +236,7 @@ describe('BudgetsService', () => {
               return {
                 select: jest.fn().mockReturnValue({
                   eq: jest.fn().mockReturnValue({
-                    single: jest
-                      .fn()
-                      .mockResolvedValue({ data: mockProposal, error: null }),
+                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
                   }),
                 }),
               };
@@ -286,9 +272,9 @@ describe('BudgetsService', () => {
       process.env['BUDGET_TOKEN_SECRET'] = 'test-secret-key';
 
       try {
-        await expect(
-          service.respondToBudget('prop-1', 'accept', 'invalid-token'),
-        ).rejects.toThrow(BadRequestException);
+        await expect(service.respondToBudget('prop-1', 'accept', 'invalid-token')).rejects.toThrow(
+          BadRequestException,
+        );
       } finally {
         if (originalSecret) {
           process.env['BUDGET_TOKEN_SECRET'] = originalSecret;
@@ -308,9 +294,9 @@ describe('BudgetsService', () => {
             generateBudgetToken: (id: string, action: string) => string;
           }
         ).generateBudgetToken('prop-1', 'accept');
-        await expect(
-          service.respondToBudget('prop-1', 'delete', token),
-        ).rejects.toThrow(BadRequestException);
+        await expect(service.respondToBudget('prop-1', 'delete', token)).rejects.toThrow(
+          BadRequestException,
+        );
       } finally {
         if (originalSecret) {
           process.env['BUDGET_TOKEN_SECRET'] = originalSecret;
@@ -337,9 +323,7 @@ describe('BudgetsService', () => {
           return {
             select: jest.fn().mockReturnValue({
               order: jest.fn().mockReturnValue({
-                range: jest
-                  .fn()
-                  .mockResolvedValue({ data: mockData, error: null }),
+                range: jest.fn().mockResolvedValue({ data: mockData, error: null }),
               }),
             }),
           };

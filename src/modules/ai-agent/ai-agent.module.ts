@@ -11,12 +11,7 @@ import { AuthModule } from '../auth/auth.module';
 @Module({
   imports: [SupabaseModule, NotificationsModule, AuthModule],
   controllers: [AiAgentController],
-  providers: [
-    AiAgentService,
-    AiToolsService,
-    AiSessionService,
-    AiSystemPromptBuilder,
-  ],
+  providers: [AiAgentService, AiToolsService, AiSessionService, AiSystemPromptBuilder],
   exports: [AiAgentService],
 })
 export class AiAgentModule {}

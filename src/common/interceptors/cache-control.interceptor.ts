@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
-} from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
 import type { Observable } from 'rxjs';
 import type { Response } from 'express';
 
@@ -25,8 +20,7 @@ export class PublicCacheControlInterceptor implements NestInterceptor {
     // Authenticated requests (admin panel) must never be served from cache —
     // mutations (create/update/delete) must reflect immediately on reload.
     const isAuthenticated =
-      !!request.cookies?.['marta_session'] ||
-      !!request.headers?.['authorization'];
+      !!request.cookies?.['marta_session'] || !!request.headers?.['authorization'];
 
     response.setHeader(
       'Cache-Control',

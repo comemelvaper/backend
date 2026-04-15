@@ -16,10 +16,7 @@ import type {
   DbProduct,
   CustomerWithStatus,
 } from '../../common/interfaces/database.interfaces';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import {
   sanitizeOrders,
   sanitizeBudgets,
@@ -53,15 +50,11 @@ export class AdminService {
    * Usa service_role para poder llamar auth.admin.deleteUser().
    */
   async deleteUser(userId: string): Promise<void> {
-    const { error } = await this.supabaseService
-      .getAdminClient()
-      .auth.admin.deleteUser(userId);
+    const { error } = await this.supabaseService.getAdminClient().auth.admin.deleteUser(userId);
 
     if (error) {
       this.logger.error(`Error deleting user ${userId}: ${error.message}`);
-      throw new InternalServerErrorException(
-        `Error al eliminar usuario: ${error.message}`,
-      );
+      throw new InternalServerErrorException(`Error al eliminar usuario: ${error.message}`);
     }
 
     this.logger.log(`User ${userId} deleted by admin`);
@@ -115,8 +108,7 @@ export class AdminService {
       budgets: sanitizeBudgets(dbBudgets),
       stats: {
         totalSpent: dbOrders.reduce((acc, o) => acc + (o.total_amount || 0), 0),
-        pendingBudgets: dbBudgets.filter((b) => b.status === 'requested')
-          .length,
+        pendingBudgets: dbBudgets.filter((b) => b.status === 'requested').length,
       },
     };
   }
@@ -128,8 +120,10 @@ export class AdminService {
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
 
-    const { data: authData, error: authError } =
-      await adminClient.auth.admin.listUsers({ page, perPage: limit });
+    const { data: authData, error: authError } = await adminClient.auth.admin.listUsers({
+      page,
+      perPage: limit,
+    });
 
     if (authError) throw new InternalServerErrorException(authError.message);
 
@@ -142,8 +136,7 @@ export class AdminService {
       )
       .in('id', userIds.length > 0 ? userIds : ['none']);
 
-    if (profilesError)
-      throw new InternalServerErrorException(profilesError.message);
+    if (profilesError) throw new InternalServerErrorException(profilesError.message);
 
     const profileMap = new Map<string, DbProfile>(
       ((profiles ?? []) as DbProfile[]).map((p) => [p.id, p]),
@@ -175,15 +168,14 @@ export class AdminService {
     };
   }
 
-  async sendCouponBulk(
-    dto: SendCouponBulkDto,
-  ): Promise<{ sent: number; failed: number }> {
+  async sendCouponBulk(dto: SendCouponBulkDto): Promise<{ sent: number; failed: number }> {
     const coupon = await this.couponsService.findOne(dto.couponId);
     const adminClient = this.supabaseService.getAdminClient();
 
     // SINGLE call to get all users (instead of N calls inside the map)
-    const { data: authData, error: authError } =
-      await adminClient.auth.admin.listUsers({ perPage: 1000 });
+    const { data: authData, error: authError } = await adminClient.auth.admin.listUsers({
+      perPage: 1000,
+    });
     if (authError) throw new InternalServerErrorException(authError.message);
     const authUserMap = new Map(authData.users.map((u) => [u.id, u]));
 
@@ -203,18 +195,12 @@ export class AdminService {
       dto.userIds.map(async (userId) => {
         const authUser = authUserMap.get(userId); // O(1) lookup — no extra API call
         if (!authUser?.email) {
-          this.logger.warn(
-            `sendCouponBulk: skipping userId ${userId} — no email`,
-          );
+          this.logger.warn(`sendCouponBulk: skipping userId ${userId} — no email`);
           throw new Error(`User ${userId} has no email`);
         }
 
         const name = profileMap.get(userId) ?? 'Cliente';
-        await this.notificationsService.sendCouponGift(
-          authUser.email,
-          name,
-          coupon,
-        );
+        await this.notificationsService.sendCouponGift(authUser.email, name, coupon);
       }),
     );
 
@@ -239,9 +225,7 @@ export class AdminService {
       .eq('key', key);
 
     if (error) {
-      throw new InternalServerErrorException(
-        `Error al actualizar configuración: ${error.message}`,
-      );
+      throw new InternalServerErrorException(`Error al actualizar configuración: ${error.message}`);
     }
 
     // Invalidate the in-memory cache so reads get fresh data
@@ -271,47 +255,28 @@ export class AdminService {
   }> {
     const client = this.supabaseService.getAdminClient();
     const now = new Date();
-    const startOfMonth = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      1,
-    ).toISOString();
-    const startOfLastMonth = new Date(
-      now.getFullYear(),
-      now.getMonth() - 1,
-      1,
-    ).toISOString();
-    const endOfLastMonth = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      0,
-      23,
-      59,
-      59,
-    ).toISOString();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
+    const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59).toISOString();
 
-    const [ordersThisMonth, ordersLastMonth, pendingBudgets, pendingOrders] =
-      await Promise.all([
-        client
-          .from('orders')
-          .select('total_amount', { count: 'exact' })
-          .gte('created_at', startOfMonth)
-          .neq('status', 'cancelled'),
-        client
-          .from('orders')
-          .select('total_amount', { count: 'exact' })
-          .gte('created_at', startOfLastMonth)
-          .lte('created_at', endOfLastMonth)
-          .neq('status', 'cancelled'),
-        client
-          .from('work_entries')
-          .select('id', { count: 'exact', head: true })
-          .eq('status', 'pending'),
-        client
-          .from('orders')
-          .select('id', { count: 'exact', head: true })
-          .eq('status', 'pending'),
-      ]);
+    const [ordersThisMonth, ordersLastMonth, pendingBudgets, pendingOrders] = await Promise.all([
+      client
+        .from('orders')
+        .select('total_amount', { count: 'exact' })
+        .gte('created_at', startOfMonth)
+        .neq('status', 'cancelled'),
+      client
+        .from('orders')
+        .select('total_amount', { count: 'exact' })
+        .gte('created_at', startOfLastMonth)
+        .lte('created_at', endOfLastMonth)
+        .neq('status', 'cancelled'),
+      client
+        .from('work_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending'),
+      client.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ]);
 
     const revenueThisMonth = (ordersThisMonth.data ?? []).reduce(
       (sum, o) => sum + ((o.total_amount as number) || 0),
@@ -324,10 +289,7 @@ export class AdminService {
 
     const revenueGrowth =
       revenueLastMonth > 0
-        ? (
-            ((revenueThisMonth - revenueLastMonth) / revenueLastMonth) *
-            100
-          ).toFixed(1)
+        ? (((revenueThisMonth - revenueLastMonth) / revenueLastMonth) * 100).toFixed(1)
         : null;
 
     return {
@@ -350,23 +312,16 @@ export class AdminService {
       this.logger.warn(
         `rpc get_distinct_product_tags failed (${error.message}), falling back to JS flatten`,
       );
-      const { data: products, error: pErr } = await client
-        .from('products')
-        .select('tags');
+      const { data: products, error: pErr } = await client.from('products').select('tags');
       if (pErr) throw new InternalServerErrorException(pErr.message);
-      const all = (products ?? []).flatMap(
-        (p: { tags: string[] }) => p.tags ?? [],
-      );
+      const all = (products ?? []).flatMap((p: { tags: string[] }) => p.tags ?? []);
       return [...new Set(all)].sort();
     }
 
     return ((data ?? []) as Array<{ tag: string }>).map((r) => r.tag);
   }
 
-  async updateProductTags(
-    productId: string,
-    tags: string[],
-  ): Promise<DbProduct> {
+  async updateProductTags(productId: string, tags: string[]): Promise<DbProduct> {
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('products')
@@ -406,16 +361,14 @@ export class AdminService {
 
     if (fetchErr) throw new InternalServerErrorException(fetchErr.message);
 
-    const upsertPayload = (products ?? []).map(
-      (p: { id: string; tags: string[] }) => {
-        const current: string[] = p.tags ?? [];
-        const next =
-          mode === 'add'
-            ? [...new Set([...current, ...tags])]
-            : current.filter((t) => !tags.includes(t));
-        return { id: p.id, tags: next, updated_at: new Date().toISOString() };
-      },
-    );
+    const upsertPayload = (products ?? []).map((p: { id: string; tags: string[] }) => {
+      const current: string[] = p.tags ?? [];
+      const next =
+        mode === 'add'
+          ? [...new Set([...current, ...tags])]
+          : current.filter((t) => !tags.includes(t));
+      return { id: p.id, tags: next, updated_at: new Date().toISOString() };
+    });
 
     // Single bulk upsert — one DB round-trip instead of N individual UPDATEs
     const { error: upsertErr, count } = await client
@@ -429,27 +382,20 @@ export class AdminService {
   /**
    * Sube una imagen al bucket de productos usando el rol de administrador.
    */
-  async uploadImage(
-    file: Express.Multer.File,
-    folder = 'products',
-  ): Promise<string> {
+  async uploadImage(file: Express.Multer.File, folder = 'products'): Promise<string> {
     const client = this.supabaseService.getAdminClient();
     const ext = file.originalname.split('.').pop() ?? 'bin';
     const fileName = `${crypto.randomUUID()}-${Date.now()}.${ext}`;
     const path = `${folder}/${fileName}`;
 
-    const { error } = await client.storage
-      .from('product-images')
-      .upload(path, file.buffer, {
-        contentType: file.mimetype,
-        cacheControl: '31536000',
-        upsert: true,
-      });
+    const { error } = await client.storage.from('product-images').upload(path, file.buffer, {
+      contentType: file.mimetype,
+      cacheControl: '31536000',
+      upsert: true,
+    });
 
     if (error) {
-      throw new InternalServerErrorException(
-        `Error al subir imagen a Supabase: ${error.message}`,
-      );
+      throw new InternalServerErrorException(`Error al subir imagen a Supabase: ${error.message}`);
     }
 
     const { data } = client.storage.from('product-images').getPublicUrl(path);
@@ -459,10 +405,7 @@ export class AdminService {
   /**
    * Sube múltiples imágenes al bucket en paralelo.
    */
-  async uploadImages(
-    files: Express.Multer.File[],
-    folder = 'products',
-  ): Promise<string[]> {
+  async uploadImages(files: Express.Multer.File[], folder = 'products'): Promise<string[]> {
     if (!files || files.length === 0) return [];
 
     // Subir en paralelo para optimizar tiempo

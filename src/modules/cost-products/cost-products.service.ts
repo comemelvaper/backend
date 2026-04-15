@@ -66,9 +66,7 @@ export class CostProductsService {
     };
   }
 
-  private toDbPayload(
-    dto: CreateCostProductDto | UpdateCostProductDto,
-  ): Record<string, unknown> {
+  private toDbPayload(dto: CreateCostProductDto | UpdateCostProductDto): Record<string, unknown> {
     const payload: Record<string, unknown> = {};
     if (dto.name !== undefined) payload.name = dto.name;
     if (dto.unidadBase !== undefined) payload.unidad_base = dto.unidadBase;
@@ -94,18 +92,12 @@ export class CostProductsService {
       );
     }
 
-    return ((data as CostProductRow[] | null) ?? []).map((row) =>
-      this.toResponse(row),
-    );
+    return ((data as CostProductRow[] | null) ?? []).map((row) => this.toResponse(row));
   }
 
   async findOne(id: string): Promise<CostProductResponse> {
     const client = this.supabaseService.getAdminClient();
-    const { data, error } = await client
-      .from(TABLE)
-      .select(COLUMNS)
-      .eq('id', id)
-      .single();
+    const { data, error } = await client.from(TABLE).select(COLUMNS).eq('id', id).single();
 
     if (error || !data) {
       throw new NotFoundException('Producto no encontrado');
@@ -122,20 +114,13 @@ export class CostProductsService {
       .single();
 
     if (error || !data) {
-      this.logger.error(
-        `Error creating cost_product: ${error?.message ?? 'unknown'}`,
-      );
-      throw new InternalServerErrorException(
-        'No se pudo crear el producto. Intentá de nuevo.',
-      );
+      this.logger.error(`Error creating cost_product: ${error?.message ?? 'unknown'}`);
+      throw new InternalServerErrorException('No se pudo crear el producto. Intentá de nuevo.');
     }
     return this.toResponse(data as CostProductRow);
   }
 
-  async update(
-    id: string,
-    dto: UpdateCostProductDto,
-  ): Promise<CostProductResponse> {
+  async update(id: string, dto: UpdateCostProductDto): Promise<CostProductResponse> {
     const client = this.supabaseService.getAdminClient();
     const payload = this.toDbPayload(dto);
 
@@ -151,9 +136,7 @@ export class CostProductsService {
       .single();
 
     if (error || !data) {
-      this.logger.error(
-        `Error updating cost_product ${id}: ${error?.message ?? 'unknown'}`,
-      );
+      this.logger.error(`Error updating cost_product ${id}: ${error?.message ?? 'unknown'}`);
       throw new NotFoundException('Producto no encontrado');
     }
     return this.toResponse(data as CostProductRow);
@@ -164,9 +147,7 @@ export class CostProductsService {
     const { error } = await client.from(TABLE).delete().eq('id', id);
     if (error) {
       this.logger.error(`Error deleting cost_product ${id}: ${error.message}`);
-      throw new InternalServerErrorException(
-        'No se pudo eliminar el producto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('No se pudo eliminar el producto. Intentá de nuevo.');
     }
   }
 }

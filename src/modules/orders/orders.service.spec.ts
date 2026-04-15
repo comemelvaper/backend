@@ -133,11 +133,17 @@ describe('OrdersService', () => {
           }
           if (table === 'orders') {
             return {
+              // idempotency check chain: .select().eq().eq().maybeSingle()
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  eq: jest.fn().mockReturnValue({
+                    maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+                  }),
+                }),
+              }),
               insert: jest.fn().mockReturnValue({
                 select: jest.fn().mockReturnValue({
-                  single: jest
-                    .fn()
-                    .mockResolvedValue({ data: mockOrder, error: null }),
+                  single: jest.fn().mockResolvedValue({ data: mockOrder, error: null }),
                 }),
               }),
             };
@@ -163,10 +169,7 @@ describe('OrdersService', () => {
         ],
       };
 
-      const result = await service.saveOrder(
-        dto as unknown as CreateOrderDto,
-        'user-1',
-      );
+      const result = await service.saveOrder(dto as unknown as CreateOrderDto, 'user-1');
 
       expect(result).toBeDefined();
       expect(result.id).toBe('order-1');
@@ -196,11 +199,16 @@ describe('OrdersService', () => {
           }
           if (table === 'orders') {
             return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  eq: jest.fn().mockReturnValue({
+                    maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+                  }),
+                }),
+              }),
               insert: jest.fn().mockReturnValue({
                 select: jest.fn().mockReturnValue({
-                  single: jest
-                    .fn()
-                    .mockResolvedValue({ data: mockOrder, error: null }),
+                  single: jest.fn().mockResolvedValue({ data: mockOrder, error: null }),
                 }),
               }),
             };
@@ -245,27 +253,32 @@ describe('OrdersService', () => {
         items: [{ productId: 'prod-1', quantity: 1 }],
       };
 
-      const result = await service.saveOrder(
-        dto as unknown as CreateOrderDto,
-        'user-1',
-      );
+      const result = await service.saveOrder(dto as unknown as CreateOrderDto, 'user-1');
 
       expect(result).toBeDefined();
-      expect(mockCouponsService.validateCoupon).toHaveBeenCalledWith(
-        'DESCUENTO10',
-        30,
-      );
+      expect(mockCouponsService.validateCoupon).toHaveBeenCalledWith('DESCUENTO10', 30);
     });
 
     it('deberia lanzar BadRequestException cuando un producto no existe', async () => {
       const client = {
-        from: jest.fn().mockReturnValue({
-          select: jest.fn().mockReturnValue({
-            in: jest.fn().mockResolvedValue({
-              data: [], // Product not found
-              error: null,
+        from: jest.fn().mockImplementation((table: string) => {
+          if (table === 'orders') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  eq: jest.fn().mockReturnValue({
+                    maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+                  }),
+                }),
+              }),
+            };
+          }
+          // products
+          return {
+            select: jest.fn().mockReturnValue({
+              in: jest.fn().mockResolvedValue({ data: [], error: null }),
             }),
-          }),
+          };
         }),
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
@@ -279,9 +292,9 @@ describe('OrdersService', () => {
         items: [{ productId: 'nonexistent', quantity: 1 }],
       };
 
-      await expect(
-        service.saveOrder(dto as unknown as CreateOrderDto, 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.saveOrder(dto as unknown as CreateOrderDto, 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -365,9 +378,9 @@ describe('OrdersService', () => {
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
       // pending → shipped is not valid
-      await expect(
-        service.updateOrderStatus('order-1', 'shipped'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.updateOrderStatus('order-1', 'shipped')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('deberia lanzar NotFoundException cuando la orden no existe', async () => {
@@ -385,9 +398,9 @@ describe('OrdersService', () => {
       };
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
-      await expect(
-        service.updateOrderStatus('nonexistent', 'paid'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.updateOrderStatus('nonexistent', 'paid')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('deberia enviar email de envio cuando cambia a shipped', async () => {
@@ -485,9 +498,7 @@ describe('OrdersService', () => {
           return {
             select: jest.fn().mockReturnValue({
               eq: jest.fn().mockReturnValue({
-                single: jest
-                  .fn()
-                  .mockResolvedValue({ data: null, error: null }),
+                single: jest.fn().mockResolvedValue({ data: null, error: null }),
               }),
             }),
           };
@@ -505,9 +516,7 @@ describe('OrdersService', () => {
 
       await service.handlePaymentSuccess('pi_test_123');
 
-      expect(updateMock).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'paid' }),
-      );
+      expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'paid' }));
     });
 
     it('deberia ser idempotente — no actualizar si ya esta paid', async () => {
@@ -548,9 +557,7 @@ describe('OrdersService', () => {
       mockSupabaseService.getAdminClient.mockReturnValue(client);
 
       // Should not throw
-      await expect(
-        service.handlePaymentSuccess('pi_nonexistent'),
-      ).resolves.toBeUndefined();
+      await expect(service.handlePaymentSuccess('pi_nonexistent')).resolves.toBeUndefined();
     });
   });
 
@@ -585,9 +592,7 @@ describe('OrdersService', () => {
 
       await service.handlePaymentFailure('pi_failed');
 
-      expect(updateMock).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'cancelled' }),
-      );
+      expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }));
     });
 
     it('deberia no actualizar si la orden no esta en pending', async () => {

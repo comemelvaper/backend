@@ -56,10 +56,7 @@ export class CategoriesController {
   @ApiOperation({ summary: 'Actualizar una categoría (Admin)' })
   @ApiResponse({ status: 200, description: 'Categoría actualizada' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  async update(
-    @Param('id') id: string,
-    @Body() dto: UpdateCategoryDto,
-  ): Promise<Category> {
+  async update(@Param('id') id: string, @Body() dto: UpdateCategoryDto): Promise<Category> {
     return this.categoriesService.update(id, dto);
   }
 

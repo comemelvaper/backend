@@ -1,8 +1,4 @@
-import {
-  DbOrder,
-  DbDesignProposal,
-  DbProduct,
-} from '../interfaces/database.interfaces';
+import { DbOrder, DbDesignProposal, DbProduct } from '../interfaces/database.interfaces';
 
 /**
  * Strips sensitive internal fields from API responses before sending to clients.
@@ -12,10 +8,7 @@ export type SanitizedOrder = Omit<DbOrder, 'payment_intent_id' | 'user_id'>;
 export type SanitizedBudget = Omit<DbDesignProposal, 'user_id'> & {
   profile?: { full_name: string | null; email: string };
 };
-export interface SanitizedProduct extends Omit<
-  DbProduct,
-  'stock' | 'avg_rating' | 'review_count'
-> {
+export interface SanitizedProduct extends Omit<DbProduct, 'stock' | 'avg_rating' | 'review_count'> {
   inStock: boolean;
   averageRating?: number;
   reviewCount?: number;

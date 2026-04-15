@@ -14,10 +14,8 @@ import type { CreateOrderDto } from './dto/create-order.dto';
 import type { DbOrder } from '../../common/interfaces/database.interfaces';
 import { CouponsService } from '../coupons/coupons.service';
 import { PdfService } from '../pdf/pdf.service';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
+import { Messages } from '../../common/constants/messages';
 import {
   sanitizeOrder,
   sanitizeOrders,
@@ -64,9 +62,7 @@ export class OrdersService {
         })
       : null;
     if (!this.stripe) {
-      this.logger.warn(
-        'STRIPE_SECRET_KEY not set — payment features are disabled',
-      );
+      this.logger.warn('STRIPE_SECRET_KEY not set — payment features are disabled');
     }
   }
 
@@ -74,14 +70,9 @@ export class OrdersService {
    * Creates a PaymentIntent for an EXISTING order.
    * Amount is calculated SERVER-SIDE from the order, never from the client.
    */
-  async createPaymentIntentForOrder(
-    orderId: string,
-    userId: string,
-  ): Promise<string> {
+  async createPaymentIntentForOrder(orderId: string, userId: string): Promise<string> {
     if (!this.stripe) {
-      throw new InternalServerErrorException(
-        'El servicio de pagos no está configurado',
-      );
+      throw new InternalServerErrorException('El servicio de pagos no está configurado');
     }
     const client = this.supabaseService.getAdminClient();
 
@@ -93,17 +84,14 @@ export class OrdersService {
       .eq('user_id', userId)
       .single();
 
-    if (orderError || !order)
-      throw new NotFoundException('Orden no encontrada');
+    if (orderError || !order) throw new NotFoundException(Messages.Orders.NOT_FOUND);
     if (order.payment_intent_id) {
       // Idempotency: return existing payment intent
-      const existing = await this.stripe.paymentIntents.retrieve(
-        order.payment_intent_id,
-      );
+      const existing = await this.stripe.paymentIntents.retrieve(order.payment_intent_id);
       return existing.client_secret as string;
     }
     if (order.status !== 'pending')
-      throw new BadRequestException('La orden ya fue procesada');
+      throw new BadRequestException(Messages.Orders.ALREADY_PROCESSED);
 
     // 2. Create payment intent with server-calculated amount
     try {
@@ -117,20 +105,12 @@ export class OrdersService {
       });
 
       // 3. Store payment_intent_id for idempotency
-      await client
-        .from('orders')
-        .update({ payment_intent_id: paymentIntent.id })
-        .eq('id', orderId);
+      await client.from('orders').update({ payment_intent_id: paymentIntent.id }).eq('id', orderId);
 
       return paymentIntent.client_secret as string;
     } catch (error) {
-      this.logger.error(
-        'Stripe Error:',
-        error instanceof Error ? error.message : 'Unknown',
-      );
-      throw new InternalServerErrorException(
-        'Error al procesar la pasarela de pago',
-      );
+      this.logger.error('Stripe Error:', error instanceof Error ? error.message : 'Unknown');
+      throw new InternalServerErrorException('Error al procesar la pasarela de pago');
     }
   }
 
@@ -139,10 +119,7 @@ export class OrdersService {
    * Soporta idempotencia: si se envía un idempotency_key ya existente,
    * devuelve la orden original sin crear una nueva.
    */
-  async saveOrder(
-    dto: CreateOrderDto,
-    userId: string,
-  ): Promise<SanitizedOrder> {
+  async saveOrder(dto: CreateOrderDto, userId: string): Promise<SanitizedOrder> {
     const client = this.supabaseService.getAdminClient();
     const idempotencyKey = dto.idempotency_key ?? randomUUID();
 
@@ -178,9 +155,7 @@ export class OrdersService {
     // Verify all products exist
     for (const item of dto.items) {
       if (!priceMap.has(item.productId)) {
-        throw new BadRequestException(
-          `Producto ${item.productId} no encontrado`,
-        );
+        throw new BadRequestException(`Producto ${item.productId} no encontrado`);
       }
     }
 
@@ -199,15 +174,11 @@ export class OrdersService {
     let discountAmount = 0;
     let couponId: string | null = null;
     if (dto.couponCode) {
-      const coupon = await this.couponsService.validateCoupon(
-        dto.couponCode,
-        subtotal,
-      );
+      const coupon = await this.couponsService.validateCoupon(dto.couponCode, subtotal);
       couponId = coupon.id;
 
       if (coupon.discount_type === 'percentage') {
-        discountAmount =
-          Math.round(subtotal * (coupon.discount_value / 100) * 100) / 100;
+        discountAmount = Math.round(subtotal * (coupon.discount_value / 100) * 100) / 100;
       } else {
         discountAmount = Math.min(coupon.discount_value, subtotal);
       }
@@ -285,9 +256,7 @@ export class OrdersService {
       unit_price: priceMap.get(item.productId) ?? 0,
     }));
 
-    const { error: itemsError } = await client
-      .from('order_items')
-      .insert(itemsToInsert);
+    const { error: itemsError } = await client.from('order_items').insert(itemsToInsert);
     if (itemsError) throw new InternalServerErrorException(itemsError.message);
 
     // Decrement stock for each ordered product (atomic, floors at 0)
@@ -353,9 +322,7 @@ export class OrdersService {
 
     // Idempotency: don't update if already paid or further
     if (order.status !== 'pending') {
-      this.logger.log(
-        `Order ${order.id} already in status: ${order.status}, skipping`,
-      );
+      this.logger.log(`Order ${order.id} already in status: ${order.status}, skipping`);
       return;
     }
 
@@ -365,15 +332,11 @@ export class OrdersService {
       .eq('id', order.id);
 
     if (updateError) {
-      this.logger.error(
-        `Failed to update order ${order.id}: ${updateError.message}`,
-      );
+      this.logger.error(`Failed to update order ${order.id}: ${updateError.message}`);
       return;
     }
 
-    this.logger.log(
-      `Payment succeeded: orderId=${order.id}, amount=${order.total_amount} EUR`,
-    );
+    this.logger.log(`Payment succeeded: orderId=${order.id}, amount=${order.total_amount} EUR`);
 
     // Send order confirmation email
     const { data: items } = await client
@@ -395,14 +358,12 @@ export class OrdersService {
       products: { name: string; images?: string[] } | null;
     }
 
-    const emailItems = ((items as unknown as OrderItemWithProduct[]) ?? []).map(
-      (i) => ({
-        name: i.products?.name ?? 'Product',
-        quantity: i.quantity,
-        price: i.unit_price * i.quantity,
-        imageUrl: i.products?.images?.[0] ?? undefined,
-      }),
-    );
+    const emailItems = ((items as unknown as OrderItemWithProduct[]) ?? []).map((i) => ({
+      name: i.products?.name ?? 'Product',
+      quantity: i.quantity,
+      price: i.unit_price * i.quantity,
+      imageUrl: i.products?.images?.[0] ?? undefined,
+    }));
 
     // Generate order summary PDF, upload, update order, and send email with PDF
     setImmediate(() => {
@@ -437,10 +398,7 @@ export class OrdersService {
           }
 
           // Update order with the storage path (not a signed URL — it would expire)
-          await client
-            .from('orders')
-            .update({ invoice_pdf_url: filePath })
-            .eq('id', order.id);
+          await client.from('orders').update({ invoice_pdf_url: filePath }).eq('id', order.id);
 
           // Send confirmation email with PDF attached
           await this.notificationsService.sendOrderConfirmationWithPdf(
@@ -461,23 +419,12 @@ export class OrdersService {
 
     // Also send the standard email immediately (non-PDF version as fallback)
     this.notificationsService
-      .sendOrderConfirmation(
-        order.email,
-        order.full_name,
-        order.id,
-        order.total_amount,
-        emailItems,
-      )
+      .sendOrderConfirmation(order.email, order.full_name, order.id, order.total_amount, emailItems)
       .catch((e) => this.logger.error(`Email error: ${e}`));
 
     // Notify admin of new paid order
     this.notificationsService
-      .sendAdminNewOrder(
-        order.full_name,
-        order.id,
-        order.total_amount,
-        emailItems,
-      )
+      .sendAdminNewOrder(order.full_name, order.id, order.total_amount, emailItems)
       .catch((e) => this.logger.error(`Admin notification error: ${e}`));
   }
 
@@ -497,14 +444,9 @@ export class OrdersService {
 
     if (order.status !== 'pending') return;
 
-    await client
-      .from('orders')
-      .update({ status: 'cancelled' })
-      .eq('id', order.id);
+    await client.from('orders').update({ status: 'cancelled' }).eq('id', order.id);
 
-    this.logger.error(
-      `Payment failed: orderId=${order.id}, paymentIntent=${paymentIntentId}`,
-    );
+    this.logger.error(`Payment failed: orderId=${order.id}, paymentIntent=${paymentIntentId}`);
 
     // Notify customer of the failed payment
     this.notificationsService
@@ -526,16 +468,12 @@ export class OrdersService {
       .single();
 
     if (error || !budget) {
-      this.logger.warn(
-        `No budget found for payment_intent: ${paymentIntentId}`,
-      );
+      this.logger.warn(`No budget found for payment_intent: ${paymentIntentId}`);
       return;
     }
 
     if (budget.status !== 'accepted') {
-      this.logger.log(
-        `Budget ${budget.id} already in status: ${budget.status}, skipping`,
-      );
+      this.logger.log(`Budget ${budget.id} already in status: ${budget.status}, skipping`);
       return;
     }
 
@@ -545,15 +483,11 @@ export class OrdersService {
       .eq('id', budget.id);
 
     if (updateError) {
-      this.logger.error(
-        `Failed to update budget ${budget.id}: ${updateError.message}`,
-      );
+      this.logger.error(`Failed to update budget ${budget.id}: ${updateError.message}`);
       return;
     }
 
-    this.logger.log(
-      `Budget payment succeeded: budgetId=${budget.id} → in_progress`,
-    );
+    this.logger.log(`Budget payment succeeded: budgetId=${budget.id} → in_progress`);
   }
 
   /**
@@ -575,20 +509,13 @@ export class OrdersService {
     }
 
     if (budget.status !== 'accepted') {
-      this.logger.log(
-        `Budget ${budget.id} already in status: ${budget.status}, skipping`,
-      );
+      this.logger.log(`Budget ${budget.id} already in status: ${budget.status}, skipping`);
       return;
     }
 
-    await client
-      .from('design_proposals')
-      .update({ status: 'in_progress' })
-      .eq('id', budget.id);
+    await client.from('design_proposals').update({ status: 'in_progress' }).eq('id', budget.id);
 
-    this.logger.log(
-      `Budget checkout paid: budgetId=${budget.id} → in_progress`,
-    );
+    this.logger.log(`Budget checkout paid: budgetId=${budget.id} → in_progress`);
   }
 
   async findByUserIdPaginated(
@@ -645,19 +572,17 @@ export class OrdersService {
       .eq('user_id', userId)
       .single();
 
-    if (error || !order) throw new NotFoundException('Orden no encontrada');
+    if (error || !order) throw new NotFoundException(Messages.Orders.NOT_FOUND);
 
     const { data: items } = await client
       .from('order_items')
-      .select(
-        'id, product_id, quantity, unit_price, created_at, products(name, images)',
-      )
+      .select('id, product_id, quantity, unit_price, created_at, products(name, images)')
       .eq('order_id', orderId);
 
     const sanitizedOrder = sanitizeOrder(order as DbOrder);
-    const sanitizedItems = (
-      (items as unknown as OrderItemWithDetails[]) ?? []
-    ).map(({ products: _, ...item }) => item);
+    const sanitizedItems = ((items as unknown as OrderItemWithDetails[]) ?? []).map(
+      ({ products: _, ...item }) => item,
+    );
     return {
       ...sanitizedOrder,
       items: sanitizedItems,
@@ -677,13 +602,11 @@ export class OrdersService {
       .eq('id', orderId)
       .single();
 
-    if (error || !order) throw new NotFoundException('Orden no encontrada');
+    if (error || !order) throw new NotFoundException(Messages.Orders.NOT_FOUND);
 
     const allowed = this.VALID_TRANSITIONS[order.status] ?? [];
     if (!allowed.includes(newStatus)) {
-      throw new BadRequestException(
-        `Transición inválida: ${order.status} → ${newStatus}`,
-      );
+      throw new BadRequestException(`Transición inválida: ${order.status} → ${newStatus}`);
     }
 
     const updateData: Partial<DbOrder> = {
@@ -700,8 +623,7 @@ export class OrdersService {
       )
       .single();
 
-    if (updateError)
-      throw new InternalServerErrorException(updateError.message);
+    if (updateError) throw new InternalServerErrorException(updateError.message);
 
     await this.auditService.log(
       'admin',
@@ -742,9 +664,7 @@ export class OrdersService {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    let countQuery = client
-      .from('orders')
-      .select('id', { count: 'exact', head: true });
+    let countQuery = client.from('orders').select('id', { count: 'exact', head: true });
     let dataQuery = client
       .from('orders')
       .select(
@@ -780,29 +700,16 @@ export class OrdersService {
     const client = this.supabaseService.getAdminClient();
     const { data: orders, error } = await client
       .from('orders')
-      .select(
-        'id, status, total_amount, created_at, full_name, email, phone, address',
-      )
+      .select('id, status, total_amount, created_at, full_name, email, phone, address')
       .order('created_at', { ascending: false });
 
     if (error) {
       this.logger.error(`Error exporting orders CSV: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al exportar los pedidos. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al exportar los pedidos. Intentá de nuevo.');
     }
 
     const rows = [
-      [
-        'ID',
-        'Estado',
-        'Total',
-        'Fecha',
-        'Cliente',
-        'Email',
-        'Teléfono',
-        'Dirección',
-      ].join(','),
+      ['ID', 'Estado', 'Total', 'Fecha', 'Cliente', 'Email', 'Teléfono', 'Dirección'].join(','),
       ...(orders ?? []).map((o) =>
         [
           o.id,

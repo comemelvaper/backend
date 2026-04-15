@@ -20,10 +20,7 @@ export const ALLOWED_BUCKETS = [
 ] as const;
 
 /** Buckets with public read — served via Supabase CDN redirect, not proxied */
-export const PUBLIC_BUCKETS = new Set<AllowedBucket>([
-  'product-images',
-  'review-photos',
-]);
+export const PUBLIC_BUCKETS = new Set<AllowedBucket>(['product-images', 'review-photos']);
 
 export type AllowedBucket = (typeof ALLOWED_BUCKETS)[number];
 
@@ -33,15 +30,7 @@ const SIGNED_URL_EXPIRES_IN = 3600; // 1 hour
 
 const ALLOWED_MEDIA_PREFIXES = ['image/', 'video/'];
 
-const IMAGE_EXTENSIONS = new Set([
-  '.jpg',
-  '.jpeg',
-  '.png',
-  '.webp',
-  '.avif',
-  '.gif',
-  '.svg',
-]);
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif', '.svg']);
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.avi']);
 
@@ -66,10 +55,7 @@ export class ImagesService {
   private readonly logger = new Logger(ImagesService.name);
 
   /** Singleflight map: coalesces concurrent image requests for the same cache key */
-  private readonly inflightRequests = new Map<
-    string,
-    Promise<MediaProxyResult>
-  >();
+  private readonly inflightRequests = new Map<string, Promise<MediaProxyResult>>();
 
   constructor(
     private readonly configService: ConfigService,
@@ -89,8 +75,7 @@ export class ImagesService {
     if (!PUBLIC_BUCKETS.has(bucket)) return null;
 
     const supabaseUrl = this.configService.get<string>('SUPABASE_URL')!;
-    const hasTransform =
-      (options.width || options.height) && this.isImageExtension(path);
+    const hasTransform = (options.width || options.height) && this.isImageExtension(path);
 
     if (hasTransform) {
       const params = new URLSearchParams();
@@ -114,9 +99,7 @@ export class ImagesService {
 
   validatePath(path: string): void {
     if (!path || path.includes('..') || path.startsWith('/')) {
-      throw new BadRequestException(
-        'Invalid path: must be relative and cannot contain ".."',
-      );
+      throw new BadRequestException('Invalid path: must be relative and cannot contain ".."');
     }
   }
 
@@ -129,9 +112,7 @@ export class ImagesService {
     const cacheKey = `media:${bucket}:${path}:${JSON.stringify(options)}`;
 
     // 0. Check negative cache FIRST — prevents hammering Supabase for missing files
-    const negativeCached = await this.cacheManager.get<{ notFound: boolean }>(
-      cacheKey,
-    );
+    const negativeCached = await this.cacheManager.get<{ notFound: boolean }>(cacheKey);
     if (negativeCached?.notFound === true) {
       this.logger.debug(`Negative cache HIT (404): ${bucket}/${path}`);
       throw new NotFoundException(`Media not found: ${bucket}/${path}`);
@@ -194,13 +175,7 @@ export class ImagesService {
         );
       }
 
-      const fetchPromise = this.fetchAndCache(
-        bucket,
-        path,
-        options,
-        cacheKey,
-        isVideo,
-      );
+      const fetchPromise = this.fetchAndCache(bucket, path, options, cacheKey, isVideo);
       this.inflightRequests.set(cacheKey, fetchPromise);
 
       try {
@@ -228,9 +203,7 @@ export class ImagesService {
     // Generate Signed URL (Architecture: Private Buckets)
     const url = await this.getSignedUrl(bucket, path, options);
 
-    this.logger.debug(
-      `Proxying ${isVideo ? 'video' : 'image'} (Cache MISS): ${bucket}/${path}`,
-    );
+    this.logger.debug(`Proxying ${isVideo ? 'video' : 'image'} (Cache MISS): ${bucket}/${path}`);
 
     const headers: Record<string, string> = {};
     if (options.acceptHeader) {
@@ -244,10 +217,7 @@ export class ImagesService {
     try {
       response = await fetch(url, { headers });
     } catch (error) {
-      this.logger.error(
-        `Failed to fetch media from Supabase: ${error.message}`,
-        error.stack,
-      );
+      this.logger.error(`Failed to fetch media from Supabase: ${error.message}`, error.stack);
       throw new BadGatewayException('Media upstream unavailable');
     }
 
@@ -264,25 +234,15 @@ export class ImagesService {
     }
 
     if (!response.ok && response.status !== 206) {
-      this.logger.error(
-        `Supabase returned ${response.status} for ${bucket}/${path}`,
-      );
-      throw new BadGatewayException(
-        `Media upstream error (${response.status})`,
-      );
+      this.logger.error(`Supabase returned ${response.status} for ${bucket}/${path}`);
+      throw new BadGatewayException(`Media upstream error (${response.status})`);
     }
 
     // Validate MIME type
     const contentType = response.headers.get('content-type') ?? '';
-    if (
-      !ALLOWED_MEDIA_PREFIXES.some((prefix) => contentType.startsWith(prefix))
-    ) {
-      this.logger.warn(
-        `Blocked non-media content-type "${contentType}" for ${bucket}/${path}`,
-      );
-      throw new BadRequestException(
-        'Requested resource is not an image or video',
-      );
+    if (!ALLOWED_MEDIA_PREFIXES.some((prefix) => contentType.startsWith(prefix))) {
+      this.logger.warn(`Blocked non-media content-type "${contentType}" for ${bucket}/${path}`);
+      throw new BadRequestException('Requested resource is not an image or video');
     }
 
     const contentLength = response.headers.get('content-length');
@@ -302,12 +262,7 @@ export class ImagesService {
         const responseHeaders: Record<string, string> = {};
         response.headers.forEach((value, key) => {
           if (
-            [
-              'content-type',
-              'content-length',
-              'etag',
-              'last-modified',
-            ].includes(key.toLowerCase())
+            ['content-type', 'content-length', 'etag', 'last-modified'].includes(key.toLowerCase())
           ) {
             responseHeaders[key] = value;
           }
@@ -351,8 +306,7 @@ export class ImagesService {
     options: MediaProxyOptions,
   ): Promise<string> {
     const adminClient = this.supabaseService.getAdminClient();
-    const hasTransform =
-      (options.width || options.height) && this.isImageExtension(path);
+    const hasTransform = (options.width || options.height) && this.isImageExtension(path);
 
     if (hasTransform) {
       const transform: Record<string, unknown> = {
@@ -379,9 +333,7 @@ export class ImagesService {
         .createSignedUrl(path, SIGNED_URL_EXPIRES_IN, { transform });
 
       if (error) {
-        this.logger.error(
-          `Error generating signed transform URL: ${error.message}`,
-        );
+        this.logger.error(`Error generating signed transform URL: ${error.message}`);
         throw new BadGatewayException('Storage service error');
       }
       return data.signedUrl;

@@ -20,12 +20,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiConsumes,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
 import { RequestBudgetDto } from './dto/request-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
@@ -169,14 +164,8 @@ export class BudgetsController {
     summary: 'Iniciar presupuesto para un usuario por email (admin)',
   })
   @ApiResponse({ status: 201, description: 'Presupuesto iniciado' })
-  async createAdminProposal(
-    @Body() dto: CreateAdminProposalDto,
-  ): Promise<Record<string, unknown>> {
-    return this.budgetsService.createAdminProposal(
-      dto.email,
-      dto.title,
-      dto.description,
-    );
+  async createAdminProposal(@Body() dto: CreateAdminProposalDto): Promise<Record<string, unknown>> {
+    return this.budgetsService.createAdminProposal(dto.email, dto.title, dto.description);
   }
 
   @Patch(':id/status')
@@ -204,10 +193,7 @@ export class BudgetsController {
   @ApiResponse({ status: 302, description: 'Redirige a la signed URL del PDF' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiResponse({ status: 404, description: 'Presupuesto o PDF no encontrado' })
-  async getAdminPdf(
-    @Param('id') id: string,
-    @Res() res: Response,
-  ): Promise<void> {
+  async getAdminPdf(@Param('id') id: string, @Res() res: Response): Promise<void> {
     const url = await this.budgetsService.getAdminPdfSignedUrl(id);
     res.redirect(302, url);
   }
@@ -230,22 +216,14 @@ export class BudgetsController {
     @Query('token') token: string,
     @Res() res: Response,
   ): Promise<void> {
-    const frontendUrl =
-      process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+    const frontendUrl = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
     try {
-      const checkoutUrl = await this.budgetsService.respondToBudget(
-        id,
-        action,
-        token,
-      );
+      const checkoutUrl = await this.budgetsService.respondToBudget(id, action, token);
       if (checkoutUrl) {
         // Accepted + has price → redirect to Stripe hosted checkout
         res.redirect(checkoutUrl);
       } else {
-        const message =
-          action === 'accept'
-            ? 'presupuesto-aceptado'
-            : 'presupuesto-rechazado';
+        const message = action === 'accept' ? 'presupuesto-aceptado' : 'presupuesto-rechazado';
         res.redirect(`${frontendUrl}/presupuesto-confirmado?status=${message}`);
       }
     } catch {
@@ -294,9 +272,7 @@ export class BudgetsController {
     status: 201,
     description: 'Presupuesto de invitado solicitado',
   })
-  async requestGuestBudget(
-    @Body() dto: RequestGuestBudgetDto,
-  ): Promise<Record<string, unknown>> {
+  async requestGuestBudget(@Body() dto: RequestGuestBudgetDto): Promise<Record<string, unknown>> {
     return this.budgetsService.createGuestProposal(dto);
   }
 }

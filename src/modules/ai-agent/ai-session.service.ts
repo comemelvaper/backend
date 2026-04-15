@@ -22,9 +22,7 @@ export class AiSessionService {
     const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('chat_sessions')
-      .select(
-        'id, messages, client_name, client_email, notified_admin, created_at, last_activity',
-      )
+      .select('id, messages, client_name, client_email, notified_admin, created_at, last_activity')
       .eq('id', sessionId)
       .maybeSingle();
 
@@ -63,9 +61,7 @@ export class AiSessionService {
     });
 
     if (insertError) {
-      this.logger.error(
-        `Error creating session ${sessionId}: ${insertError.message}`,
-      );
+      this.logger.error(`Error creating session ${sessionId}: ${insertError.message}`);
     }
 
     return newSession;
@@ -154,9 +150,7 @@ export class AiSessionService {
       timeZone: 'Europe/Madrid',
     });
 
-    const userMessages = session.messages
-      .filter((m) => m.role === 'user')
-      .map((m) => m.content);
+    const userMessages = session.messages.filter((m) => m.role === 'user').map((m) => m.content);
     const assistantMessages = session.messages
       .filter((m) => m.role === 'assistant')
       .map((m) => m.content);
@@ -168,30 +162,16 @@ export class AiSessionService {
     const topics: string[] = [];
     if (allText.includes('presupuesto') || allText.includes('precio'))
       topics.push('Presupuesto/Precios');
-    if (
-      allText.includes('pedido') ||
-      allText.includes('comprar') ||
-      allText.includes('quiero')
-    )
+    if (allText.includes('pedido') || allText.includes('comprar') || allText.includes('quiero'))
       topics.push('Interes de compra');
-    if (
-      allText.includes('boda') ||
-      allText.includes('bautizo') ||
-      allText.includes('comunion')
-    )
+    if (allText.includes('boda') || allText.includes('bautizo') || allText.includes('comunion'))
       topics.push('Evento especial');
-    if (
-      allText.includes('pagar') ||
-      allText.includes('bizum') ||
-      allText.includes('transferencia')
-    )
+    if (allText.includes('pagar') || allText.includes('bizum') || allText.includes('transferencia'))
       topics.push('Pago');
-    if (allText.includes('envio') || allText.includes('entrega'))
-      topics.push('Envio/Entrega');
+    if (allText.includes('envio') || allText.includes('entrega')) topics.push('Envio/Entrega');
     if (allText.includes('diseno') || allText.includes('personaliz'))
       topics.push('Personalizacion');
-    if (allText.includes('cupon') || allText.includes('descuento'))
-      topics.push('Descuentos');
+    if (allText.includes('cupon') || allText.includes('descuento')) topics.push('Descuentos');
 
     const lastUserMsg = userMessages[userMessages.length - 1] ?? '';
     const lastBotMsg = assistantMessages[assistantMessages.length - 1] ?? '';

@@ -24,9 +24,7 @@ async function bootstrap(): Promise<void> {
       console.log(`✅ Added ${addedIg} new IG posts.`);
     } else {
       const unavailable = igResult as InstagramUnavailableResult;
-      console.log(
-        `\n⚠️ Instagram unavailable (${unavailable.code}): ${unavailable.message}`,
-      );
+      console.log(`\n⚠️ Instagram unavailable (${unavailable.code}): ${unavailable.message}`);
       console.log(
         '🤖 Anti-bot detected! Inyectando posts premium de demostración para sorteo de bloqueo inicial...',
       );
@@ -90,9 +88,7 @@ async function bootstrap(): Promise<void> {
           description: item.text,
           image_url: item.thumbnailUrl,
           source: item.platform as 'instagram' | 'tiktok',
-          media_type: (item.type === 'video' ? 'video' : 'photo') as
-            | 'photo'
-            | 'video',
+          media_type: (item.type === 'video' ? 'video' : 'photo') as 'photo' | 'video',
         })),
       );
       console.log(`✅ Fallback inyectado: ${addedFallback} items añadidos.`);

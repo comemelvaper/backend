@@ -28,10 +28,7 @@ export interface DbProfile {
   updated_at: string;
 }
 
-export interface CustomerWithStatus extends Omit<
-  DbProfile,
-  'totp_secret' | 'backup_codes'
-> {
+export interface CustomerWithStatus extends Omit<DbProfile, 'totp_secret' | 'backup_codes'> {
   email_confirmed: boolean;
 }
 
@@ -54,13 +51,7 @@ export interface DbOrder {
   coupon_code?: string;
   billing_address?: DbOrderAddress;
   shipping_address?: DbOrderAddress;
-  status:
-    | 'pending'
-    | 'paid'
-    | 'processing'
-    | 'shipped'
-    | 'delivered'
-    | 'cancelled';
+  status: 'pending' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   customer_notes?: string;
   gift_message: string | null;
   payment_intent_id?: string;

@@ -16,15 +16,7 @@ export class BudgetFilterDto extends PaginationDto {
     ],
   })
   @IsOptional()
-  @IsIn([
-    'requested',
-    'reviewing',
-    'prepared',
-    'accepted',
-    'rejected',
-    'in_progress',
-    'completed',
-  ])
+  @IsIn(['requested', 'reviewing', 'prepared', 'accepted', 'rejected', 'in_progress', 'completed'])
   status?: string;
 
   @ApiPropertyOptional({ description: 'Buscar por nombre o email del cliente' })

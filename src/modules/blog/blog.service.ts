@@ -7,10 +7,7 @@ import {
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbBlogPost } from '../../common/interfaces/database.interfaces';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 
 interface CacheEntry<T> {
   data: T;
@@ -49,9 +46,7 @@ export class BlogService {
   /**
    * Public: paginated, published posts only. Cached for 5 minutes.
    */
-  async findPublished(
-    pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbBlogPost>> {
+  async findPublished(pagination: PaginationDto): Promise<PaginatedResponse<DbBlogPost>> {
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
     const cacheKey = `blog:published:p${page}:l${limit}`;
@@ -75,9 +70,7 @@ export class BlogService {
 
       if (error) {
         this.logger.error(`Error fetching blog posts: ${error.message}`);
-        throw new InternalServerErrorException(
-          'Error al cargar los artículos. Intentá de nuevo.',
-        );
+        throw new InternalServerErrorException('Error al cargar los artículos. Intentá de nuevo.');
       }
 
       const total = count ?? 0;
@@ -103,14 +96,9 @@ export class BlogService {
 
       if (error) {
         this.logger.error(`Error fetching blog post: ${error.message}`);
-        throw new InternalServerErrorException(
-          'Error al cargar el artículo. Intentá de nuevo.',
-        );
+        throw new InternalServerErrorException('Error al cargar el artículo. Intentá de nuevo.');
       }
-      if (!data)
-        throw new NotFoundException(
-          'El artículo no existe o no está publicado',
-        );
+      if (!data) throw new NotFoundException('El artículo no existe o no está publicado');
       return data as DbBlogPost;
     });
   }
@@ -118,18 +106,14 @@ export class BlogService {
   /**
    * Admin: all posts including drafts, paginated.
    */
-  async findAll(
-    pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbBlogPost>> {
+  async findAll(pagination: PaginationDto): Promise<PaginatedResponse<DbBlogPost>> {
     const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    const { count } = await client
-      .from('blog_posts')
-      .select('id', { count: 'exact', head: true });
+    const { count } = await client.from('blog_posts').select('id', { count: 'exact', head: true });
 
     const { data, error } = await client
       .from('blog_posts')
@@ -139,9 +123,7 @@ export class BlogService {
 
     if (error) {
       this.logger.error(`Error fetching blog posts: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar los artículos. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar los artículos. Intentá de nuevo.');
     }
 
     const total = count ?? 0;
@@ -154,10 +136,7 @@ export class BlogService {
   /**
    * Admin: create a blog post.
    */
-  async create(
-    post: Partial<DbBlogPost>,
-    authorId: string,
-  ): Promise<DbBlogPost> {
+  async create(post: Partial<DbBlogPost>, authorId: string): Promise<DbBlogPost> {
     if (!post.title) {
       throw new BadRequestException('El título del artículo es obligatorio');
     }
@@ -192,9 +171,7 @@ export class BlogService {
         );
       }
       this.logger.error(`Error creating blog post: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al crear el artículo. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al crear el artículo. Intentá de nuevo.');
     }
     return data as DbBlogPost;
   }
@@ -227,12 +204,9 @@ export class BlogService {
 
     if (error) {
       this.logger.error(`Error updating blog post: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al actualizar el artículo. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al actualizar el artículo. Intentá de nuevo.');
     }
-    if (!data)
-      throw new NotFoundException('El artículo no existe o fue eliminado');
+    if (!data) throw new NotFoundException('El artículo no existe o fue eliminado');
     return data as DbBlogPost;
   }
 
@@ -244,9 +218,7 @@ export class BlogService {
     const { error } = await client.from('blog_posts').delete().eq('id', id);
     if (error) {
       this.logger.error(`Error deleting blog post: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al eliminar el artículo. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al eliminar el artículo. Intentá de nuevo.');
     }
   }
 

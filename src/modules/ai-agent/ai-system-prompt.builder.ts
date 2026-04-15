@@ -74,15 +74,8 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
   generateSuggestions(botResponse: string, _userQuery: string): string[] {
     const lower = botResponse.toLowerCase();
 
-    if (
-      lower.includes('pedido registrado') ||
-      lower.includes('pedido creado')
-    ) {
-      return [
-        'Estado de mi pedido',
-        'Metodos de pago',
-        'Contactar por WhatsApp',
-      ];
+    if (lower.includes('pedido registrado') || lower.includes('pedido creado')) {
+      return ['Estado de mi pedido', 'Metodos de pago', 'Contactar por WhatsApp'];
     }
     if (lower.includes('presupuesto') && lower.includes('total')) {
       return ['Confirmar pedido', 'Aplicar cupon', 'Contactar por WhatsApp'];
@@ -96,11 +89,7 @@ ${userName ? `## Usuario actual\nEstas hablando con **${userName}**${isAuthentic
     if (lower.includes('presupuesto')) {
       return ['Ver productos', 'Eventos especiales', 'Contactar por WhatsApp'];
     }
-    if (
-      lower.includes('boda') ||
-      lower.includes('bautizo') ||
-      lower.includes('comunion')
-    ) {
+    if (lower.includes('boda') || lower.includes('bautizo') || lower.includes('comunion')) {
       return ['Pedir presupuesto', 'Ver descuentos', 'Contactar por WhatsApp'];
     }
     if (lower.includes('descuento') || lower.includes('cupon')) {

@@ -1,10 +1,4 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsBoolean,
-  IsArray,
-} from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsArray } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateBlogPostDto {
@@ -14,8 +8,7 @@ export class CreateBlogPostDto {
   title: string;
 
   @ApiPropertyOptional({
-    description:
-      'Slug URL-friendly (se genera automáticamente si no se provee)',
+    description: 'Slug URL-friendly (se genera automáticamente si no se provee)',
   })
   @IsOptional()
   @IsString({ message: 'El slug debe ser texto' })

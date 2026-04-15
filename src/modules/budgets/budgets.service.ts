@@ -10,12 +10,10 @@ import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import Stripe from 'stripe';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { Messages } from '../../common/constants/messages';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
 import { AdminUploadPdfDto } from './dto/admin-upload-pdf.dto';
@@ -85,25 +83,15 @@ export class BudgetsService {
     return secret;
   }
 
-  private generateBudgetToken(
-    proposalId: string,
-    action: 'accept' | 'reject',
-  ): string {
+  private generateBudgetToken(proposalId: string, action: 'accept' | 'reject'): string {
     const secret = this.getBudgetSecret();
     const timestamp = Date.now();
     const payload = `${proposalId}:${action}:${timestamp}`;
-    const hmac = crypto
-      .createHmac('sha256', secret)
-      .update(payload)
-      .digest('hex');
+    const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
     return `${hmac}:${timestamp}`;
   }
 
-  private validateBudgetToken(
-    proposalId: string,
-    action: string,
-    token: string,
-  ): boolean {
+  private validateBudgetToken(proposalId: string, action: string, token: string): boolean {
     if (action !== 'accept' && action !== 'reject') return false;
     const secret = this.getBudgetSecret();
 
@@ -117,14 +105,11 @@ export class BudgetsService {
 
       const tokenAge = Date.now() - timestamp;
       if (tokenAge > 7 * 24 * 60 * 60 * 1000) {
-        throw new ForbiddenException('Token expirado');
+        throw new ForbiddenException(Messages.Budgets.TOKEN_EXPIRED);
       }
 
       const payload = `${proposalId}:${action}:${timestamp}`;
-      const expected = crypto
-        .createHmac('sha256', secret)
-        .update(payload)
-        .digest('hex');
+      const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');
       try {
         return crypto.timingSafeEqual(
           Buffer.from(providedHmac, 'hex'),
@@ -141,19 +126,13 @@ export class BudgetsService {
     const GRACE_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
     const deployTime = new Date('2026-04-02').getTime(); // update on next deploy
     if (Date.now() - deployTime > GRACE_PERIOD_MS) {
-      throw new ForbiddenException('Token expirado');
+      throw new ForbiddenException(Messages.Budgets.TOKEN_EXPIRED);
     }
 
     const oldPayload = `${proposalId}:${action}`;
-    const oldExpected = crypto
-      .createHmac('sha256', secret)
-      .update(oldPayload)
-      .digest('hex');
+    const oldExpected = crypto.createHmac('sha256', secret).update(oldPayload).digest('hex');
     try {
-      return crypto.timingSafeEqual(
-        Buffer.from(token, 'hex'),
-        Buffer.from(oldExpected, 'hex'),
-      );
+      return crypto.timingSafeEqual(Buffer.from(token, 'hex'), Buffer.from(oldExpected, 'hex'));
     } catch {
       return false;
     }
@@ -165,15 +144,9 @@ export class BudgetsService {
    * and returns the hosted checkout URL so the user pays immediately from the email.
    * Returns null for rejections or when Stripe is not configured.
    */
-  async respondToBudget(
-    proposalId: string,
-    action: string,
-    token: string,
-  ): Promise<string | null> {
+  async respondToBudget(proposalId: string, action: string, token: string): Promise<string | null> {
     if (!this.validateBudgetToken(proposalId, action, token)) {
-      throw new BadRequestException(
-        'El enlace de respuesta es inválido o ya fue utilizado.',
-      );
+      throw new BadRequestException('El enlace de respuesta es inválido o ya fue utilizado.');
     }
 
     const newStatus = action === 'accept' ? 'accepted' : 'rejected';
@@ -181,9 +154,7 @@ export class BudgetsService {
 
     const { data: proposal } = await client
       .from('design_proposals')
-      .select(
-        'id, title, final_price, status, guest_email, guest_name, profiles(email, full_name)',
-      )
+      .select('id, title, final_price, status, guest_email, guest_name, profiles(email, full_name)')
       .eq('id', proposalId)
       .single();
 
@@ -192,9 +163,7 @@ export class BudgetsService {
       | (ProposalWithProfile & { final_price: number | null; status: string })
       | null;
     if (typedProposal?.status === newStatus) {
-      this.logger.log(
-        `Budget ${proposalId} already in status ${newStatus}, skipping`,
-      );
+      this.logger.log(`Budget ${proposalId} already in status ${newStatus}, skipping`);
       return null;
     }
 
@@ -210,27 +179,17 @@ export class BudgetsService {
       );
     }
 
-    const clientName =
-      typedProposal?.profiles?.full_name ||
-      typedProposal?.guest_name ||
-      'Cliente';
-    const clientEmail =
-      typedProposal?.profiles?.email || typedProposal?.guest_email || '';
+    const clientName = typedProposal?.profiles?.full_name || typedProposal?.guest_name || 'Cliente';
+    const clientEmail = typedProposal?.profiles?.email || typedProposal?.guest_email || '';
     const budgetRef = proposalId.slice(0, 8).toUpperCase();
 
-    this.logger.log(
-      `Budget ${action === 'accept' ? 'accepted' : 'rejected'}: ref=${budgetRef}`,
-    );
+    this.logger.log(`Budget ${action === 'accept' ? 'accepted' : 'rejected'}: ref=${budgetRef}`);
 
     if (clientEmail) {
       const notifyFn =
         action === 'accept'
-          ? this.notificationsService.sendBudgetAccepted.bind(
-              this.notificationsService,
-            )
-          : this.notificationsService.sendBudgetRejected.bind(
-              this.notificationsService,
-            );
+          ? this.notificationsService.sendBudgetAccepted.bind(this.notificationsService)
+          : this.notificationsService.sendBudgetRejected.bind(this.notificationsService);
       notifyFn(clientEmail, clientName, budgetRef).catch(() => {});
     }
 
@@ -249,8 +208,7 @@ export class BudgetsService {
     ) {
       try {
         const frontendUrl =
-          this.configService.get<string>('FRONTEND_URL') ??
-          'https://martasubliarte.com';
+          this.configService.get<string>('FRONTEND_URL') ?? 'https://martasubliarte.com';
 
         const session = await this.stripe.checkout.sessions.create({
           mode: 'payment',
@@ -274,9 +232,7 @@ export class BudgetsService {
           locale: 'es',
         });
 
-        this.logger.log(
-          `Stripe Checkout Session created for budget ${proposalId}: ${session.id}`,
-        );
+        this.logger.log(`Stripe Checkout Session created for budget ${proposalId}: ${session.id}`);
         return session.url;
       } catch (err) {
         this.logger.error(
@@ -294,10 +250,8 @@ export class BudgetsService {
     _details: BudgetDetails,
   ): Promise<string> {
     const client = this.supabaseService.getAdminClient();
-    const clientName =
-      proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
-    const clientEmail =
-      proposal.profiles?.email || proposal.guest_email || 'N/A';
+    const clientName = proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
+    const clientEmail = proposal.profiles?.email || proposal.guest_email || 'N/A';
 
     // Use branded PDF service
     const pdfBuffer = await this.pdfService.generateBudgetRequestPdf({
@@ -371,12 +325,10 @@ export class BudgetsService {
     const fileName = `budget_${proposal.id}_${Date.now()}.pdf`;
     const filePath = `finalized/${fileName}`;
 
-    const { error: uploadError } = await client.storage
-      .from('budgets')
-      .upload(filePath, buffer, {
-        contentType: 'application/pdf',
-        upsert: true,
-      });
+    const { error: uploadError } = await client.storage.from('budgets').upload(filePath, buffer, {
+      contentType: 'application/pdf',
+      upsert: true,
+    });
 
     if (uploadError) {
       this.logger.error(`Error de carga PDF: ${uploadError.message}`);
@@ -387,10 +339,7 @@ export class BudgetsService {
     return { url: signedUrl, path: filePath, buffer };
   }
 
-  async updateBudgetAdmin(
-    id: string,
-    dto: UpdateBudgetDto,
-  ): Promise<SanitizedBudget> {
+  async updateBudgetAdmin(id: string, dto: UpdateBudgetDto): Promise<SanitizedBudget> {
     const client = this.supabaseService.getAdminClient();
 
     const { data: proposal, error: fetchError } = await client
@@ -402,7 +351,7 @@ export class BudgetsService {
       .single();
 
     if (fetchError || !proposal) {
-      throw new NotFoundException('No se encontró el presupuesto solicitado');
+      throw new NotFoundException(Messages.Budgets.NOT_FOUND);
     }
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
@@ -411,17 +360,14 @@ export class BudgetsService {
     if (dto.adminNotes !== undefined) updateData.admin_notes = dto.adminNotes;
     if (dto.status !== undefined) updateData.status = dto.status;
 
-    const currentDetails =
-      (typedProposal.proposed_details as BudgetDetails) || {};
+    const currentDetails = (typedProposal.proposed_details as BudgetDetails) || {};
     updateData.proposed_details = {
       ...currentDetails,
       ...dto,
     };
 
     const shouldRegeneratePdf =
-      dto.finalPrice !== undefined ||
-      dto.adminNotes !== undefined ||
-      dto.items !== undefined;
+      dto.finalPrice !== undefined || dto.adminNotes !== undefined || dto.items !== undefined;
 
     // signedUrl is used for the notification email (expires 7 days); paths are persisted in DB
     let signedUrl: string | undefined = typedProposal.budget_url ?? undefined;
@@ -457,24 +403,12 @@ export class BudgetsService {
     }
 
     if (shouldRegeneratePdf || dto.status) {
-      const email =
-        typedProposal.profiles?.email || typedProposal.guest_email || '';
-      const name =
-        typedProposal.profiles?.full_name ||
-        typedProposal.guest_name ||
-        'Cliente';
+      const email = typedProposal.profiles?.email || typedProposal.guest_email || '';
+      const name = typedProposal.profiles?.full_name || typedProposal.guest_name || 'Cliente';
 
       await this.notificationsService
-        .sendBudgetFinalized(
-          email,
-          name,
-          typedProposal.title,
-          signedUrl || '',
-          pdfBuffer,
-        )
-        .catch((err: Error) =>
-          this.logger.error(`Fallo al notificar cliente: ${err.message}`),
-        );
+        .sendBudgetFinalized(email, name, typedProposal.title, signedUrl || '', pdfBuffer)
+        .catch((err: Error) => this.logger.error(`Fallo al notificar cliente: ${err.message}`));
     }
 
     await this.auditService.log(
@@ -532,9 +466,7 @@ export class BudgetsService {
 
     if (error) {
       this.logger.error(`Error creating admin proposal: ${error.message}`);
-      throw new InternalServerErrorException(
-        'No se pudo crear el presupuesto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('No se pudo crear el presupuesto. Intentá de nuevo.');
     }
     return sanitizeBudget(data as DbDesignProposal);
   }
@@ -555,8 +487,7 @@ export class BudgetsService {
       .eq('user_id', userId)
       .single();
 
-    if (fetchError || !proposal)
-      throw new NotFoundException('No se encontró el presupuesto solicitado');
+    if (fetchError || !proposal) throw new NotFoundException(Messages.Budgets.NOT_FOUND);
 
     const { error: updateError } = await client
       .from('design_proposals')
@@ -571,42 +502,27 @@ export class BudgetsService {
     }
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
-    const clientEmail =
-      typedProposal.profiles?.email || typedProposal.guest_email || '';
-    const clientName =
-      typedProposal.profiles?.full_name ||
-      typedProposal.guest_name ||
-      'Cliente';
+    const clientEmail = typedProposal.profiles?.email || typedProposal.guest_email || '';
+    const clientName = typedProposal.profiles?.full_name || typedProposal.guest_name || 'Cliente';
 
     const budgetRef = proposalId.slice(0, 8).toUpperCase();
     if (status === 'accepted') {
       this.notificationsService
         .sendBudgetAccepted(clientEmail, clientName, budgetRef)
-        .catch((err: Error) =>
-          this.logger.error(`Fallo al notificar aceptación: ${err.message}`),
-        );
+        .catch((err: Error) => this.logger.error(`Fallo al notificar aceptación: ${err.message}`));
     } else if (status === 'rejected') {
       this.notificationsService
         .sendBudgetRejected(clientEmail, clientName, budgetRef)
-        .catch((err: Error) =>
-          this.logger.error(`Fallo al notificar rechazo: ${err.message}`),
-        );
+        .catch((err: Error) => this.logger.error(`Fallo al notificar rechazo: ${err.message}`));
     }
 
     await this.notificationsService
       .sendAdminNotification(
         `El cliente ${clientName} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${typedProposal.title}`,
       )
-      .catch((err: Error) =>
-        this.logger.error(`Fallo al notificar admin: ${err.message}`),
-      );
+      .catch((err: Error) => this.logger.error(`Fallo al notificar admin: ${err.message}`));
 
-    await this.auditService.log(
-      userId,
-      `budget_${status}`,
-      'design_proposals',
-      proposalId,
-    );
+    await this.auditService.log(userId, `budget_${status}`, 'design_proposals', proposalId);
 
     // If accepted and has a final price, create a Stripe PaymentIntent for payment
     if (
@@ -647,30 +563,21 @@ export class BudgetsService {
     }
 
     const statusMessages: Record<string, string> = {
-      accepted:
-        '¡Presupuesto aceptado! Marta se pondrá en contacto con vos pronto.',
-      rejected:
-        'Presupuesto rechazado. Estamos disponibles para cualquier consulta.',
+      accepted: '¡Presupuesto aceptado! Marta se pondrá en contacto con vos pronto.',
+      rejected: 'Presupuesto rechazado. Estamos disponibles para cualquier consulta.',
     };
     return {
-      message:
-        statusMessages[status] ??
-        `Estado del presupuesto actualizado a ${status}`,
+      message: statusMessages[status] ?? `Estado del presupuesto actualizado a ${status}`,
     };
   }
 
   async deleteBudget(id: string): Promise<void> {
     const client = this.supabaseService.getAdminClient();
-    const { error } = await client
-      .from('design_proposals')
-      .delete()
-      .eq('id', id);
+    const { error } = await client.from('design_proposals').delete().eq('id', id);
 
     if (error) {
       this.logger.error(`Error deleting budget ${id}: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al eliminar el presupuesto.',
-      );
+      throw new InternalServerErrorException('Error al eliminar el presupuesto.');
     }
   }
 
@@ -683,9 +590,7 @@ export class BudgetsService {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    let countQuery = client
-      .from('design_proposals')
-      .select('id', { count: 'exact', head: true });
+    let countQuery = client.from('design_proposals').select('id', { count: 'exact', head: true });
 
     if (pagination.status) {
       countQuery = countQuery.eq('status', pagination.status);
@@ -721,9 +626,7 @@ export class BudgetsService {
 
     if (error) {
       this.logger.error(`Error listing budgets: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar los presupuestos. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar los presupuestos. Intentá de nuevo.');
     }
 
     const total = count ?? 0;
@@ -756,15 +659,12 @@ export class BudgetsService {
     if (productId) insertData.product_id = productId;
     if (designFileUrl) insertData.design_file_url = designFileUrl;
     if (phone) insertData.phone = phone;
-    if (imagesUrls && imagesUrls.length > 0)
-      insertData.images_urls = imagesUrls;
+    if (imagesUrls && imagesUrls.length > 0) insertData.images_urls = imagesUrls;
 
     // Si hay preferencias de diseño, las guardamos en proposed_details para el admin
     const proposedDetails: Record<string, unknown> = {};
-    if (designPreferences)
-      proposedDetails['designPreferences'] = designPreferences;
-    if (designPreference)
-      proposedDetails['designPreference'] = designPreference;
+    if (designPreferences) proposedDetails['designPreferences'] = designPreferences;
+    if (designPreference) proposedDetails['designPreference'] = designPreference;
     if (eventDate) proposedDetails['eventDate'] = eventDate;
     if (Object.keys(proposedDetails).length > 0) {
       insertData.proposed_details = proposedDetails;
@@ -799,12 +699,7 @@ export class BudgetsService {
         .then((pdfUrl) =>
           Promise.all([
             this.notificationsService
-              .sendBudgetRequestConfirmation(
-                clientEmail,
-                clientName,
-                title,
-                pdfUrl,
-              )
+              .sendBudgetRequestConfirmation(clientEmail, clientName, title, pdfUrl)
               .catch((err: Error) =>
                 this.logger.error(`Error enviando auto-reply: ${err.message}`),
               ),
@@ -825,9 +720,7 @@ export class BudgetsService {
     return sanitizeBudget(data as unknown as DbDesignProposal);
   }
 
-  async createGuestProposal(
-    dto: RequestGuestBudgetDto,
-  ): Promise<SanitizedBudget> {
+  async createGuestProposal(dto: RequestGuestBudgetDto): Promise<SanitizedBudget> {
     const client = this.supabaseService.getAdminClient();
 
     const insertData: Partial<DbDesignProposal> = {
@@ -868,23 +761,14 @@ export class BudgetsService {
         .then((pdfUrl) =>
           Promise.all([
             this.notificationsService
-              .sendBudgetRequestConfirmation(
-                dto.guestEmail,
-                dto.guestName,
-                dto.title,
-                pdfUrl,
-              )
+              .sendBudgetRequestConfirmation(dto.guestEmail, dto.guestName, dto.title, pdfUrl)
               .catch((err: Error) =>
-                this.logger.error(
-                  `Error enviando email a guest: ${err.message}`,
-                ),
+                this.logger.error(`Error enviando email a guest: ${err.message}`),
               ),
             this.notificationsService
               .sendAdminNewRequest(dto.guestName, pdfUrl || '')
               .catch((err: Error) =>
-                this.logger.error(
-                  `Error enviando aviso admin (guest): ${err.message}`,
-                ),
+                this.logger.error(`Error enviando aviso admin (guest): ${err.message}`),
               ),
           ]),
         )
@@ -932,7 +816,7 @@ export class BudgetsService {
       .single();
 
     if (fetchError || !proposal) {
-      throw new NotFoundException('No se encontró el presupuesto solicitado');
+      throw new NotFoundException(Messages.Budgets.NOT_FOUND);
     }
 
     const typedProposal = proposal as unknown as ProposalWithProfile;
@@ -946,14 +830,9 @@ export class BudgetsService {
     let parsedProposedDetails: Record<string, unknown> | undefined;
     if (dto.proposedDetails) {
       try {
-        parsedProposedDetails = JSON.parse(dto.proposedDetails) as Record<
-          string,
-          unknown
-        >;
+        parsedProposedDetails = JSON.parse(dto.proposedDetails) as Record<string, unknown>;
       } catch {
-        throw new BadRequestException(
-          'proposedDetails debe ser un JSON válido',
-        );
+        throw new BadRequestException('proposedDetails debe ser un JSON válido');
       }
     }
 
@@ -968,14 +847,11 @@ export class BudgetsService {
 
     if (uploadError) {
       this.logger.error(`Admin PDF upload error: ${uploadError.message}`);
-      throw new InternalServerErrorException(
-        'Error al subir el archivo PDF. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al subir el archivo PDF. Intentá de nuevo.');
     }
 
     // 2) Merge proposed_details with existing row.
-    const currentDetails =
-      (typedProposal.proposed_details as Record<string, unknown> | null) ?? {};
+    const currentDetails = (typedProposal.proposed_details as Record<string, unknown> | null) ?? {};
     const mergedDetails: Record<string, unknown> = {
       ...currentDetails,
       ...(parsedProposedDetails ?? {}),
@@ -995,8 +871,7 @@ export class BudgetsService {
     // If the budget is guest-based and client contact info was provided, persist it.
     const isGuestBased = !typedProposal.user_id;
     if (isGuestBased) {
-      if (dto.clientEmail !== undefined)
-        updateData.guest_email = dto.clientEmail;
+      if (dto.clientEmail !== undefined) updateData.guest_email = dto.clientEmail;
       if (dto.clientName !== undefined) updateData.guest_name = dto.clientName;
     }
     if (dto.clientPhone !== undefined) {
@@ -1009,9 +884,7 @@ export class BudgetsService {
       .eq('id', proposalId);
 
     if (updateError) {
-      this.logger.error(
-        `Error updating proposal after admin PDF upload: ${updateError.message}`,
-      );
+      this.logger.error(`Error updating proposal after admin PDF upload: ${updateError.message}`);
       throw new InternalServerErrorException(
         'No se pudo guardar la respuesta del presupuesto. Intentá de nuevo.',
       );
@@ -1022,19 +895,12 @@ export class BudgetsService {
 
     // 4) Send email to client. Email failure must NOT block the response.
     const clientEmail =
-      dto.clientEmail ||
-      typedProposal.profiles?.email ||
-      typedProposal.guest_email ||
-      '';
+      dto.clientEmail || typedProposal.profiles?.email || typedProposal.guest_email || '';
     const clientName =
-      dto.clientName ||
-      typedProposal.profiles?.full_name ||
-      typedProposal.guest_name ||
-      'Cliente';
+      dto.clientName || typedProposal.profiles?.full_name || typedProposal.guest_name || 'Cliente';
 
     if (clientEmail) {
-      const frontendUrl =
-        process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+      const frontendUrl = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
       const profileLink = `${frontendUrl}/profile`;
       const bodyHtml = `
         <p>Hola ${clientName},</p>
@@ -1053,9 +919,7 @@ export class BudgetsService {
           new Uint8Array(file.buffer),
         )
         .catch((err: Error) =>
-          this.logger.error(
-            `Fallo al notificar cliente con PDF admin: ${err.message}`,
-          ),
+          this.logger.error(`Fallo al notificar cliente con PDF admin: ${err.message}`),
         );
 
       // Simple fallback admin notification for observability.
@@ -1102,19 +966,17 @@ export class BudgetsService {
       .single();
 
     if (fetchError || !proposal) {
-      throw new NotFoundException('No se encontró el presupuesto solicitado');
+      throw new NotFoundException(Messages.Budgets.NOT_FOUND);
     }
 
     const typed = proposal as unknown as ProposalWithProfile;
 
     if (!typed.user_id) {
-      throw new ForbiddenException(
-        'Los presupuestos de invitado no pueden solicitar revisiones',
-      );
+      throw new ForbiddenException('Los presupuestos de invitado no pueden solicitar revisiones');
     }
 
     if (typed.user_id !== userId) {
-      throw new ForbiddenException('No tenés permisos sobre este presupuesto');
+      throw new ForbiddenException(Messages.Budgets.NO_PERMISSIONS);
     }
 
     const now = new Date().toISOString();
@@ -1130,22 +992,17 @@ export class BudgetsService {
       this.logger.error(
         `Error requesting revision for budget ${proposalId}: ${updateError.message}`,
       );
-      throw new InternalServerErrorException(
-        'No se pudo solicitar la revisión. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('No se pudo solicitar la revisión. Intentá de nuevo.');
     }
 
-    const clientName =
-      typed.profiles?.full_name || typed.guest_name || 'Cliente';
+    const clientName = typed.profiles?.full_name || typed.guest_name || 'Cliente';
     const adminEmail = process.env['ADMIN_EMAIL'] ?? 'hello@martasubliarte.com';
 
     this.notificationsService
       .sendAdminNotification(
         `El cliente ${clientName} ha solicitado una revisión del presupuesto "${typed.title}" (ref ${proposalId.slice(0, 8).toUpperCase()}). Motivo: ${reason ?? 'no especificado'}. Contacto admin: ${adminEmail}`,
       )
-      .catch((err: Error) =>
-        this.logger.error(`Fallo al notificar admin: ${err.message}`),
-      );
+      .catch((err: Error) => this.logger.error(`Fallo al notificar admin: ${err.message}`));
 
     await this.auditService.log(
       userId,
@@ -1169,17 +1026,13 @@ export class BudgetsService {
           const fileName = `quote-ref_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
           const filePath = `quote-images/${fileName}`;
 
-          const { error } = await client.storage
-            .from('budgets')
-            .upload(filePath, file.buffer, {
-              contentType: file.mimetype,
-              upsert: false,
-            });
+          const { error } = await client.storage.from('budgets').upload(filePath, file.buffer, {
+            contentType: file.mimetype,
+            upsert: false,
+          });
 
           if (error) {
-            this.logger.error(
-              `Error subiendo imagen de referencia: ${error.message}`,
-            );
+            this.logger.error(`Error subiendo imagen de referencia: ${error.message}`);
             throw new InternalServerErrorException(
               'Error al subir la imagen. Verificá que sea un archivo válido e intentá de nuevo.',
             );
@@ -1194,9 +1047,7 @@ export class BudgetsService {
       return urls;
     } catch (err) {
       if (err instanceof InternalServerErrorException) throw err;
-      throw new InternalServerErrorException(
-        'Error al subir las imágenes de referencia',
-      );
+      throw new InternalServerErrorException('Error al subir las imágenes de referencia');
     }
   }
 
@@ -1221,9 +1072,7 @@ export class BudgetsService {
     const filePath = proposal.admin_pdf_url ?? proposal.budget_url;
 
     if (!filePath) {
-      throw new NotFoundException(
-        `El presupuesto ${proposalId} no tiene PDF asociado`,
-      );
+      throw new NotFoundException(`El presupuesto ${proposalId} no tiene PDF asociado`);
     }
 
     // 10 years in seconds — effectively permanent for admin access
@@ -1236,18 +1085,13 @@ export class BudgetsService {
    * @param filePath - Storage path (e.g. 'budget-pdfs/admin/xxx.pdf')
    * @param expiresIn - Expiry in seconds (default: 7 days = 604800)
    */
-  private async generateSignedUrl(
-    filePath: string,
-    expiresIn = 604800,
-  ): Promise<string> {
+  private async generateSignedUrl(filePath: string, expiresIn = 604800): Promise<string> {
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client.storage
       .from('budgets')
       .createSignedUrl(filePath, expiresIn);
     if (error || !data?.signedUrl) {
-      this.logger.error(
-        `Failed to generate signed URL for ${filePath}: ${error?.message}`,
-      );
+      this.logger.error(`Failed to generate signed URL for ${filePath}: ${error?.message}`);
       throw new InternalServerErrorException('Error al generar URL del PDF');
     }
     return data.signedUrl;

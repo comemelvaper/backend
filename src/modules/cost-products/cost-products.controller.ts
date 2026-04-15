@@ -1,18 +1,6 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import {
-  CostProductResponse,
-  CostProductsService,
-} from './cost-products.service';
+import { CostProductResponse, CostProductsService } from './cost-products.service';
 import { CreateCostProductDto } from './dto/create-cost-product.dto';
 import { UpdateCostProductDto } from './dto/update-cost-product.dto';
 import { AdminGuard, SupabaseAuthGuard } from '../auth/guards/auth.guard';
@@ -47,9 +35,7 @@ export class CostProductsController {
   @Post()
   @ApiOperation({ summary: 'Crear producto de la calculadora (admin)' })
   @ApiResponse({ status: 201, description: 'Producto creado' })
-  async create(
-    @Body() dto: CreateCostProductDto,
-  ): Promise<CostProductResponse> {
+  async create(@Body() dto: CreateCostProductDto): Promise<CostProductResponse> {
     return this.costProductsService.create(dto);
   }
 

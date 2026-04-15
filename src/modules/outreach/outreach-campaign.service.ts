@@ -13,11 +13,7 @@ import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { LaunchCampaignDto } from './dto/outreach.dto';
 import type { OutreachFilterDto } from './dto/outreach-filter.dto';
-import type {
-  OutreachCompany,
-  OutreachCampaign,
-  CampaignLogEvent,
-} from './outreach.service';
+import type { OutreachCompany, OutreachCampaign, CampaignLogEvent } from './outreach.service';
 import { OutreachCompaniesService } from './outreach-companies.service';
 
 @Injectable()
@@ -38,9 +34,7 @@ export class OutreachCampaignService {
     this.resend = new Resend(this.config.get<string>('RESEND_API_KEY', ''));
   }
 
-  async getCampaigns(
-    filter: OutreachFilterDto = {},
-  ): Promise<PaginatedResponse<OutreachCampaign>> {
+  async getCampaigns(filter: OutreachFilterDto = {}): Promise<PaginatedResponse<OutreachCampaign>> {
     const page = filter.page ?? 1;
     const limit = filter.limit ?? 20;
     const from = (page - 1) * limit;
@@ -71,9 +65,7 @@ export class OutreachCampaignService {
     const { data, error } = await this.supabase
       .getAdminClient()
       .from('outreach_campaign_logs')
-      .select(
-        'id, campaign_id, company_id, level, message, created_at, outreach_companies(name)',
-      )
+      .select('id, campaign_id, company_id, level, message, created_at, outreach_companies(name)')
       .eq('campaign_id', campaignId)
       .order('created_at', { ascending: true });
 
@@ -128,9 +120,7 @@ export class OutreachCampaignService {
     const targets = (companies ?? []) as OutreachCompany[];
 
     if (!targets.length) {
-      throw new NotFoundException(
-        'No hay empresas pendientes con email para contactar',
-      );
+      throw new NotFoundException('No hay empresas pendientes con email para contactar');
     }
 
     // 2. Create campaign record
@@ -149,8 +139,7 @@ export class OutreachCampaignService {
       )
       .single();
 
-    if (campaignErr)
-      throw new InternalServerErrorException(campaignErr.message);
+    if (campaignErr) throw new InternalServerErrorException(campaignErr.message);
 
     const result = campaign as OutreachCampaign;
 
@@ -196,10 +185,7 @@ export class OutreachCampaignService {
         });
     };
 
-    await emit(
-      'info',
-      `Campaña iniciada. ${companies.length} empresas en la lista.`,
-    );
+    await emit('info', `Campaña iniciada. ${companies.length} empresas en la lista.`);
 
     for (const company of companies) {
       try {
@@ -231,8 +217,7 @@ export class OutreachCampaignService {
         await new Promise((r) => setTimeout(r, 1500));
       } catch (err: unknown) {
         failed++;
-        const message =
-          err instanceof Error ? err.message : 'Error desconocido';
+        const message = err instanceof Error ? err.message : 'Error desconocido';
         await emit('error', `Error al enviar: ${message}`, company);
       }
     }
@@ -249,18 +234,13 @@ export class OutreachCampaignService {
       })
       .eq('id', campaignId);
 
-    await emit(
-      'info',
-      `Campaña completada. ✅ ${sent} enviados, ❌ ${failed} fallidos.`,
-    );
+    await emit('info', `Campaña completada. ✅ ${sent} enviados, ❌ ${failed} fallidos.`);
 
     stream.complete();
     this.logStreams.delete(campaignId);
   }
 
-  private async generatePersonalizedEmail(
-    company: OutreachCompany,
-  ): Promise<string> {
+  private async generatePersonalizedEmail(company: OutreachCompany): Promise<string> {
     const prompt = `Eres la asistente de Marta, una artesana española que hace productos personalizados a mano con técnicas de sublimación y serigrafía. Marta es una persona humilde, trabajadora y con mucho encanto personal.
 
 Escribe un email de presentación y colaboración BREVE (máx 150 palabras en el cuerpo) para esta empresa:
@@ -319,9 +299,7 @@ Devuelve SOLO el HTML del email (body), sin explicaciones. Usa estilos inline si
   async dailyScrape(): Promise<void> {
     const braveKey = this.config.get<string>('BRAVE_SEARCH_API_KEY', '');
     if (!braveKey) {
-      this.logger.debug(
-        'BRAVE_SEARCH_API_KEY not configured — outreach scrape disabled',
-      );
+      this.logger.debug('BRAVE_SEARCH_API_KEY not configured — outreach scrape disabled');
       return;
     }
 
@@ -341,9 +319,7 @@ Devuelve SOLO el HTML del email (body), sin explicaciones. Usa estilos inline si
         const added = await this.scrapeQuery(query, braveKey);
         totalNew += added;
       } catch (err: unknown) {
-        this.logger.error(
-          `Scrape query failed: ${err instanceof Error ? err.message : 'unknown'}`,
-        );
+        this.logger.error(`Scrape query failed: ${err instanceof Error ? err.message : 'unknown'}`);
       }
     }
 
@@ -396,10 +372,7 @@ Devuelve SOLO el HTML del email (body), sin explicaciones. Usa estilos inline si
     url: string,
     title: string,
     snippet: string,
-  ): Promise<Omit<
-    OutreachCompany,
-    'id' | 'status' | 'notes' | 'created_at'
-  > | null> {
+  ): Promise<Omit<OutreachCompany, 'id' | 'status' | 'notes' | 'created_at'> | null> {
     let pageContent = '';
     try {
       const pageRes = await fetch(url, {
@@ -456,10 +429,7 @@ REGLAS:
     try {
       const jsonStr = text.text.match(/\{[\s\S]+\}/)?.[0];
       if (!jsonStr) return null;
-      return JSON.parse(jsonStr) as Omit<
-        OutreachCompany,
-        'id' | 'status' | 'notes' | 'created_at'
-      >;
+      return JSON.parse(jsonStr) as Omit<OutreachCompany, 'id' | 'status' | 'notes' | 'created_at'>;
     } catch {
       return null;
     }

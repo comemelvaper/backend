@@ -33,10 +33,7 @@ export class WishlistService {
     return (data as WishlistItem[]) ?? [];
   }
 
-  async addToWishlist(
-    userId: string,
-    productId: string,
-  ): Promise<WishlistItem> {
+  async addToWishlist(userId: string, productId: string): Promise<WishlistItem> {
     const client = this.supabaseService.getAdminClient();
 
     // Check if already in wishlist
@@ -59,9 +56,7 @@ export class WishlistService {
 
     if (error) throw new InternalServerErrorException(error.message);
 
-    this.logger.log(
-      `Wishlist item added: userId=${userId}, productId=${productId}`,
-    );
+    this.logger.log(`Wishlist item added: userId=${userId}, productId=${productId}`);
     return data as WishlistItem;
   }
 
@@ -87,8 +82,6 @@ export class WishlistService {
 
     if (error) throw new InternalServerErrorException(error.message);
 
-    this.logger.log(
-      `Wishlist item removed: userId=${userId}, productId=${productId}`,
-    );
+    this.logger.log(`Wishlist item removed: userId=${userId}, productId=${productId}`);
   }
 }

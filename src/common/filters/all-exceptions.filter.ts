@@ -1,10 +1,4 @@
-import {
-  ExceptionFilter,
-  Catch,
-  HttpException,
-  HttpStatus,
-  Logger,
-} from '@nestjs/common';
+import { ExceptionFilter, Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { SentryExceptionCaptured } from '@sentry/nestjs';
@@ -31,14 +25,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const rawResponse =
-      exception instanceof HttpException
-        ? exception.getResponse()
-        : 'Internal Server Error';
+      exception instanceof HttpException ? exception.getResponse() : 'Internal Server Error';
 
     // 5xx → ERROR (real failures that need attention)
     // 4xx → DEBUG (expected client errors — 401 on /auth/session is normal for anonymous users)
@@ -63,11 +53,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
   }
 
-  private getHumanMessage(
-    exception: unknown,
-    defaultMessage: unknown,
-    status: number,
-  ): string {
+  private getHumanMessage(exception: unknown, defaultMessage: unknown, status: number): string {
     // Handle ValidationPipe array messages (class-validator)
     if (typeof defaultMessage === 'object' && defaultMessage !== null) {
       const resp = defaultMessage as HttpExceptionResponse;
@@ -80,9 +66,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const msg =
-      typeof defaultMessage === 'string'
-        ? defaultMessage
-        : this.getStatusFallback(status);
+      typeof defaultMessage === 'string' ? defaultMessage : this.getStatusFallback(status);
 
     if (exception && typeof exception === 'object' && 'message' in exception) {
       const err = exception as { message: string };
@@ -93,20 +77,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
             return 'No se puede eliminar esta categoría porque tiene productos asociados. Reasigná o eliminá los productos primero.';
           return 'La categoría especificada no existe.';
         }
-        if (err.message.includes('product_id'))
-          return 'El producto referenciado no existe.';
+        if (err.message.includes('product_id')) return 'El producto referenciado no existe.';
         return 'Error de integridad: un recurso relacionado no fue encontrado.';
       }
 
-      if (
-        err.message.includes('duplicate key value violates unique constraint')
-      ) {
+      if (err.message.includes('duplicate key value violates unique constraint')) {
         if (err.message.includes('slug'))
           return 'Ya existe un producto con un nombre similar. Usá un nombre diferente.';
-        if (err.message.includes('email'))
-          return 'Este correo electrónico ya está registrado.';
-        if (err.message.includes('code'))
-          return 'Ya existe un cupón con ese código.';
+        if (err.message.includes('email')) return 'Este correo electrónico ya está registrado.';
+        if (err.message.includes('code')) return 'Ya existe un cupón con ese código.';
         return 'Ya existe un registro con estos datos.';
       }
 
@@ -142,10 +121,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     // For 500 errors, never return raw technical messages
-    if (
-      status === HttpStatus.INTERNAL_SERVER_ERROR &&
-      this.looksInternal(msg)
-    ) {
+    if (status === HttpStatus.INTERNAL_SERVER_ERROR && this.looksInternal(msg)) {
       return 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.';
     }
 

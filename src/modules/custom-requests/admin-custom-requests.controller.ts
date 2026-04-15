@@ -15,10 +15,7 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
 import { CustomRequestsService } from './custom-requests.service';
 import { RespondCustomRequestDto } from './dto/respond-custom-request.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type { DbCustomRequest } from '../../common/interfaces/database.interfaces';
 
 interface AuthenticatedRequest {

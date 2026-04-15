@@ -8,10 +8,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 
 interface CacheEntry<T> {
   data: T;
@@ -55,9 +52,7 @@ export class PortfolioService {
 
     if (error) {
       this.logger.error(`Error fetching portfolio: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar el portfolio. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar el portfolio. Intentá de nuevo.');
     }
 
     const result = (data ?? []) as DbPortfolioItem[];
@@ -71,9 +66,7 @@ export class PortfolioService {
   /**
    * Admin: all items, paginated.
    */
-  async findAll(
-    pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbPortfolioItem>> {
+  async findAll(pagination: PaginationDto): Promise<PaginatedResponse<DbPortfolioItem>> {
     const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
@@ -92,9 +85,7 @@ export class PortfolioService {
 
     if (error) {
       this.logger.error(`Error fetching portfolio: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar el portfolio. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar el portfolio. Intentá de nuevo.');
     }
 
     const total = count ?? 0;
@@ -160,10 +151,7 @@ export class PortfolioService {
   /**
    * Admin: update portfolio item.
    */
-  async update(
-    id: string,
-    item: Partial<DbPortfolioItem>,
-  ): Promise<DbPortfolioItem> {
+  async update(id: string, item: Partial<DbPortfolioItem>): Promise<DbPortfolioItem> {
     const client = this.supabaseService.getAdminClient();
     const { data, error } = await client
       .from('portfolio_items')
@@ -178,8 +166,7 @@ export class PortfolioService {
         'Error al actualizar el elemento del portfolio. Intentá de nuevo.',
       );
     }
-    if (!data)
-      throw new NotFoundException('El elemento del portfolio no existe');
+    if (!data) throw new NotFoundException('El elemento del portfolio no existe');
     this.invalidateCache();
     this.eventEmitter.emit('portfolio.mutated', {
       action: 'update',
@@ -193,10 +180,7 @@ export class PortfolioService {
    */
   async remove(id: string): Promise<void> {
     const client = this.supabaseService.getAdminClient();
-    const { error } = await client
-      .from('portfolio_items')
-      .delete()
-      .eq('id', id);
+    const { error } = await client.from('portfolio_items').delete().eq('id', id);
     if (error) {
       this.logger.error(`Error deleting portfolio item: ${error.message}`);
       throw new InternalServerErrorException(
@@ -208,12 +192,7 @@ export class PortfolioService {
   }
 
   /** Patterns that identify transient Instagram/Facebook CDN URLs */
-  private readonly CDN_URL_PATTERNS = [
-    'cdninstagram',
-    'scontent-',
-    'scontent.',
-    'fbcdn.net',
-  ];
+  private readonly CDN_URL_PATTERNS = ['cdninstagram', 'scontent-', 'scontent.', 'fbcdn.net'];
 
   private isCdnUrl(url: string): boolean {
     return this.CDN_URL_PATTERNS.some((pattern) => url.includes(pattern));
@@ -241,18 +220,14 @@ export class PortfolioService {
     fromSync = false,
   ): Promise<number> {
     if (!items || items.length === 0) {
-      this.logger.warn(
-        '[saveSyncedItems] Called with 0 items — nothing to save.',
-      );
+      this.logger.warn('[saveSyncedItems] Called with 0 items — nothing to save.');
       return 0;
     }
 
     const client = this.supabaseService.getAdminClient();
     const source = items[0]?.source ?? 'unknown';
 
-    this.logger.log(
-      `[saveSyncedItems] Received ${items.length} items from source="${source}".`,
-    );
+    this.logger.log(`[saveSyncedItems] Received ${items.length} items from source="${source}".`);
 
     // ── CDN guard ─────────────────────────────────────────────────────────────
     const guardedItems = items.filter((item) => {
@@ -289,18 +264,14 @@ export class PortfolioService {
       (existingRows ?? []).map((r: { image_url: string }) => r.image_url),
     );
 
-    const newItems = guardedItems.filter(
-      (item) => !existingUrls.has(item.image_url),
-    );
+    const newItems = guardedItems.filter((item) => !existingUrls.has(item.image_url));
 
     this.logger.log(
       `[saveSyncedItems] Deduplication: ${existingUrls.size} already in DB, ${newItems.length} new items to insert.`,
     );
 
     if (newItems.length === 0) {
-      this.logger.log(
-        '[saveSyncedItems] All items already exist — nothing to insert.',
-      );
+      this.logger.log('[saveSyncedItems] All items already exist — nothing to insert.');
       return 0;
     }
 

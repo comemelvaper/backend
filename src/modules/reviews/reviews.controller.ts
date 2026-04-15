@@ -39,9 +39,7 @@ export class ReviewsController {
     summary: 'Obtener reseñas aprobadas de un producto (público)',
   })
   @ApiResponse({ status: 200, description: 'Lista de reseñas del producto' })
-  async getProductReviews(
-    @Param('productId') productId: string,
-  ): Promise<ProductReview[]> {
+  async getProductReviews(@Param('productId') productId: string): Promise<ProductReview[]> {
     return this.reviewsService.getReviewsByProduct(productId);
   }
 
@@ -53,9 +51,7 @@ export class ReviewsController {
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Obtener mis reseñas' })
   @ApiResponse({ status: 200, description: 'Reseñas del usuario autenticado' })
-  async getMyReviews(
-    @Req() req: AuthenticatedRequest,
-  ): Promise<ProductReview[]> {
+  async getMyReviews(@Req() req: AuthenticatedRequest): Promise<ProductReview[]> {
     return this.reviewsService.getMyReviews(req.user.id);
   }
 
@@ -122,9 +118,7 @@ export class AdminReviewsController {
   @Put(':id/approve')
   @ApiOperation({ summary: '[Admin] Aprobar una reseña' })
   @ApiResponse({ status: 200, description: 'Reseña aprobada' })
-  async approveReview(
-    @Param('id') id: string,
-  ): Promise<ProductReview & { message: string }> {
+  async approveReview(@Param('id') id: string): Promise<ProductReview & { message: string }> {
     const review = await this.reviewsService.approveReview(id);
     return { ...review, message: 'Reseña aprobada y publicada' };
   }

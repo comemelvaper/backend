@@ -57,9 +57,7 @@ export class OutreachService {
 
   // ─── Companies ───────────────────────────────────────────────────────────
 
-  getCompanies(
-    filter: OutreachFilterDto = {},
-  ): Promise<PaginatedResponse<OutreachCompany>> {
+  getCompanies(filter: OutreachFilterDto = {}): Promise<PaginatedResponse<OutreachCompany>> {
     return this.companies.getCompanies(filter);
   }
 
@@ -73,9 +71,7 @@ export class OutreachService {
 
   // ─── Campaigns ───────────────────────────────────────────────────────────
 
-  getCampaigns(
-    filter: OutreachFilterDto = {},
-  ): Promise<PaginatedResponse<OutreachCampaign>> {
+  getCampaigns(filter: OutreachFilterDto = {}): Promise<PaginatedResponse<OutreachCampaign>> {
     return this.campaigns.getCampaigns(filter);
   }
 

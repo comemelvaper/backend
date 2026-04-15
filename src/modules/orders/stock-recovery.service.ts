@@ -21,9 +21,7 @@ export class StockRecoveryService {
   async handleStockRecovery(): Promise<void> {
     const adminClient = this.supabaseService.getAdminClient();
     const thresholdDate = new Date();
-    thresholdDate.setHours(
-      thresholdDate.getHours() - this.ABANDONED_THRESHOLD_HOURS,
-    );
+    thresholdDate.setHours(thresholdDate.getHours() - this.ABANDONED_THRESHOLD_HOURS);
 
     this.logger.log(
       `Iniciando recuperación de stock para pedidos abandonados antes de: ${thresholdDate.toISOString()}`,
@@ -37,9 +35,7 @@ export class StockRecoveryService {
       .lt('created_at', thresholdDate.toISOString());
 
     if (fetchError) {
-      this.logger.error(
-        `Error recuperando pedidos abandonados: ${fetchError.message}`,
-      );
+      this.logger.error(`Error recuperando pedidos abandonados: ${fetchError.message}`);
       return;
     }
 
@@ -48,9 +44,7 @@ export class StockRecoveryService {
       return;
     }
 
-    this.logger.log(
-      `Procesando ${abandonedOrders.length} pedidos abandonados...`,
-    );
+    this.logger.log(`Procesando ${abandonedOrders.length} pedidos abandonados...`);
 
     for (const order of abandonedOrders) {
       try {
@@ -76,9 +70,7 @@ export class StockRecoveryService {
       .eq('order_id', orderId);
 
     if (itemsError || !items) {
-      throw new Error(
-        `Error obteniendo items para pedido ${orderId}: ${itemsError?.message}`,
-      );
+      throw new Error(`Error obteniendo items para pedido ${orderId}: ${itemsError?.message}`);
     }
 
     // 2. Ejecutar increment_stock para cada item atómicamente
@@ -98,9 +90,7 @@ export class StockRecoveryService {
       .eq('id', orderId);
 
     if (updateError) {
-      throw new Error(
-        `Error cancelando pedido ${orderId}: ${updateError.message}`,
-      );
+      throw new Error(`Error cancelando pedido ${orderId}: ${updateError.message}`);
     }
 
     // 4. Auditoría
@@ -113,8 +103,6 @@ export class StockRecoveryService {
       { status: 'cancelled', recovered_items: items.length },
     );
 
-    this.logger.log(
-      `Stock recuperado y pedido ${orderId} cancelado por inactividad.`,
-    );
+    this.logger.log(`Stock recuperado y pedido ${orderId} cancelado por inactividad.`);
   }
 }

@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  LoggerService as NestLoggerService,
-  Scope,
-} from '@nestjs/common';
+import { Injectable, LoggerService as NestLoggerService, Scope } from '@nestjs/common';
 import { CORRELATION_ID_HEADER } from '../middleware/correlation-id.middleware';
 import type { Request } from 'express';
 
@@ -72,11 +68,7 @@ export class StructuredLoggerService implements NestLoggerService {
     // Delegated to NestJS default log level configuration
   }
 
-  private writeLog(
-    level: string,
-    message: string,
-    optionalParams: unknown[],
-  ): void {
+  private writeLog(level: string, message: string, optionalParams: unknown[]): void {
     const context =
       typeof optionalParams[optionalParams.length - 1] === 'string'
         ? (optionalParams.pop() as string)
@@ -91,8 +83,7 @@ export class StructuredLoggerService implements NestLoggerService {
     };
 
     if (optionalParams.length > 0) {
-      entry.meta =
-        optionalParams.length === 1 ? optionalParams[0] : optionalParams;
+      entry.meta = optionalParams.length === 1 ? optionalParams[0] : optionalParams;
     }
 
     if (this.isProduction) {
@@ -114,9 +105,7 @@ export class StructuredLoggerService implements NestLoggerService {
   private writeHuman(level: string, entry: StructuredLog): void {
     const tag = level.toUpperCase().padEnd(7);
     const ctx = entry.context ? `[${entry.context}]` : '';
-    const cid = entry.correlationId
-      ? ` (cid:${entry.correlationId.slice(0, 8)})`
-      : '';
+    const cid = entry.correlationId ? ` (cid:${entry.correlationId.slice(0, 8)})` : '';
     const meta = entry.meta ? ` ${JSON.stringify(entry.meta)}` : '';
     const line = `${entry.timestamp} ${tag} ${ctx}${cid} ${entry.message}${meta}`;
 

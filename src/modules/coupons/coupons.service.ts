@@ -107,8 +107,7 @@ export class CouponsService {
       .maybeSingle();
 
     if (error) throw new InternalServerErrorException(error.message);
-    if (!data)
-      throw new NotFoundException(`El código de cupón '${code}' no existe`);
+    if (!data) throw new NotFoundException(`El código de cupón '${code}' no existe`);
     return data as DbCoupon;
   }
 
@@ -120,9 +119,7 @@ export class CouponsService {
     const coupon = await this.findByCode(code);
 
     if (!coupon.active) {
-      throw new BadRequestException(
-        `El código de cupón '${code}' no está activo`,
-      );
+      throw new BadRequestException(`El código de cupón '${code}' no está activo`);
     }
 
     // Check expiry
@@ -135,10 +132,7 @@ export class CouponsService {
     }
 
     // Check max uses
-    if (
-      coupon.max_uses !== null &&
-      (coupon.current_uses ?? 0) >= coupon.max_uses
-    ) {
+    if (coupon.max_uses !== null && (coupon.current_uses ?? 0) >= coupon.max_uses) {
       throw new BadRequestException('Este cupón ya alcanzó su límite de usos');
     }
 
@@ -170,10 +164,7 @@ export class CouponsService {
     return data as DbCoupon;
   }
 
-  async update(
-    id: string,
-    updateCouponDto: UpdateCouponDto,
-  ): Promise<DbCoupon> {
+  async update(id: string, updateCouponDto: UpdateCouponDto): Promise<DbCoupon> {
     const admin = this.supabaseService.getAdminClient();
     const { data, error } = await admin
       .from('coupons')

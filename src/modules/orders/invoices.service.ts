@@ -24,10 +24,7 @@ export class InvoicesService {
    * Genera una factura en PDF incluyendo miniaturas de productos.
    * SOLID: Responsabilidad de generación documental.
    */
-  async generateAndUploadInvoice(
-    order: InvoiceOrder,
-    items: InvoiceItem[],
-  ): Promise<string> {
+  async generateAndUploadInvoice(order: InvoiceOrder, items: InvoiceItem[]): Promise<string> {
     const doc = new jsPDF();
     const client = this.supabaseService.getAdminClient();
 
@@ -57,9 +54,7 @@ export class InvoicesService {
           doc.setFontSize(8);
           doc.text('IMG', 24, y + 4);
         } catch {
-          this.logger.warn(
-            `No se pudo cargar la imagen para el item ${item.name}`,
-          );
+          this.logger.warn(`No se pudo cargar la imagen para el item ${item.name}`);
         }
       }
 

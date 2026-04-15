@@ -16,10 +16,7 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
 import { ConversationsService } from './conversations.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type {
   DbConversation,
   DbConversationMessage,
@@ -55,11 +52,7 @@ export class AdminConversationsController {
     @Query() pagination: PaginationDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedResponse<DbConversation>> {
-    return this.conversationsService.findConversations(
-      req.user.id,
-      'admin',
-      pagination,
-    );
+    return this.conversationsService.findConversations(req.user.id, 'admin', pagination);
   }
 
   @Get(':id/messages')
@@ -72,12 +65,7 @@ export class AdminConversationsController {
     @Query() pagination: PaginationDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedResponse<DbConversationMessage>> {
-    return this.conversationsService.getMessages(
-      id,
-      req.user.id,
-      'admin',
-      pagination,
-    );
+    return this.conversationsService.getMessages(id, req.user.id, 'admin', pagination);
   }
 
   @Post(':id/messages')
@@ -88,12 +76,7 @@ export class AdminConversationsController {
     @Body() dto: SendMessageDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<DbConversationMessage & { message: string }> {
-    const msg = await this.conversationsService.sendMessage(
-      id,
-      req.user.id,
-      'admin',
-      dto.content,
-    );
+    const msg = await this.conversationsService.sendMessage(id, req.user.id, 'admin', dto.content);
     return { ...msg, message: 'Mensaje enviado' };
   }
 

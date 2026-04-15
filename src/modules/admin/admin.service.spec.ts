@@ -78,9 +78,7 @@ describe('AdminService', () => {
       };
 
       const supabaseService = module.get<SupabaseService>(SupabaseService);
-      (supabaseService.getAdminClient as jest.Mock).mockReturnValue(
-        mockAdminClient,
-      );
+      (supabaseService.getAdminClient as jest.Mock).mockReturnValue(mockAdminClient);
 
       const couponsService = module.get<CouponsService>(CouponsService);
       (couponsService.findOne as jest.Mock).mockResolvedValue({
@@ -91,11 +89,8 @@ describe('AdminService', () => {
         expiry_date: null,
       });
 
-      const notificationsService =
-        module.get<NotificationsService>(NotificationsService);
-      (notificationsService.sendCouponGift as jest.Mock).mockResolvedValue(
-        undefined,
-      );
+      const notificationsService = module.get<NotificationsService>(NotificationsService);
+      (notificationsService.sendCouponGift as jest.Mock).mockResolvedValue(undefined);
 
       const result = await service.sendCouponBulk({
         userIds: ['u1'],
@@ -129,9 +124,7 @@ describe('AdminService', () => {
       };
 
       const supabaseService = module.get<SupabaseService>(SupabaseService);
-      (supabaseService.getAdminClient as jest.Mock).mockReturnValue(
-        mockAdminClient,
-      );
+      (supabaseService.getAdminClient as jest.Mock).mockReturnValue(mockAdminClient);
 
       const couponsService = module.get<CouponsService>(CouponsService);
       (couponsService.findOne as jest.Mock).mockResolvedValue({

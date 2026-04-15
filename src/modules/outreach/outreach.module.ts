@@ -9,10 +9,6 @@ import { AuthModule } from '../auth/auth.module';
 @Module({
   imports: [SupabaseModule, AuthModule],
   controllers: [OutreachController],
-  providers: [
-    OutreachService,
-    OutreachCompaniesService,
-    OutreachCampaignService,
-  ],
+  providers: [OutreachService, OutreachCompaniesService, OutreachCampaignService],
 })
 export class OutreachModule {}

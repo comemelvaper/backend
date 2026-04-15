@@ -11,10 +11,7 @@ import type {
   DbConversation,
   DbConversationMessage,
 } from '../../common/interfaces/database.interfaces';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 
 @Injectable()
 export class ConversationsService {
@@ -39,9 +36,7 @@ export class ConversationsService {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    let countQuery = client
-      .from('conversations')
-      .select('id', { count: 'exact', head: true });
+    let countQuery = client.from('conversations').select('id', { count: 'exact', head: true });
     let dataQuery = client
       .from('conversations')
       .select('id, user_id, subject, status, created_at, updated_at');
@@ -92,8 +87,7 @@ export class ConversationsService {
       .eq('id', conversationId)
       .single();
 
-    if (convError || !conversation)
-      throw new NotFoundException('Conversación no encontrada');
+    if (convError || !conversation) throw new NotFoundException('Conversación no encontrada');
     if (role !== 'admin' && conversation.user_id !== userId) {
       throw new ForbiddenException('No tenés acceso a esta conversación');
     }
@@ -105,18 +99,14 @@ export class ConversationsService {
 
     const { data, error } = await client
       .from('conversation_messages')
-      .select(
-        'id, conversation_id, sender_id, sender_role, content, read, created_at',
-      )
+      .select('id, conversation_id, sender_id, sender_role, content, read, created_at')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
       .range(from, to);
 
     if (error) {
       this.logger.error(`Error fetching messages: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al cargar los mensajes. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar los mensajes. Intentá de nuevo.');
     }
 
     const total = count ?? 0;
@@ -129,11 +119,7 @@ export class ConversationsService {
   /**
    * Create a new conversation (user only).
    */
-  async create(
-    userId: string,
-    subject: string,
-    initialMessage: string,
-  ): Promise<DbConversation> {
+  async create(userId: string, subject: string, initialMessage: string): Promise<DbConversation> {
     const client = this.supabaseService.getAdminClient();
 
     const { data: conversation, error: convError } = await client
@@ -148,23 +134,19 @@ export class ConversationsService {
 
     if (convError) {
       this.logger.error(`Error creating conversation: ${convError.message}`);
-      throw new InternalServerErrorException(
-        'Error al crear la conversación. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al crear la conversación. Intentá de nuevo.');
     }
 
     const typedConv = conversation as DbConversation;
 
     // Insert initial message
-    const { error: msgError } = await client
-      .from('conversation_messages')
-      .insert({
-        conversation_id: typedConv.id,
-        sender_id: userId,
-        sender_role: 'user',
-        content: initialMessage,
-        read: false,
-      });
+    const { error: msgError } = await client.from('conversation_messages').insert({
+      conversation_id: typedConv.id,
+      sender_id: userId,
+      sender_role: 'user',
+      content: initialMessage,
+      read: false,
+    });
 
     if (msgError) {
       this.logger.error(`Error creating initial message: ${msgError.message}`);
@@ -172,9 +154,7 @@ export class ConversationsService {
 
     // Notify admin(s)
     this.notificationsService
-      .sendAdminNotification(
-        `Nueva conversación: "${subject}" — un cliente te escribió.`,
-      )
+      .sendAdminNotification(`Nueva conversación: "${subject}" — un cliente te escribió.`)
       .catch((e) => this.logger.error(`Email error: ${e}`));
 
     return typedConv;
@@ -198,8 +178,7 @@ export class ConversationsService {
       .eq('id', conversationId)
       .single();
 
-    if (convError || !conversation)
-      throw new NotFoundException('Conversación no encontrada');
+    if (convError || !conversation) throw new NotFoundException('Conversación no encontrada');
     if (senderRole !== 'admin' && conversation.user_id !== senderId) {
       throw new ForbiddenException('No tenés acceso a esta conversación');
     }
@@ -213,16 +192,12 @@ export class ConversationsService {
         content,
         read: false,
       })
-      .select(
-        'id, conversation_id, sender_id, sender_role, content, read, created_at',
-      )
+      .select('id, conversation_id, sender_id, sender_role, content, read, created_at')
       .single();
 
     if (error) {
       this.logger.error(`Error sending message: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al enviar el mensaje. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al enviar el mensaje. Intentá de nuevo.');
     }
 
     // Update conversation updated_at
@@ -242,19 +217,13 @@ export class ConversationsService {
 
       if (profile) {
         this.notificationsService
-          .sendConversationReply(
-            profile.email,
-            profile.full_name ?? 'Cliente',
-            content,
-          )
+          .sendConversationReply(profile.email, profile.full_name ?? 'Cliente', content)
           .catch((e) => this.logger.error(`Email error: ${e}`));
       }
     } else {
       // Client sent message → notify admin(s)
       this.notificationsService
-        .sendAdminNotification(
-          `Nuevo mensaje en conversación — un cliente respondió.`,
-        )
+        .sendAdminNotification(`Nuevo mensaje en conversación — un cliente respondió.`)
         .catch((e) => this.logger.error(`Email error: ${e}`));
     }
 
@@ -275,9 +244,7 @@ export class ConversationsService {
 
     if (error) {
       this.logger.error(`Error fetching unread count: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al obtener mensajes no leídos.',
-      );
+      throw new InternalServerErrorException('Error al obtener mensajes no leídos.');
     }
 
     return count ?? 0;
@@ -300,8 +267,7 @@ export class ConversationsService {
       .eq('id', conversationId)
       .single();
 
-    if (convError || !conversation)
-      throw new NotFoundException('Conversación no encontrada');
+    if (convError || !conversation) throw new NotFoundException('Conversación no encontrada');
     if (role !== 'admin' && conversation.user_id !== userId) {
       throw new ForbiddenException('No tenés acceso a esta conversación');
     }
@@ -318,9 +284,7 @@ export class ConversationsService {
 
     if (error) {
       this.logger.error(`Error marking messages as read: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al marcar los mensajes como leídos.',
-      );
+      throw new InternalServerErrorException('Error al marcar los mensajes como leídos.');
     }
 
     return { updated: data?.length ?? 0 };

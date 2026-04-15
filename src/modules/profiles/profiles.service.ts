@@ -38,9 +38,7 @@ export class ProfilesService {
       .single();
 
     if (error) {
-      this.logger.error(
-        `Error fetching profile for user ${userId}: ${error.message}`,
-      );
+      this.logger.error(`Error fetching profile for user ${userId}: ${error.message}`);
       throw new NotFoundException('Perfil no encontrado');
     }
 
@@ -48,10 +46,7 @@ export class ProfilesService {
     return data as unknown as SafeProfile;
   }
 
-  async updateProfile(
-    userId: string,
-    dto: UpdateProfileDto,
-  ): Promise<SafeProfile> {
+  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<SafeProfile> {
     const { data, error } = await this.supabase
       .getAdminClient()
       .from('profiles')
@@ -61,9 +56,7 @@ export class ProfilesService {
       .single();
 
     if (error) {
-      this.logger.error(
-        `Error updating profile for user ${userId}: ${error.message}`,
-      );
+      this.logger.error(`Error updating profile for user ${userId}: ${error.message}`);
       throw new InternalServerErrorException('Error al actualizar el perfil');
     }
 
@@ -80,12 +73,8 @@ export class ProfilesService {
       .order('created_at', { ascending: false });
 
     if (error) {
-      this.logger.error(
-        `Error fetching proposals for user ${userId}: ${error.message}`,
-      );
-      throw new InternalServerErrorException(
-        'Error al recuperar las propuestas',
-      );
+      this.logger.error(`Error fetching proposals for user ${userId}: ${error.message}`);
+      throw new InternalServerErrorException('Error al recuperar las propuestas');
     }
 
     return data || [];
@@ -111,21 +100,14 @@ export class ProfilesService {
       .single();
 
     if (error) {
-      this.logger.error(
-        `Error updating design preferences for user ${userId}: ${error.message}`,
-      );
-      throw new InternalServerErrorException(
-        'Error al actualizar las preferencias de diseño',
-      );
+      this.logger.error(`Error updating design preferences for user ${userId}: ${error.message}`);
+      throw new InternalServerErrorException('Error al actualizar las preferencias de diseño');
     }
 
     return data as unknown as SafeProfile;
   }
 
-  async createProposal(
-    userId: string,
-    dto: CreateProposalDto,
-  ): Promise<DbDesignProposal> {
+  async createProposal(userId: string, dto: CreateProposalDto): Promise<DbDesignProposal> {
     const { data, error } = await this.supabase
       .getAdminClient()
       .from('design_proposals')
@@ -138,9 +120,7 @@ export class ProfilesService {
       .single();
 
     if (error) {
-      this.logger.error(
-        `Error creating proposal for user ${userId}: ${error.message}`,
-      );
+      this.logger.error(`Error creating proposal for user ${userId}: ${error.message}`);
       throw new InternalServerErrorException('Error al crear la propuesta');
     }
 

@@ -12,12 +12,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import {
-  ApiConsumes,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import { UploadService } from './upload.service';
@@ -74,8 +69,7 @@ export class UploadController {
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary:
-      'Upload a note image (auth required, stored in marta-assets/notes/)',
+    summary: 'Upload a note image (auth required, stored in marta-assets/notes/)',
   })
   @ApiResponse({
     status: 201,
@@ -108,8 +102,7 @@ export class UploadController {
     files: Express.Multer.File[],
   ): Promise<string[]> {
     const defaultFiles = files || [];
-    if (defaultFiles.length === 0)
-      throw new BadRequestException('Se requiere al menos una foto');
+    if (defaultFiles.length === 0) throw new BadRequestException('Se requiere al menos una foto');
     return this.uploadService.uploadReviewPhotos(defaultFiles);
   }
 }

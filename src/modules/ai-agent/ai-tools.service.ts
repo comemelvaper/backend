@@ -161,8 +161,7 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
       properties: {
         product_type: {
           type: 'string',
-          description:
-            'Tipo de producto que quiere presupuestar (ej: tazas, camisetas, etc)',
+          description: 'Tipo de producto que quiere presupuestar (ej: tazas, camisetas, etc)',
         },
         quantity: {
           type: 'number',
@@ -218,8 +217,7 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
               },
               customization: {
                 type: 'string',
-                description:
-                  'Personalizacion especifica (nombre, texto, diseno)',
+                description: 'Personalizacion especifica (nombre, texto, diseno)',
               },
             },
             required: ['product_name', 'quantity', 'unit_price'],
@@ -366,10 +364,7 @@ export class AiToolsService {
         case 'get_categories':
           return await this.toolGetCategories();
         case 'get_order_status':
-          return await this.toolGetOrderStatus(
-            input['order_id'] as string,
-            userContext,
-          );
+          return await this.toolGetOrderStatus(input['order_id'] as string, userContext);
         case 'get_active_coupons':
           return await this.toolGetActiveCoupons();
         case 'get_portfolio_items':
@@ -384,9 +379,7 @@ export class AiToolsService {
             input['quantity'] as number | undefined,
           );
         case 'create_work_entry':
-          return await this.toolCreateWorkEntry(
-            input as unknown as CreateWorkEntryInput,
-          );
+          return await this.toolCreateWorkEntry(input as unknown as CreateWorkEntryInput);
         case 'update_work_entry_status':
           return await this.toolUpdateWorkEntryStatus(input);
         case 'calculate_quote':
@@ -414,9 +407,7 @@ export class AiToolsService {
     const { data, error } = await client
       .from('products')
       .select('name, slug, description, price, category, images')
-      .or(
-        `name.ilike.%${query}%,description.ilike.%${query}%,category.ilike.%${query}%`,
-      )
+      .or(`name.ilike.%${query}%,description.ilike.%${query}%,category.ilike.%${query}%`)
       .limit(8);
 
     if (error) return JSON.stringify({ error: error.message });
@@ -433,10 +424,7 @@ export class AiToolsService {
     return JSON.stringify({
       found: products.length,
       products,
-      note:
-        products.length === 0
-          ? 'No se encontraron productos con esa busqueda.'
-          : undefined,
+      note: products.length === 0 ? 'No se encontraron productos con esa busqueda.' : undefined,
     });
   }
 
@@ -459,25 +447,21 @@ export class AiToolsService {
       }
     }
 
-    const result: CategoryWithCount[] = (
-      categories as Array<{ name: string; slug: string }>
-    ).map((c) => ({
-      name: c.name,
-      slug: c.slug,
-      product_count: countMap.get(c.slug) ?? countMap.get(c.name) ?? 0,
-    }));
+    const result: CategoryWithCount[] = (categories as Array<{ name: string; slug: string }>).map(
+      (c) => ({
+        name: c.name,
+        slug: c.slug,
+        product_count: countMap.get(c.slug) ?? countMap.get(c.name) ?? 0,
+      }),
+    );
 
     return JSON.stringify({ categories: result });
   }
 
-  private async toolGetOrderStatus(
-    orderId: string,
-    userContext?: UserContext,
-  ): Promise<string> {
+  private async toolGetOrderStatus(orderId: string, userContext?: UserContext): Promise<string> {
     if (!userContext?.user?.id) {
       return JSON.stringify({
-        error:
-          'El usuario no esta autenticado. Debe iniciar sesion para consultar pedidos.',
+        error: 'El usuario no esta autenticado. Debe iniciar sesion para consultar pedidos.',
       });
     }
 
@@ -492,8 +476,7 @@ export class AiToolsService {
     if (error) return JSON.stringify({ error: error.message });
     if (!order) {
       return JSON.stringify({
-        error:
-          'Pedido no encontrado. Verifica el ID o asegurate de estar en la cuenta correcta.',
+        error: 'Pedido no encontrado. Verifica el ID o asegurate de estar en la cuenta correcta.',
       });
     }
 
@@ -512,8 +495,7 @@ export class AiToolsService {
       id: (order as Record<string, unknown>).id as string,
       status: (order as Record<string, unknown>).status as string,
       total_amount: (order as Record<string, unknown>).total_amount as number,
-      tracking_number:
-        ((order as Record<string, unknown>).tracking_number as string) ?? null,
+      tracking_number: ((order as Record<string, unknown>).tracking_number as string) ?? null,
       created_at: (order as Record<string, unknown>).created_at as string,
       items: ((items as unknown as OrderItemRow[]) ?? []).map((i) => ({
         product_name: i.products?.name ?? 'Producto',
@@ -543,9 +525,7 @@ export class AiToolsService {
 
     const { data, error } = await client
       .from('coupons')
-      .select(
-        'code, discount_type, discount_value, type, min_order_amount, expiry_date',
-      )
+      .select('code, discount_type, discount_value, type, min_order_amount, expiry_date')
       .eq('active', true)
       .or(`expiry_date.is.null,expiry_date.gt.${now}`)
       .limit(10);
@@ -555,22 +535,15 @@ export class AiToolsService {
     const coupons = ((data as DbCoupon[]) ?? []).map((c) => ({
       code: c.code,
       discount:
-        c.discount_type === 'percentage'
-          ? `${c.discount_value}%`
-          : `${c.discount_value} EUR`,
+        c.discount_type === 'percentage' ? `${c.discount_value}%` : `${c.discount_value} EUR`,
       type: c.type === 'global' ? 'Toda la tienda' : 'Categoria especifica',
-      min_order: c.min_order_amount
-        ? `Pedido minimo: ${c.min_order_amount} EUR`
-        : null,
+      min_order: c.min_order_amount ? `Pedido minimo: ${c.min_order_amount} EUR` : null,
       expires: c.expiry_date ?? 'Sin fecha de expiracion',
     }));
 
     return JSON.stringify({
       active_coupons: coupons,
-      note:
-        coupons.length === 0
-          ? 'No hay cupones activos actualmente.'
-          : undefined,
+      note: coupons.length === 0 ? 'No hay cupones activos actualmente.' : undefined,
     });
   }
 
@@ -603,9 +576,7 @@ export class AiToolsService {
     const client = this.supabase.getAdminClient();
     const { data, error } = await client
       .from('special_events')
-      .select(
-        'event_type, title, description, min_quantity, discount_percentage',
-      )
+      .select('event_type, title, description, min_quantity, discount_percentage')
       .eq('active', true)
       .order('event_type', { ascending: true });
 
@@ -634,10 +605,7 @@ export class AiToolsService {
     });
   }
 
-  private toolGuideBudgetRequest(
-    productType?: string,
-    quantity?: number,
-  ): string {
+  private toolGuideBudgetRequest(productType?: string, quantity?: number): string {
     const info = {
       how_to_request:
         'Puedes solicitar un presupuesto sin compromiso desde la seccion "Presupuestos" de la web o directamente por WhatsApp al +34 676 791 445.',
@@ -658,9 +626,7 @@ export class AiToolsService {
     return JSON.stringify(info);
   }
 
-  private async toolCreateWorkEntry(
-    input: CreateWorkEntryInput,
-  ): Promise<string> {
+  private async toolCreateWorkEntry(input: CreateWorkEntryInput): Promise<string> {
     const client = this.supabase.getAdminClient();
 
     const { data: entry, error: entryError } = await client
@@ -673,8 +639,7 @@ export class AiToolsService {
         description: input.description ?? null,
         total_price: input.total_price,
         notes:
-          input.notes ??
-          `Pedido creado via chatbot el ${new Date().toLocaleDateString('es-ES')}`,
+          input.notes ?? `Pedido creado via chatbot el ${new Date().toLocaleDateString('es-ES')}`,
         status: 'pending',
         priority: 'normal',
       })
@@ -698,14 +663,10 @@ export class AiToolsService {
         customization: item.customization ?? null,
       }));
 
-      const { error: itemsError } = await client
-        .from('work_entry_items')
-        .insert(itemRows);
+      const { error: itemsError } = await client.from('work_entry_items').insert(itemRows);
 
       if (itemsError) {
-        this.logger.error(
-          `Error inserting work entry items: ${itemsError.message}`,
-        );
+        this.logger.error(`Error inserting work entry items: ${itemsError.message}`);
       }
     }
 
@@ -719,14 +680,11 @@ export class AiToolsService {
       success: true,
       work_entry_id: entryId,
       message: `Pedido registrado correctamente con ID ${entryId}. Marta lo revisara pronto.`,
-      reminder:
-        'Recuerda: se requiere un anticipo del 50% para comenzar con el pedido.',
+      reminder: 'Recuerda: se requiere un anticipo del 50% para comenzar con el pedido.',
     });
   }
 
-  private async toolUpdateWorkEntryStatus(
-    input: Record<string, unknown>,
-  ): Promise<string> {
+  private async toolUpdateWorkEntryStatus(input: Record<string, unknown>): Promise<string> {
     const client = this.supabase.getAdminClient();
     const workEntryId = input['work_entry_id'] as string;
 
@@ -756,8 +714,7 @@ export class AiToolsService {
         updates['payment_date'] = new Date().toISOString();
       }
     }
-    if (input['payment_method'])
-      updates['payment_method'] = input['payment_method'];
+    if (input['payment_method']) updates['payment_method'] = input['payment_method'];
     if (input['notes']) updates['notes'] = input['notes'];
 
     if (Object.keys(updates).length === 0) {
@@ -788,9 +745,7 @@ export class AiToolsService {
     });
   }
 
-  private async toolCalculateQuote(
-    input: Record<string, unknown>,
-  ): Promise<string> {
+  private async toolCalculateQuote(input: Record<string, unknown>): Promise<string> {
     const client = this.supabase.getAdminClient();
     const items = input['items'] as Array<{
       product_name: string;
@@ -842,8 +797,7 @@ export class AiToolsService {
           discount_value: number;
           min_order_amount: number | null;
         };
-        const meetsMinimum =
-          !c.min_order_amount || subtotal >= c.min_order_amount;
+        const meetsMinimum = !c.min_order_amount || subtotal >= c.min_order_amount;
 
         if (meetsMinimum) {
           if (c.discount_type === 'percentage') {
@@ -884,8 +838,7 @@ export class AiToolsService {
   private toolGetBusinessInfo(): string {
     return JSON.stringify({
       business_name: 'Marta Subliarte',
-      specialty:
-        'Regalos personalizados, sublimacion, serigrafia y productos artesanales',
+      specialty: 'Regalos personalizados, sublimacion, serigrafia y productos artesanales',
       phones: ['+34 676 791 445', '+34 661 042 847'],
       emails: ['martasubliarte@martasubliarte.com', 'adri@martasubliarte.com'],
       website: 'https://martasubliarte.com',
@@ -893,8 +846,7 @@ export class AiToolsService {
       shipping: {
         coverage: 'Toda Espana',
         typical_delivery: '3-7 dias habiles (productos estandar)',
-        custom_delivery:
-          'Productos personalizados pueden tardar mas segun complejidad y cantidad',
+        custom_delivery: 'Productos personalizados pueden tardar mas segun complejidad y cantidad',
       },
       payment_methods: [
         { method: 'Bizum', description: 'Rapido y comodo' },
@@ -922,10 +874,7 @@ export class AiToolsService {
     });
   }
 
-  private async toolSaveClientNote(
-    workEntryId: string,
-    note: string,
-  ): Promise<string> {
+  private async toolSaveClientNote(workEntryId: string, note: string): Promise<string> {
     const client = this.supabase.getAdminClient();
 
     const { data: existing, error: findError } = await client

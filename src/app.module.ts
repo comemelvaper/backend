@@ -55,9 +55,7 @@ import { SentryModule } from '@sentry/nestjs/setup';
         SUPABASE_URL: Joi.string().uri().required(),
         SUPABASE_SERVICE_ROLE_KEY: Joi.string().required(),
         JWT_SECRET: Joi.string().min(32).optional(),
-        NODE_ENV: Joi.string()
-          .valid('development', 'production', 'test')
-          .required(),
+        NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
 
         // --- Variables opcionales con defaults ---
         PORT: Joi.number().integer().positive().default(3000),

@@ -122,17 +122,15 @@ describe('AuthService', () => {
       mockAdminClient.from.mockReturnValue({
         select: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            maybeSingle: jest
-              .fn()
-              .mockResolvedValue({ data: null, error: null }),
+            maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
           }),
         }),
         insert: jest.fn().mockResolvedValue({ error: null }),
       });
 
-      await expect(
-        service.signIn('nonexistent@test.com', 'pass'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.signIn('nonexistent@test.com', 'pass')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('deberia lanzar UnauthorizedException con password incorrecto', async () => {
@@ -155,9 +153,9 @@ describe('AuthService', () => {
         error: { message: 'Invalid login credentials' },
       });
 
-      await expect(
-        service.signIn('valid@test.com', 'wrong-password'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.signIn('valid@test.com', 'wrong-password')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('deberia lanzar UnauthorizedException cuando email no esta confirmado', async () => {
@@ -178,9 +176,9 @@ describe('AuthService', () => {
         error: { message: 'Email not confirmed' },
       });
 
-      await expect(
-        service.signIn('unconfirmed@test.com', 'pass'),
-      ).rejects.toThrow('Verificá tu email');
+      await expect(service.signIn('unconfirmed@test.com', 'pass')).rejects.toThrow(
+        'Verificá tu email',
+      );
     });
 
     it('deberia devolver sesion completa para login exitoso sin 2FA', async () => {
@@ -224,9 +222,7 @@ describe('AuthService', () => {
       mockAdminClient.from.mockReturnValue({
         select: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            maybeSingle: jest
-              .fn()
-              .mockResolvedValue({ data: mockProfile, error: null }),
+            maybeSingle: jest.fn().mockResolvedValue({ data: mockProfile, error: null }),
           }),
         }),
         insert: jest.fn().mockResolvedValue({ error: null }),
@@ -273,9 +269,7 @@ describe('AuthService', () => {
       mockAdminClient.from.mockReturnValue({
         select: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            maybeSingle: jest
-              .fn()
-              .mockResolvedValue({ data: mockProfile, error: null }),
+            maybeSingle: jest.fn().mockResolvedValue({ data: mockProfile, error: null }),
           }),
         }),
         insert: jest.fn().mockResolvedValue({ error: null }),
@@ -303,15 +297,13 @@ describe('AuthService', () => {
 
       // Exhaust attempts (MAX_LOGIN_ATTEMPTS = 3)
       for (let i = 0; i < 3; i++) {
-        await expect(
-          service.signIn('locked@test.com', 'wrong'),
-        ).rejects.toThrow(UnauthorizedException);
+        await expect(service.signIn('locked@test.com', 'wrong')).rejects.toThrow(
+          UnauthorizedException,
+        );
       }
 
       // 4th attempt should be rate-limited
-      await expect(service.signIn('locked@test.com', 'wrong')).rejects.toThrow(
-        HttpException,
-      );
+      await expect(service.signIn('locked@test.com', 'wrong')).rejects.toThrow(HttpException);
     });
   });
 
@@ -387,9 +379,7 @@ describe('AuthService', () => {
       mockAdminClient.from.mockReturnValue({
         select: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            maybeSingle: jest
-              .fn()
-              .mockResolvedValue({ data: mockProfile, error: null }),
+            maybeSingle: jest.fn().mockResolvedValue({ data: mockProfile, error: null }),
           }),
         }),
       });
@@ -407,9 +397,7 @@ describe('AuthService', () => {
         error: { message: 'Token expired' },
       });
 
-      await expect(service.validateSession('expired-token')).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(service.validateSession('expired-token')).rejects.toThrow(UnauthorizedException);
     });
   });
 

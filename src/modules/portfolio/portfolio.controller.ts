@@ -15,10 +15,7 @@ import { PortfolioService } from './portfolio.service';
 import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
 import { UpdatePortfolioItemDto } from './dto/update-portfolio-item.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
 
 @ApiTags('Portfolio')
@@ -38,9 +35,7 @@ export class PortfolioController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Listar todo el portfolio (admin)' })
   @ApiResponse({ status: 200, description: 'Todo el portfolio' })
-  async findAll(
-    @Query() pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbPortfolioItem>> {
+  async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<DbPortfolioItem>> {
     return this.portfolioService.findAll(pagination);
   }
 

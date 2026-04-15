@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbSpecialEvent } from '../../common/interfaces/database.interfaces';
 import type { CreateSpecialEventDto } from './dto/create-special-event.dto';
@@ -67,10 +63,7 @@ export class SpecialEventsService {
     return data as DbSpecialEvent;
   }
 
-  async update(
-    id: string,
-    dto: UpdateSpecialEventDto,
-  ): Promise<DbSpecialEvent> {
+  async update(id: string, dto: UpdateSpecialEventDto): Promise<DbSpecialEvent> {
     const admin = this.supabaseService.getAdminClient();
     const { data, error } = await admin
       .from('special_events')

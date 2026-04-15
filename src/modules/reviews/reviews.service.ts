@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { Messages } from '../../common/constants/messages';
 import type { CreateReviewDto, AdminReplyDto } from './dto/create-review.dto';
 
 export interface ProductReview {
@@ -27,10 +28,7 @@ export interface AdminReview extends ProductReview {
 }
 
 /** Helper: map a raw Supabase row to ProductReview. user_name is injected separately. */
-function mapToProductReview(
-  row: unknown,
-  userNameMap?: Map<string, string | null>,
-): ProductReview {
+function mapToProductReview(row: unknown, userNameMap?: Map<string, string | null>): ProductReview {
   const r = row as Record<string, unknown>;
   const userId = r['user_id'] as string;
   return {
@@ -58,17 +56,12 @@ export class ReviewsService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
   /** Fetch a map of { userId → full_name } for the given user IDs. */
-  private async fetchUserNames(
-    userIds: string[],
-  ): Promise<Map<string, string | null>> {
+  private async fetchUserNames(userIds: string[]): Promise<Map<string, string | null>> {
     const unique = [...new Set(userIds)];
     if (unique.length === 0) return new Map();
 
     const client = this.supabaseService.getAdminClient();
-    const { data } = await client
-      .from('profiles')
-      .select('id, full_name')
-      .in('id', unique);
+    const { data } = await client.from('profiles').select('id, full_name').in('id', unique);
 
     const map = new Map<string, string | null>();
     for (const row of (data ?? []) as {
@@ -99,9 +92,7 @@ export class ReviewsService {
       return [];
     }
     const rows = (data as unknown[]) ?? [];
-    const userIds = rows.map(
-      (r) => (r as Record<string, unknown>)['user_id'] as string,
-    );
+    const userIds = rows.map((r) => (r as Record<string, unknown>)['user_id'] as string);
     const userNameMap = await this.fetchUserNames(userIds);
     return rows.map((r) => mapToProductReview(r, userNameMap));
   }
@@ -118,9 +109,7 @@ export class ReviewsService {
       .order('created_at', { ascending: false });
 
     if (error) {
-      this.logger.warn(
-        `getMyReviews: Supabase error for userId=${userId} — ${error.message}`,
-      );
+      this.logger.warn(`getMyReviews: Supabase error for userId=${userId} — ${error.message}`);
       return [];
     }
     const rows = (data as unknown[]) ?? [];
@@ -128,10 +117,7 @@ export class ReviewsService {
     return rows.map((r) => mapToProductReview(r, userNameMap));
   }
 
-  async createReview(
-    userId: string,
-    dto: CreateReviewDto,
-  ): Promise<ProductReview> {
+  async createReview(userId: string, dto: CreateReviewDto): Promise<ProductReview> {
     const client = this.supabaseService.getAdminClient();
 
     // Enforce one review per user per product
@@ -143,7 +129,7 @@ export class ReviewsService {
       .maybeSingle();
 
     if (existing) {
-      throw new ConflictException('Ya enviaste una reseña para este producto');
+      throw new ConflictException(Messages.Reviews.ALREADY_EXISTS);
     }
 
     const insertData: Record<string, unknown> = {
@@ -179,19 +165,14 @@ export class ReviewsService {
       .maybeSingle();
 
     if (fetchError) throw new InternalServerErrorException(fetchError.message);
-    if (!existing) throw new NotFoundException('Reseña no encontrada');
+    if (!existing) throw new NotFoundException(Messages.Reviews.NOT_FOUND);
 
     const review = existing as { user_id: string };
     if (review.user_id !== userId) {
-      throw new ForbiddenException(
-        'No podés eliminar una reseña que no es tuya',
-      );
+      throw new ForbiddenException('No podés eliminar una reseña que no es tuya');
     }
 
-    const { error } = await client
-      .from('product_reviews')
-      .delete()
-      .eq('id', reviewId);
+    const { error } = await client.from('product_reviews').delete().eq('id', reviewId);
 
     if (error) throw new InternalServerErrorException(error.message);
     this.logger.log(`Review deleted: id=${reviewId}, userId=${userId}`);
@@ -215,13 +196,9 @@ export class ReviewsService {
     const rows = (data as unknown[]) ?? [];
 
     // Fetch user names and product names separately to avoid FK schema-cache issues
-    const userIds = rows.map(
-      (r) => (r as Record<string, unknown>)['user_id'] as string,
-    );
+    const userIds = rows.map((r) => (r as Record<string, unknown>)['user_id'] as string);
     const productIds = [
-      ...new Set(
-        rows.map((r) => (r as Record<string, unknown>)['product_id'] as string),
-      ),
+      ...new Set(rows.map((r) => (r as Record<string, unknown>)['product_id'] as string)),
     ];
 
     const [userNameMap, productsData] = await Promise.all([
@@ -232,10 +209,9 @@ export class ReviewsService {
     ]);
 
     const productNameMap = new Map<string, string | null>(
-      (
-        (productsData as { data: { id: string; name: string | null }[] | null })
-          .data ?? []
-      ).map((p) => [p.id, p.name]),
+      ((productsData as { data: { id: string; name: string | null }[] | null }).data ?? []).map(
+        (p) => [p.id, p.name],
+      ),
     );
 
     return rows.map((row: unknown) => {
@@ -258,7 +234,7 @@ export class ReviewsService {
       .maybeSingle();
 
     if (error) throw new InternalServerErrorException(error.message);
-    if (!data) throw new NotFoundException('Reseña no encontrada');
+    if (!data) throw new NotFoundException(Messages.Reviews.NOT_FOUND);
 
     this.logger.log(`Review approved: id=${reviewId}`);
     const r = data as Record<string, unknown>;
@@ -266,10 +242,7 @@ export class ReviewsService {
     return mapToProductReview(data, userNameMap);
   }
 
-  async replyToReview(
-    reviewId: string,
-    dto: AdminReplyDto,
-  ): Promise<ProductReview> {
+  async replyToReview(reviewId: string, dto: AdminReplyDto): Promise<ProductReview> {
     const client = this.supabaseService.getAdminClient();
 
     const { data, error } = await client
@@ -280,7 +253,7 @@ export class ReviewsService {
       .maybeSingle();
 
     if (error) throw new InternalServerErrorException(error.message);
-    if (!data) throw new NotFoundException('Reseña no encontrada');
+    if (!data) throw new NotFoundException(Messages.Reviews.NOT_FOUND);
 
     this.logger.log(`Admin replied to review: id=${reviewId}`);
     const r = data as Record<string, unknown>;
@@ -298,12 +271,9 @@ export class ReviewsService {
       .maybeSingle();
 
     if (fetchError) throw new InternalServerErrorException(fetchError.message);
-    if (!existing) throw new NotFoundException('Reseña no encontrada');
+    if (!existing) throw new NotFoundException(Messages.Reviews.NOT_FOUND);
 
-    const { error } = await client
-      .from('product_reviews')
-      .delete()
-      .eq('id', reviewId);
+    const { error } = await client.from('product_reviews').delete().eq('id', reviewId);
 
     if (error) throw new InternalServerErrorException(error.message);
     this.logger.log(`Review deleted by admin: id=${reviewId}`);

@@ -77,7 +77,7 @@ describe('ProductsController', () => {
       expect(result.meta.total).toBe(1);
       expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith(
         { page: 1, limit: 20 },
-        { bypassCache: false }
+        { bypassCache: false },
       );
     });
 
@@ -90,12 +90,12 @@ describe('ProductsController', () => {
       const mockReq = { cookies: {}, headers: {} } as unknown;
       await controller.findAllPaginated(
         { page: 1, limit: 10, category: 'tazas', search: 'personalizada' },
-        mockReq
+        mockReq,
       );
 
       expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith(
         { page: 1, limit: 10, category: 'tazas', search: 'personalizada' },
-        { bypassCache: false }
+        { bypassCache: false },
       );
     });
   });
@@ -123,9 +123,7 @@ describe('ProductsController', () => {
       const result = await controller.findBySlug('taza-personalizada');
 
       expect(result.slug).toBe('taza-personalizada');
-      expect(mockProductsService.findBySlug).toHaveBeenCalledWith(
-        'taza-personalizada',
-      );
+      expect(mockProductsService.findBySlug).toHaveBeenCalledWith('taza-personalizada');
     });
   });
 

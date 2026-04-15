@@ -17,10 +17,7 @@ import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { PublicCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type { DbBlogPost } from '../../common/interfaces/database.interfaces';
 
 interface AuthenticatedRequest {
@@ -36,9 +33,7 @@ export class BlogController {
   @UseInterceptors(PublicCacheControlInterceptor)
   @ApiOperation({ summary: 'Listar artículos publicados (público, paginado)' })
   @ApiResponse({ status: 200, description: 'Lista de artículos publicados' })
-  async findPublished(
-    @Query() pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbBlogPost>> {
+  async findPublished(@Query() pagination: PaginationDto): Promise<PaginatedResponse<DbBlogPost>> {
     return this.blogService.findPublished(pagination);
   }
 
@@ -46,9 +41,7 @@ export class BlogController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Listar todos los artículos (admin)' })
   @ApiResponse({ status: 200, description: 'Todos los artículos' })
-  async findAll(
-    @Query() pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbBlogPost>> {
+  async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<DbBlogPost>> {
     return this.blogService.findAll(pagination);
   }
 

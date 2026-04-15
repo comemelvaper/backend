@@ -75,15 +75,9 @@ export class AiAgentController implements OnModuleInit {
     @Headers('authorization') authHeader?: string,
   ): Promise<ChatResponseBody> {
     // Extract user context from auth token if present
-    const userContext = authHeader
-      ? await this.extractUserContext(authHeader)
-      : undefined;
+    const userContext = authHeader ? await this.extractUserContext(authHeader) : undefined;
 
-    const result = await this.aiAgentService.chat(
-      body.sessionId,
-      body.query,
-      userContext,
-    );
+    const result = await this.aiAgentService.chat(body.sessionId, body.query, userContext);
 
     return {
       ...result,
@@ -94,9 +88,7 @@ export class AiAgentController implements OnModuleInit {
   @Delete('chat')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Limpiar sesion de chat' })
-  async clearSession(
-    @Body('sessionId') sessionId: string,
-  ): Promise<{ status: string }> {
+  async clearSession(@Body('sessionId') sessionId: string): Promise<{ status: string }> {
     await this.aiAgentService.clearSession(sessionId);
     return { status: 'ok' };
   }
@@ -154,23 +146,16 @@ export class AiAgentController implements OnModuleInit {
     const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET');
 
     if (!appSecret) {
-      const isProd =
-        this.configService.get<string>('NODE_ENV') === 'production';
+      const isProd = this.configService.get<string>('NODE_ENV') === 'production';
       if (isProd) {
-        throw new ForbiddenException(
-          'WHATSAPP_APP_SECRET is required in production',
-        );
+        throw new ForbiddenException('WHATSAPP_APP_SECRET is required in production');
       }
-      this.logger.warn(
-        'WHATSAPP_APP_SECRET not set — skipping signature verification (dev mode)',
-      );
+      this.logger.warn('WHATSAPP_APP_SECRET not set — skipping signature verification (dev mode)');
       return;
     }
 
     if (!signature || !rawBody) {
-      throw new ForbiddenException(
-        'Missing WhatsApp webhook signature or body',
-      );
+      throw new ForbiddenException('Missing WhatsApp webhook signature or body');
     }
 
     const expectedSignature =
@@ -179,22 +164,15 @@ export class AiAgentController implements OnModuleInit {
     const sigBuffer = Buffer.from(signature);
     const expectedBuffer = Buffer.from(expectedSignature);
 
-    if (
-      sigBuffer.length !== expectedBuffer.length ||
-      !timingSafeEqual(sigBuffer, expectedBuffer)
-    ) {
+    if (sigBuffer.length !== expectedBuffer.length || !timingSafeEqual(sigBuffer, expectedBuffer)) {
       throw new ForbiddenException('Invalid WhatsApp webhook signature');
     }
   }
 
   private async extractUserContext(
     authHeader: string,
-  ): Promise<
-    { user: { id: string; full_name: string; email: string } } | undefined
-  > {
-    const token = authHeader.startsWith('Bearer ')
-      ? authHeader.slice(7)
-      : authHeader;
+  ): Promise<{ user: { id: string; full_name: string; email: string } } | undefined> {
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
 
     if (!token) return undefined;
 

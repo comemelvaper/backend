@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Delete,
-  Param,
-  Body,
-  Req,
-  UseGuards,
-  Header,
-} from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Body, Req, UseGuards, Header } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { WishlistService, WishlistItem } from './wishlist.service';
 import { SupabaseAuthGuard, SoftAuthGuard } from '../auth/guards/auth.guard';
@@ -45,10 +35,7 @@ export class WishlistController {
     @Body('product_id') productId: string,
     @Req() req: AuthenticatedRequest,
   ): Promise<WishlistItem & { message: string }> {
-    const item = await this.wishlistService.addToWishlist(
-      req.user!.id,
-      productId,
-    );
+    const item = await this.wishlistService.addToWishlist(req.user!.id, productId);
     return { ...item, message: 'Añadido a tu lista de deseos' };
   }
 

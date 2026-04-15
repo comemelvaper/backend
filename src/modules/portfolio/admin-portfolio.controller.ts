@@ -18,10 +18,7 @@ import { SocialSyncService } from './social-sync.service';
 import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
 import { UpdatePortfolioItemDto } from './dto/update-portfolio-item.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
 import type {
   InstagramUnavailableResult,
@@ -45,9 +42,7 @@ export class AdminPortfolioController {
   @Get()
   @ApiOperation({ summary: 'Listar todo el portfolio (admin)' })
   @ApiResponse({ status: 200, description: 'Todo el portfolio' })
-  async findAll(
-    @Query() pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbPortfolioItem>> {
+  async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<DbPortfolioItem>> {
     return this.portfolioService.findAll(pagination);
   }
 
@@ -85,9 +80,7 @@ export class AdminPortfolioController {
     summary: 'Refrescar el token de larga duración de Instagram',
   })
   @ApiResponse({ status: 200, description: 'Token refrescado' })
-  async refreshInstagramToken(): Promise<
-    InstagramTokenRefreshResult & { message: string }
-  > {
+  async refreshInstagramToken(): Promise<InstagramTokenRefreshResult & { message: string }> {
     const result = await this.socialSyncService.refreshInstagramToken();
     return {
       ...result,

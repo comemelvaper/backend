@@ -19,15 +19,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PaymentIntentDto } from './dto/payment-intent.dto';
-import {
-  SupabaseAuthGuard,
-  AdminGuard,
-  SoftAuthGuard,
-} from '../auth/guards/auth.guard';
-import {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import { SupabaseAuthGuard, AdminGuard, SoftAuthGuard } from '../auth/guards/auth.guard';
+import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type { DbOrderItem } from '../../common/interfaces/database.interfaces';
 import { SanitizedOrder } from '../../common/utils/sanitize-response';
 
@@ -109,10 +102,7 @@ export class OrdersController {
     @Body() createOrderDto: CreateOrderDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<SanitizedOrder & { message: string }> {
-    const order = await this.ordersService.saveOrder(
-      createOrderDto,
-      req.user.id,
-    );
+    const order = await this.ordersService.saveOrder(createOrderDto, req.user.id);
     return { ...order, message: 'Pedido creado correctamente' };
   }
 
@@ -165,10 +155,7 @@ export class OrdersController {
   async exportOrdersCsv(@Res() res: Response): Promise<void> {
     const csvContent = await this.ordersService.exportOrdersCsv();
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      'attachment; filename="pedidos-marta.csv"',
-    );
+    res.setHeader('Content-Disposition', 'attachment; filename="pedidos-marta.csv"');
     res.send(csvContent);
   }
 
@@ -180,11 +167,7 @@ export class OrdersController {
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
   ): Promise<SanitizedOrder & { message: string }> {
-    const order = await this.ordersService.updateOrderStatus(
-      id,
-      dto.status,
-      dto.tracking_number,
-    );
+    const order = await this.ordersService.updateOrderStatus(id, dto.status, dto.tracking_number);
     return {
       ...order,
       message: `Estado del pedido actualizado a "${dto.status}"`,

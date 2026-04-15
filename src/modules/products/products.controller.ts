@@ -48,9 +48,8 @@ export class ProductsController {
   ): Promise<PaginatedResponse<SanitizedProduct>> {
     // Admin requests must always bypass cache to reflect mutations immediately.
     const isAuthenticated =
-      !!(req.cookies as Record<string, string> | undefined)?.[
-        'marta_session'
-      ] || !!req.headers['authorization'];
+      !!(req.cookies as Record<string, string> | undefined)?.['marta_session'] ||
+      !!req.headers['authorization'];
 
     const result = await this.productsService.findAllPaginated(filter, {
       bypassCache: isAuthenticated,
@@ -66,9 +65,7 @@ export class ProductsController {
   @Throttle({ short: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Obtener los productos más vendidos' })
   @ApiResponse({ status: 200, description: 'Lista de bestsellers' })
-  async getBestsellers(
-    @Query('limit') limit?: string,
-  ): Promise<SanitizedProduct[]> {
+  async getBestsellers(@Query('limit') limit?: string): Promise<SanitizedProduct[]> {
     const parsedLimit = limit ? Math.min(parseInt(limit, 10) || 6, 20) : 6;
     const products = await this.productsService.getBestsellers(parsedLimit);
     return sanitizeProducts(products);
@@ -98,9 +95,7 @@ export class ProductsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear producto (admin)' })
   @ApiResponse({ status: 201, description: 'Producto creado' })
-  async create(
-    @Body() product: CreateProductDto,
-  ): Promise<SanitizedProduct & { message: string }> {
+  async create(@Body() product: CreateProductDto): Promise<SanitizedProduct & { message: string }> {
     const created = await this.productsService.create(product);
     return {
       ...sanitizeProduct(created),

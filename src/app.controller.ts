@@ -55,8 +55,7 @@ export class AppController {
       supabaseStatus = 'down';
     }
 
-    const overallStatus =
-      supabaseStatus === 'up' && categoriesAvailable ? 'ok' : 'degraded';
+    const overallStatus = supabaseStatus === 'up' && categoriesAvailable ? 'ok' : 'degraded';
 
     return {
       status: overallStatus,

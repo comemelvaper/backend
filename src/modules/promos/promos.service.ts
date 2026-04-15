@@ -42,9 +42,7 @@ export class PromosService {
 
     if (error) {
       this.logger.error(`Error fetching active promos: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al recuperar las promociones activas',
-      );
+      throw new InternalServerErrorException('Error al recuperar las promociones activas');
     }
 
     const result = (data ?? []) as DbPromo[];
@@ -65,9 +63,7 @@ export class PromosService {
 
     if (error) {
       this.logger.error(`Error fetching all promos: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al recuperar todas las promociones',
-      );
+      throw new InternalServerErrorException('Error al recuperar todas las promociones');
     }
 
     return (data ?? []) as DbPromo[];
@@ -104,9 +100,7 @@ export class PromosService {
 
     if (error) {
       this.logger.error(`Error updating promo ${id}: ${error.message}`);
-      throw new InternalServerErrorException(
-        'Error al actualizar la promoción',
-      );
+      throw new InternalServerErrorException('Error al actualizar la promoción');
     }
 
     if (!data) throw new NotFoundException(`Promoción no encontrada: ${id}`);
@@ -115,11 +109,7 @@ export class PromosService {
   }
 
   async deletePromo(id: string): Promise<void> {
-    const { error } = await this.supabase
-      .getAdminClient()
-      .from(this.TABLE)
-      .delete()
-      .eq('id', id);
+    const { error } = await this.supabase.getAdminClient().from(this.TABLE).delete().eq('id', id);
 
     if (error) {
       this.logger.error(`Error deleting promo ${id}: ${error.message}`);

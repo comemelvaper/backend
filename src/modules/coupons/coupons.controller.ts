@@ -37,9 +37,7 @@ export class CouponsController {
   @Get('category/:categoryId')
   @ApiOperation({ summary: 'Get active coupons for a category' })
   @ApiResponse({ status: 200, description: 'List of active coupons' })
-  async findByCategory(
-    @Param('categoryId') categoryId: string,
-  ): Promise<DbCoupon[]> {
+  async findByCategory(@Param('categoryId') categoryId: string): Promise<DbCoupon[]> {
     return this.couponsService.findByCategory(categoryId);
   }
 
@@ -87,9 +85,7 @@ export class CouponsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Create a new coupon (Admin)' })
   @ApiResponse({ status: 201, description: 'Coupon created' })
-  async create(
-    @Body() createCouponDto: CreateCouponDto,
-  ): Promise<DbCoupon & { message: string }> {
+  async create(@Body() createCouponDto: CreateCouponDto): Promise<DbCoupon & { message: string }> {
     const coupon = await this.couponsService.create(createCouponDto);
     return { ...coupon, message: 'Cupón creado correctamente' };
   }

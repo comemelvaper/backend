@@ -37,9 +37,7 @@ export class PagesService {
         bestsellers,
       };
     } catch (error: unknown) {
-      this.logger.error(
-        `Error consolidating home page data: ${(error as Error).message}`,
-      );
+      this.logger.error(`Error consolidating home page data: ${(error as Error).message}`);
       throw error;
     }
   }

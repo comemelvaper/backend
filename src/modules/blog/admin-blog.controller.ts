@@ -18,10 +18,7 @@ import { BlogService } from './blog.service';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type { DbBlogPost } from '../../common/interfaces/database.interfaces';
 
 interface AuthenticatedRequest {
@@ -42,9 +39,7 @@ export class AdminBlogController {
   @Get()
   @ApiOperation({ summary: 'Listar todos los artículos (admin)' })
   @ApiResponse({ status: 200, description: 'Todos los artículos' })
-  async findAll(
-    @Query() pagination: PaginationDto,
-  ): Promise<PaginatedResponse<DbBlogPost>> {
+  async findAll(@Query() pagination: PaginationDto): Promise<PaginatedResponse<DbBlogPost>> {
     return this.blogService.findAll(pagination);
   }
 

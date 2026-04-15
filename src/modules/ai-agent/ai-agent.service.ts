@@ -72,21 +72,14 @@ export class AiAgentService {
     }));
 
     try {
-      const assistantText = await this.runWithTools(
-        systemPrompt,
-        anthropicMessages,
-        userContext,
-      );
+      const assistantText = await this.runWithTools(systemPrompt, anthropicMessages, userContext);
 
       session.messages.push({ role: 'assistant', content: assistantText });
       this.aiSession.trimMessages(session.messages);
 
       await this.aiSession.saveSession(session);
 
-      const suggestions = this.promptBuilder.generateSuggestions(
-        assistantText,
-        query,
-      );
+      const suggestions = this.promptBuilder.generateSuggestions(assistantText, query);
       return { answer: assistantText, suggestions };
     } catch (error) {
       this.logger.error('Anthropic error:', error);
@@ -134,9 +127,7 @@ export class AiAgentService {
       });
 
       if (response.stop_reason === 'tool_use') {
-        const toolUseBlocks = response.content.filter(
-          (block) => block.type === 'tool_use',
-        );
+        const toolUseBlocks = response.content.filter((block) => block.type === 'tool_use');
 
         const toolResults: ToolResult[] = await Promise.all(
           toolUseBlocks.map(async (toolBlock) => {
@@ -145,11 +136,7 @@ export class AiAgentService {
               name: string;
               input: Record<string, unknown>;
             };
-            const result = await this.aiTools.executeTool(
-              tb.name,
-              tb.input,
-              userContext,
-            );
+            const result = await this.aiTools.executeTool(tb.name, tb.input, userContext);
             return {
               type: 'tool_result' as const,
               tool_use_id: tb.id,
@@ -162,8 +149,7 @@ export class AiAgentService {
           ...currentMessages,
           {
             role: 'assistant' as const,
-            content:
-              response.content as unknown as Anthropic.ContentBlockParam[],
+            content: response.content as unknown as Anthropic.ContentBlockParam[],
           },
           {
             role: 'user' as const,
@@ -176,9 +162,7 @@ export class AiAgentService {
       const textBlock = response.content.find(
         (block): block is Anthropic.TextBlock => block.type === 'text',
       );
-      return (
-        textBlock?.text ?? 'No pude generar una respuesta. Intentalo de nuevo.'
-      );
+      return textBlock?.text ?? 'No pude generar una respuesta. Intentalo de nuevo.';
     }
 
     return 'Disculpa, la consulta fue demasiado compleja. Contacta a Marta por WhatsApp: +34 676 791 445.';
@@ -186,10 +170,7 @@ export class AiAgentService {
 
   // ---------- Admin Notification ----------
 
-  private async notifyAdminNewChat(
-    firstMessage: string,
-    userContext?: UserContext,
-  ): Promise<void> {
+  private async notifyAdminNewChat(firstMessage: string, userContext?: UserContext): Promise<void> {
     const who = userContext?.user
       ? `${userContext.user.full_name} (${userContext.user.email})`
       : 'Usuario anonimo';
@@ -219,9 +200,7 @@ export class AiAgentService {
       .single();
 
     const userContext: UserContext = {
-      user: profile as
-        | { id: string; full_name: string; email: string }
-        | undefined,
+      user: profile as { id: string; full_name: string; email: string } | undefined,
       phone: from,
     };
 

@@ -9,6 +9,7 @@ import {
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { Messages } from '../../common/constants/messages';
 
 export interface Category {
   id: string;
@@ -20,8 +21,7 @@ export interface Category {
   created_at: string;
 }
 
-const CATEGORY_COLUMNS =
-  'id, name, slug, description, image_url, background_image_url, created_at';
+const CATEGORY_COLUMNS = 'id, name, slug, description, image_url, background_image_url, created_at';
 
 const CACHE_KEY_ALL = 'categories:all';
 
@@ -34,8 +34,7 @@ export class CategoriesService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
-  private readonly UUID_RE =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  private readonly UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   async findAll(): Promise<Category[]> {
     const cached = await this.cacheManager.get<Category[]>(CACHE_KEY_ALL);
@@ -47,9 +46,7 @@ export class CategoriesService {
       .select(CATEGORY_COLUMNS)
       .order('name', { ascending: true });
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al cargar las categorías. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar las categorías. Intentá de nuevo.');
     }
     const result = data as Category[];
     await this.cacheManager.set(CACHE_KEY_ALL, result, 86_400_000); // 24h
@@ -65,11 +62,9 @@ export class CategoriesService {
       .eq(isUuid ? 'id' : 'slug', slugOrId)
       .maybeSingle();
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al buscar la categoría. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al buscar la categoría. Intentá de nuevo.');
     }
-    if (!data) throw new NotFoundException('La categoría no existe');
+    if (!data) throw new NotFoundException(Messages.Categories.NOT_FOUND);
     return data as Category;
   }
 
@@ -99,16 +94,10 @@ export class CategoriesService {
       .single();
     if (error) {
       if (error.code === '23505') {
-        this.logger.log(
-          `Duplicate category creation attempt: "${name.trim()}"`,
-        );
-        throw new ConflictException(
-          `Ya existe una categoría con el nombre '${name.trim()}'`,
-        );
+        this.logger.log(`Duplicate category creation attempt: "${name.trim()}"`);
+        throw new ConflictException(`Ya existe una categoría con el nombre '${name.trim()}'`);
       }
-      throw new InternalServerErrorException(
-        'Error al crear la categoría. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al crear la categoría. Intentá de nuevo.');
     }
     await this.cacheManager.del(CACHE_KEY_ALL);
     return data as Category;
@@ -117,10 +106,7 @@ export class CategoriesService {
   async update(
     id: string,
     updateData: Partial<
-      Pick<
-        Category,
-        'name' | 'background_image_url' | 'description' | 'image_url'
-      >
+      Pick<Category, 'name' | 'background_image_url' | 'description' | 'image_url'>
     >,
   ): Promise<Category> {
     const admin = this.supabaseService.getAdminClient();
@@ -141,11 +127,9 @@ export class CategoriesService {
       .select(CATEGORY_COLUMNS)
       .maybeSingle();
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al actualizar la categoría. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al actualizar la categoría. Intentá de nuevo.');
     }
-    if (!data) throw new NotFoundException('La categoría no existe');
+    if (!data) throw new NotFoundException(Messages.Categories.NOT_FOUND);
     await this.cacheManager.del(CACHE_KEY_ALL);
     return data as Category;
   }
@@ -180,9 +164,7 @@ export class CategoriesService {
           'No se puede eliminar la categoría porque tiene productos asociados. Desvinculá los productos antes de eliminarla',
         );
       }
-      throw new InternalServerErrorException(
-        'Error al eliminar la categoría. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al eliminar la categoría. Intentá de nuevo.');
     }
     await this.cacheManager.del(CACHE_KEY_ALL);
   }
@@ -198,7 +180,7 @@ export class CategoriesService {
       .maybeSingle();
 
     if (!category) {
-      throw new NotFoundException('La categoría no existe');
+      throw new NotFoundException(Messages.Categories.NOT_FOUND);
     }
 
     // Count products in this category
@@ -218,17 +200,11 @@ export class CategoriesService {
       .eq('category', category.slug);
 
     if (error) {
-      this.logger.error(
-        `Error unlinking products from category ${id}: ${error.message}`,
-      );
-      throw new InternalServerErrorException(
-        'Error al desvincular los productos de la categoría',
-      );
+      this.logger.error(`Error unlinking products from category ${id}: ${error.message}`);
+      throw new InternalServerErrorException('Error al desvincular los productos de la categoría');
     }
 
-    this.logger.log(
-      `Unlinked ${count} products from category "${category.name}"`,
-    );
+    this.logger.log(`Unlinked ${count} products from category "${category.name}"`);
     return { unlinked: count };
   }
 }

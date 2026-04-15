@@ -43,8 +43,6 @@ export class UpdateProductDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  @Transform(({ value }: { value: unknown }) =>
-    Array.isArray(value) ? value : [],
-  )
+  @Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value : []))
   tags?: string[];
 }

@@ -239,8 +239,7 @@ describe('AiAgentService (con Anthropic mock)', () => {
         },
       };
       // Access private field
-      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
-        anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic = anthropicMock;
 
       const result = await service.chat('new-session-id', 'Hola');
 
@@ -270,8 +269,7 @@ describe('AiAgentService (con Anthropic mock)', () => {
           }),
         },
       };
-      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
-        anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic = anthropicMock;
 
       const result = await service.chat('existing-session', 'Otra pregunta');
 
@@ -289,8 +287,7 @@ describe('AiAgentService (con Anthropic mock)', () => {
           create: jest.fn().mockRejectedValue(new Error('API rate limit')),
         },
       };
-      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
-        anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic = anthropicMock;
 
       const result = await service.chat('session-err', 'Hola');
 
@@ -305,8 +302,7 @@ describe('AiAgentService (con Anthropic mock)', () => {
           create: jest.fn().mockRejectedValue(new Error('API rate limit')),
         },
       };
-      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
-        anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic = anthropicMock;
 
       await service.chat('session-err', 'Mi consulta');
 
@@ -362,8 +358,7 @@ describe('AiAgentService (con Anthropic mock)', () => {
           }),
         },
       };
-      (service as unknown as { anthropic: typeof anthropicMock }).anthropic =
-        anthropicMock;
+      (service as unknown as { anthropic: typeof anthropicMock }).anthropic = anthropicMock;
 
       const result = await service.chat('session-tools', 'Buscame tazas');
 

@@ -44,26 +44,15 @@ export class NotificationsService {
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendVerificationEmail(
-    email: string,
-    name: string,
-    link: string,
-  ): Promise<void> {
+  async sendVerificationEmail(email: string, name: string, link: string): Promise<void> {
     this.logger.log(`Encolando email de verificación para: ${email}`);
     const { subject, html } = EmailTemplates.verificationEmail(name, link);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendBudgetRequested(
-    email: string,
-    clientName: string,
-    budgetTitle: string,
-  ): Promise<void> {
+  async sendBudgetRequested(email: string, clientName: string, budgetTitle: string): Promise<void> {
     this.logger.log(`Encolando email de presupuesto solicitado para: ${email}`);
-    const { subject, html } = EmailTemplates.budgetRequested(
-      clientName,
-      budgetTitle,
-    );
+    const { subject, html } = EmailTemplates.budgetRequested(clientName, budgetTitle);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
@@ -73,9 +62,7 @@ export class NotificationsService {
     budgetTitle: string,
     pdfUrl?: string,
   ): Promise<void> {
-    this.logger.log(
-      `Encolando email de confirmación de solicitud para: ${email}`,
-    );
+    this.logger.log(`Encolando email de confirmación de solicitud para: ${email}`);
     const { subject, html } = EmailTemplates.budgetRequestConfirmation(
       clientName,
       budgetTitle,
@@ -87,36 +74,23 @@ export class NotificationsService {
   async sendAdminNewRequest(clientName: string, pdfUrl: string): Promise<void> {
     const emails = await this.getAdminEmails();
     if (emails.length === 0) {
-      this.logger.warn(
-        'sendAdminNewRequest: no admin emails configured — skipping',
-      );
+      this.logger.warn('sendAdminNewRequest: no admin emails configured — skipping');
       return;
     }
-    const { subject, html } = EmailTemplates.adminNewRequest(
-      clientName,
-      pdfUrl,
-    );
+    const { subject, html } = EmailTemplates.adminNewRequest(clientName, pdfUrl);
     for (const email of emails) {
       this.logger.log(`Encolando aviso admin para nuevo presupuesto: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
 
-  async sendBudgetAccepted(
-    email: string,
-    name?: string,
-    reference?: string,
-  ): Promise<void> {
+  async sendBudgetAccepted(email: string, name?: string, reference?: string): Promise<void> {
     this.logger.log(`Encolando aviso de presupuesto aceptado para: ${email}`);
     const { subject, html } = EmailTemplates.budgetAccepted(name, reference);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendBudgetRejected(
-    email: string,
-    name?: string,
-    reference?: string,
-  ): Promise<void> {
+  async sendBudgetRejected(email: string, name?: string, reference?: string): Promise<void> {
     this.logger.log(`Encolando aviso de presupuesto rechazado para: ${email}`);
     const { subject, html } = EmailTemplates.budgetRejected(name, reference);
     await this.emailQueue.enqueue(email, subject, html);
@@ -174,33 +148,18 @@ export class NotificationsService {
   ): Promise<void> {
     const emails = await this.getAdminEmails();
     if (emails.length === 0) {
-      this.logger.warn(
-        'sendAdminNewOrder: no admin emails configured — skipping',
-      );
+      this.logger.warn('sendAdminNewOrder: no admin emails configured — skipping');
       return;
     }
-    const { subject, html } = EmailTemplates.adminNewOrder(
-      clientName,
-      orderId,
-      total,
-      items,
-    );
+    const { subject, html } = EmailTemplates.adminNewOrder(clientName, orderId, total, items);
     for (const email of emails) {
-      this.logger.log(
-        `Encolando notificación de nuevo pedido para admin: ${email}`,
-      );
+      this.logger.log(`Encolando notificación de nuevo pedido para admin: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
 
-  async sendPaymentFailed(
-    email: string,
-    name: string,
-    orderId: string,
-  ): Promise<void> {
-    this.logger.log(
-      `Encolando email de pago fallido ${orderId} para: ${email}`,
-    );
+  async sendPaymentFailed(email: string, name: string, orderId: string): Promise<void> {
+    this.logger.log(`Encolando email de pago fallido ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.paymentFailed(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -213,15 +172,8 @@ export class NotificationsService {
     items: { name: string; quantity: number; price: number }[],
     pdfBuffer: Buffer,
   ): Promise<void> {
-    this.logger.log(
-      `Enviando confirmacion de pedido con PDF ${orderId} para: ${email}`,
-    );
-    const { subject, html } = EmailTemplates.orderConfirmation(
-      name,
-      orderId,
-      total,
-      items,
-    );
+    this.logger.log(`Enviando confirmacion de pedido con PDF ${orderId} para: ${email}`);
+    const { subject, html } = EmailTemplates.orderConfirmation(name, orderId, total, items);
     const safeId = orderId.slice(0, 8);
     await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
       { filename: `pedido-${safeId}.pdf`, content: pdfBuffer },
@@ -236,15 +188,8 @@ export class NotificationsService {
     items: { name: string; quantity: number; price: number }[],
     // phone?: string,
   ): Promise<void> {
-    this.logger.log(
-      `Encolando confirmación de pedido ${orderId} para: ${email}`,
-    );
-    const { subject, html } = EmailTemplates.orderConfirmation(
-      name,
-      orderId,
-      total,
-      items,
-    );
+    this.logger.log(`Encolando confirmación de pedido ${orderId} para: ${email}`);
+    const { subject, html } = EmailTemplates.orderConfirmation(name, orderId, total, items);
     await this.emailQueue.enqueue(email, subject, html);
 
     /*
@@ -257,14 +202,8 @@ export class NotificationsService {
     */
   }
 
-  async sendOrderReady(
-    email: string,
-    name: string,
-    orderId: string,
-  ): Promise<void> {
-    this.logger.log(
-      `Encolando aviso de pedido listo ${orderId} para: ${email}`,
-    );
+  async sendOrderReady(email: string, name: string, orderId: string): Promise<void> {
+    this.logger.log(`Encolando aviso de pedido listo ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderReady(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -275,34 +214,18 @@ export class NotificationsService {
     orderId: string,
     trackingNumber?: string,
   ): Promise<void> {
-    this.logger.log(
-      `Encolando aviso de pedido enviado ${orderId} para: ${email}`,
-    );
-    const { subject, html } = EmailTemplates.orderShipped(
-      name,
-      orderId,
-      trackingNumber,
-    );
+    this.logger.log(`Encolando aviso de pedido enviado ${orderId} para: ${email}`);
+    const { subject, html } = EmailTemplates.orderShipped(name, orderId, trackingNumber);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendOrderDelivered(
-    email: string,
-    name: string,
-    orderId: string,
-  ): Promise<void> {
-    this.logger.log(
-      `Encolando aviso de pedido entregado ${orderId} para: ${email}`,
-    );
+  async sendOrderDelivered(email: string, name: string, orderId: string): Promise<void> {
+    this.logger.log(`Encolando aviso de pedido entregado ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderDelivered(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
-  async sendCouponGift(
-    email: string,
-    name: string,
-    coupon: DbCoupon,
-  ): Promise<void> {
+  async sendCouponGift(email: string, name: string, coupon: DbCoupon): Promise<void> {
     this.logger.log(`Encolando regalo de cupón para: ${email}`);
     const { subject, html } = EmailTemplates.couponGift(
       name,
@@ -331,9 +254,7 @@ export class NotificationsService {
 
     const emails = await this.getAdminEmails();
     if (emails.length === 0) {
-      this.logger.warn(
-        'sendDisputeEmail: no admin emails configured — skipping',
-      );
+      this.logger.warn('sendDisputeEmail: no admin emails configured — skipping');
       return;
     }
 
@@ -349,9 +270,7 @@ export class NotificationsService {
     `;
 
     for (const email of emails) {
-      this.logger.log(
-        `Encolando reclamación de pedido ${data.reference} para: ${email}`,
-      );
+      this.logger.log(`Encolando reclamación de pedido ${data.reference} para: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
@@ -359,15 +278,10 @@ export class NotificationsService {
   async sendAdminNotification(message: string): Promise<void> {
     const emails = await this.getAdminEmails();
     if (emails.length === 0) {
-      this.logger.warn(
-        'sendAdminNotification: no admin emails configured — skipping',
-      );
+      this.logger.warn('sendAdminNotification: no admin emails configured — skipping');
       return;
     }
-    const { subject, html } = EmailTemplates.adminNotification(
-      'Aviso del Sistema',
-      message,
-    );
+    const { subject, html } = EmailTemplates.adminNotification('Aviso del Sistema', message);
     for (const email of emails) {
       this.logger.log(`Encolando notificación administrativa para: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
@@ -380,10 +294,7 @@ export class NotificationsService {
     messagePreview: string,
   ): Promise<void> {
     this.logger.log(`Encolando notificación de respuesta para: ${email}`);
-    const { subject, html } = EmailTemplates.conversationReply(
-      clientName,
-      messagePreview,
-    );
+    const { subject, html } = EmailTemplates.conversationReply(clientName, messagePreview);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
@@ -393,9 +304,7 @@ export class NotificationsService {
     adminResponse: string,
     proposedPrice: number,
   ): Promise<void> {
-    this.logger.log(
-      `Encolando respuesta de solicitud personalizada para: ${email}`,
-    );
+    this.logger.log(`Encolando respuesta de solicitud personalizada para: ${email}`);
     const { subject, html } = EmailTemplates.customRequestResponse(
       clientName,
       adminResponse,

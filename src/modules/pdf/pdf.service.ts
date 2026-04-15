@@ -115,12 +115,10 @@ export class PdfService {
       .fontSize(7.5)
       .font('Helvetica')
       .fillColor('#c7d2fe')
-      .text(
-        `${BUSINESS_URL}  ·  ${BUSINESS_PHONE}  ·  ${BUSINESS_EMAIL}`,
-        50,
-        88,
-        { align: 'center', width: pageW - 100 },
-      );
+      .text(`${BUSINESS_URL}  ·  ${BUSINESS_PHONE}  ·  ${BUSINESS_EMAIL}`, 50, 88, {
+        align: 'center',
+        width: pageW - 100,
+      });
   }
 
   private addPaymentTerms(doc: PDFKit.PDFDocument, y: number): number {
@@ -142,12 +140,9 @@ export class PdfService {
       .fontSize(9)
       .font('Helvetica')
       .fillColor(TEXT_DARK)
-      .text(
-        'Se requiere un anticipo del 50% para comenzar el pedido.',
-        boxX + 15,
-        y,
-        { width: boxW - 30 },
-      );
+      .text('Se requiere un anticipo del 50% para comenzar el pedido.', boxX + 15, y, {
+        width: boxW - 30,
+      });
     y += 14;
 
     doc
@@ -229,12 +224,10 @@ export class PdfService {
       .fontSize(7)
       .font('Helvetica')
       .fillColor(TEXT_LIGHT)
-      .text(
-        `${BUSINESS_URL}  ·  ${BUSINESS_EMAIL}  ·  ${BUSINESS_PHONE}`,
-        50,
-        bottomY + 20,
-        { align: 'center', width: pageW - 100 },
-      );
+      .text(`${BUSINESS_URL}  ·  ${BUSINESS_EMAIL}  ·  ${BUSINESS_PHONE}`, 50, bottomY + 20, {
+        align: 'center',
+        width: pageW - 100,
+      });
   }
 
   private addClientInfoBox(
@@ -278,9 +271,7 @@ export class PdfService {
     columns: { label: string; x: number }[],
   ): number {
     const rowH = 22;
-    doc
-      .rect(50, y, doc.page.width - 100, rowH)
-      .fillAndStroke(BRAND_PRIMARY, BRAND_PRIMARY);
+    doc.rect(50, y, doc.page.width - 100, rowH).fillAndStroke(BRAND_PRIMARY, BRAND_PRIMARY);
 
     doc.fontSize(8).font('Helvetica-Bold').fillColor('#ffffff');
     for (const col of columns) {
@@ -305,9 +296,7 @@ export class PdfService {
   // ────────────────────────────────────────────────────────
 
   async generateBudgetRequestPdf(data: BudgetRequestData): Promise<Buffer> {
-    this.logger.log(
-      `Generating budget request PDF for ref: ${data.referenceNumber}`,
-    );
+    this.logger.log(`Generating budget request PDF for ref: ${data.referenceNumber}`);
     const doc = new PDFDocument({ size: 'A4', margin: 50 });
 
     this.addHeader(doc);
@@ -348,11 +337,7 @@ export class PdfService {
       y += 18;
 
       for (const item of data.items) {
-        doc
-          .fontSize(9)
-          .font('Helvetica')
-          .fillColor(TEXT_DARK)
-          .text(`  •  ${item}`, 60, y);
+        doc.fontSize(9).font('Helvetica').fillColor(TEXT_DARK).text(`  •  ${item}`, 60, y);
         y += 14;
       }
       y += 8;
@@ -382,9 +367,7 @@ export class PdfService {
   // ────────────────────────────────────────────────────────
 
   async generateBudgetResponsePdf(data: BudgetResponseData): Promise<Buffer> {
-    this.logger.log(
-      `Generating budget response PDF for ref: ${data.referenceNumber}`,
-    );
+    this.logger.log(`Generating budget response PDF for ref: ${data.referenceNumber}`);
     const doc = new PDFDocument({ size: 'A4', margin: 50 });
 
     this.addHeader(doc);
@@ -392,11 +375,7 @@ export class PdfService {
     let y = 115;
 
     // Title
-    doc
-      .fontSize(18)
-      .font('Helvetica-Bold')
-      .fillColor(BRAND_PRIMARY)
-      .text('Presupuesto', 50, y);
+    doc.fontSize(18).font('Helvetica-Bold').fillColor(BRAND_PRIMARY).text('Presupuesto', 50, y);
     y += 30;
 
     // Reference and date
@@ -451,10 +430,7 @@ export class PdfService {
     y += 12;
 
     // Subtotal
-    const subtotal = data.items.reduce(
-      (sum, item) => sum + item.qty * item.unitPrice,
-      0,
-    );
+    const subtotal = data.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
     const totalsX = 380;
 
     doc
@@ -472,9 +448,7 @@ export class PdfService {
           ? `Descuento: -${data.discount.toFixed(2)} €`
           : `Descuento (${data.discount}%):`;
       const discountAmount =
-        data.discountType === 'fixed'
-          ? data.discount
-          : subtotal * (data.discount / 100);
+        data.discountType === 'fixed' ? data.discount : subtotal * (data.discount / 100);
 
       doc
         .font('Helvetica')
@@ -497,11 +471,7 @@ export class PdfService {
 
     // Admin notes
     if (data.adminNotes) {
-      doc
-        .fontSize(10)
-        .font('Helvetica-Bold')
-        .fillColor(BRAND_PRIMARY)
-        .text('Notas', 50, y);
+      doc.fontSize(10).font('Helvetica-Bold').fillColor(BRAND_PRIMARY).text('Notas', 50, y);
       y += 14;
       doc
         .fontSize(9)
@@ -526,9 +496,7 @@ export class PdfService {
   // ────────────────────────────────────────────────────────
 
   async generateOrderSummaryPdf(data: OrderSummaryData): Promise<Buffer> {
-    this.logger.log(
-      `Generating order summary PDF for order: ${data.orderNumber}`,
-    );
+    this.logger.log(`Generating order summary PDF for order: ${data.orderNumber}`);
     const doc = new PDFDocument({ size: 'A4', margin: 50 });
 
     this.addHeader(doc);
@@ -565,10 +533,7 @@ export class PdfService {
         .font('Helvetica-Bold')
         .fillColor(BRAND_PRIMARY)
         .text('Dirección de envío:', 50, y);
-      doc
-        .font('Helvetica')
-        .fillColor(TEXT_DARK)
-        .text(data.shippingAddress, 160, y, { width: 300 });
+      doc.font('Helvetica').fillColor(TEXT_DARK).text(data.shippingAddress, 160, y, { width: 300 });
       y += 18;
     }
     y += 6;
@@ -600,9 +565,7 @@ export class PdfService {
             fit: [32, 32],
           });
         } catch {
-          this.logger.warn(
-            `Could not load product image for PDF: ${item.imageUrl}`,
-          );
+          this.logger.warn(`Could not load product image for PDF: ${item.imageUrl}`);
         }
       }
 

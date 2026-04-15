@@ -14,14 +14,8 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { WorkTrackerService } from './work-tracker.service';
 import type { WorkEntry, WorkEntryItem } from './work-tracker.service';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
-import {
-  CreateWorkEntryDto,
-  WorkEntryItemDto,
-} from './dto/create-work-entry.dto';
-import {
-  UpdateWorkEntryDto,
-  UpdateWorkEntryItemDto,
-} from './dto/update-work-entry.dto';
+import { CreateWorkEntryDto, WorkEntryItemDto } from './dto/create-work-entry.dto';
+import { UpdateWorkEntryDto, UpdateWorkEntryItemDto } from './dto/update-work-entry.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 
 @ApiTags('Work Tracker')
@@ -54,9 +48,7 @@ export class WorkTrackerController {
 
   @Post()
   @ApiOperation({ summary: 'Crear registro de trabajo' })
-  async create(
-    @Body() dto: CreateWorkEntryDto,
-  ): Promise<WorkEntry & { message: string }> {
+  async create(@Body() dto: CreateWorkEntryDto): Promise<WorkEntry & { message: string }> {
     const entry = await this.workTrackerService.create(dto);
     return { ...entry, message: 'Registro de trabajo creado correctamente' };
   }
@@ -73,9 +65,7 @@ export class WorkTrackerController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar registro de trabajo' })
-  async remove(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<{ message: string }> {
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<{ message: string }> {
     await this.workTrackerService.remove(id);
     return { message: 'Registro de trabajo eliminado' };
   }
@@ -102,9 +92,7 @@ export class WorkTrackerController {
 
   @Delete('items/:itemId')
   @ApiOperation({ summary: 'Eliminar item de registro' })
-  async removeItem(
-    @Param('itemId', ParseUUIDPipe) itemId: string,
-  ): Promise<{ message: string }> {
+  async removeItem(@Param('itemId', ParseUUIDPipe) itemId: string): Promise<{ message: string }> {
     await this.workTrackerService.removeItem(itemId);
     return { message: 'Item eliminado del registro' };
   }

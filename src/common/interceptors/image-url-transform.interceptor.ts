@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -42,10 +36,7 @@ export class ImageUrlTransformInterceptor implements NestInterceptor {
     this.supabaseRenderPrefix = `${supabaseUrl}/storage/v1/render/image/public/`;
   }
 
-  intercept(
-    _context: ExecutionContext,
-    next: CallHandler,
-  ): Observable<unknown> {
+  intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
     return next.handle().pipe(map((data) => this.transformUrls(data, 0)));
   }
 
@@ -64,9 +55,7 @@ export class ImageUrlTransformInterceptor implements NestInterceptor {
 
     if (typeof value === 'object') {
       const result: Record<string, unknown> = {};
-      for (const [key, val] of Object.entries(
-        value as Record<string, unknown>,
-      )) {
+      for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
         result[key] = this.transformUrls(val, depth + 1);
       }
       return result;
@@ -84,9 +73,7 @@ export class ImageUrlTransformInterceptor implements NestInterceptor {
       return url;
     }
 
-    const prefix = isRenderUrl
-      ? this.supabaseRenderPrefix
-      : this.supabaseObjectPrefix;
+    const prefix = isRenderUrl ? this.supabaseRenderPrefix : this.supabaseObjectPrefix;
     const relativePath = url.slice(prefix.length);
 
     // Strip query params (render URLs often have transformation params)

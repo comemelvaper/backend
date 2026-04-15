@@ -27,7 +27,7 @@ export default tseslint.config(
           destructuredArrayIgnorePattern: '^_',
         },
       ],
-      'no-console': 'warn',
+      'no-console': 'error',
       'prettier/prettier': ['error', { singleQuote: true, trailingComma: 'all' }],
     },
   },

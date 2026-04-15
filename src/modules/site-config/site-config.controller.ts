@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-  Logger,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, Logger, UseInterceptors } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { SiteConfigService } from './site-config.service';
 import { ShortCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
@@ -26,9 +19,7 @@ export class SiteConfigController {
     try {
       return await this.siteConfigService.getAllConfig();
     } catch (err: unknown) {
-      this.logger.warn(
-        `getAll failed — returning empty array: ${(err as Error).message}`,
-      );
+      this.logger.warn(`getAll failed — returning empty array: ${(err as Error).message}`);
       return [];
     }
   }
@@ -43,9 +34,7 @@ export class SiteConfigController {
     example: 'theme_text,theme_accent,background_image',
   })
   @ApiResponse({ status: 200, description: 'Mapa de clave → valor' })
-  async getBatch(
-    @Query('keys') keys: string,
-  ): Promise<Record<string, string | null>> {
+  async getBatch(@Query('keys') keys: string): Promise<Record<string, string | null>> {
     const keyList = (keys ?? '')
       .split(',')
       .map((k) => k.trim())
@@ -53,9 +42,7 @@ export class SiteConfigController {
     try {
       return await this.siteConfigService.getConfigBatch(keyList);
     } catch (err: unknown) {
-      this.logger.warn(
-        `getBatch(${keys}) failed — returning nulls: ${(err as Error).message}`,
-      );
+      this.logger.warn(`getBatch(${keys}) failed — returning nulls: ${(err as Error).message}`);
       return Object.fromEntries(keyList.map((k) => [k, null]));
     }
   }
@@ -68,9 +55,7 @@ export class SiteConfigController {
       const value = await this.siteConfigService.getConfig(key);
       return { value };
     } catch (err: unknown) {
-      this.logger.warn(
-        `getOne(${key}) failed — returning null: ${(err as Error).message}`,
-      );
+      this.logger.warn(`getOne(${key}) failed — returning null: ${(err as Error).message}`);
       return { value: null };
     }
   }

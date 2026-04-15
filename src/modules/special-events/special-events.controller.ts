@@ -49,9 +49,7 @@ export class SpecialEventsController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear evento especial (admin)' })
   @ApiResponse({ status: 201, description: 'Evento creado' })
-  async create(
-    @Body() dto: CreateSpecialEventDto,
-  ): Promise<DbSpecialEvent & { message: string }> {
+  async create(@Body() dto: CreateSpecialEventDto): Promise<DbSpecialEvent & { message: string }> {
     const event = await this.specialEventsService.create(dto);
     return { ...event, message: 'Evento creado correctamente' };
   }

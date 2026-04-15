@@ -19,10 +19,7 @@ process.on('uncaughtException', (err) => {
 });
 
 process.on('unhandledRejection', (reason) => {
-  logger.error(
-    'Unhandled rejection',
-    reason instanceof Error ? reason.stack : String(reason),
-  );
+  logger.error('Unhandled rejection', reason instanceof Error ? reason.stack : String(reason));
   process.exit(1);
 });
 
@@ -109,10 +106,7 @@ async function bootstrap(): Promise<void> {
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
-  app.useGlobalInterceptors(
-    new TransformInterceptor(),
-    new TimeoutInterceptor(),
-  );
+  app.useGlobalInterceptors(new TransformInterceptor(), new TimeoutInterceptor());
 
   // 5. Documentación Interactiva (Swagger)
   const config = new DocumentBuilder()
@@ -133,9 +127,7 @@ async function bootstrap(): Promise<void> {
   // To permit a new origin (e.g. a new Vercel deployment), add it to the
   // CORS_ORIGINS env var in Railway as a comma-separated list.
   // Default list covers production domains and local dev ports.
-  const allowedOrigins: string[] = process.env.CORS_ORIGINS?.split(',').map(
-    (o) => o.trim(),
-  ) || [
+  const allowedOrigins: string[] = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) || [
     'https://martasubliarte.com',
     'https://www.martasubliarte.com',
     'http://localhost:4200',

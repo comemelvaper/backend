@@ -11,10 +11,7 @@ export class SupabaseService {
   constructor(private readonly configService: ConfigService) {
     const url = this.configService.get<string>('SUPABASE_URL', '');
     const key = this.configService.get<string>('SUPABASE_KEY', '');
-    const serviceRoleKey = this.configService.get<string>(
-      'SUPABASE_SERVICE_ROLE_KEY',
-      '',
-    );
+    const serviceRoleKey = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY', '');
 
     if (!url || !key || !serviceRoleKey) {
       this.logger.error(

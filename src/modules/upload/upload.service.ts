@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 @Injectable()
@@ -29,18 +25,14 @@ export class UploadService {
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
     const path = `client-designs/${fileName}`;
 
-    const { error } = await client.storage
-      .from('client-designs')
-      .upload(path, file.buffer, {
-        contentType: file.mimetype,
-        cacheControl: '31536000',
-        upsert: false,
-      });
+    const { error } = await client.storage.from('client-designs').upload(path, file.buffer, {
+      contentType: file.mimetype,
+      cacheControl: '31536000',
+      upsert: false,
+    });
 
     if (error) {
-      throw new InternalServerErrorException(
-        `Error al subir archivo de cliente: ${error.message}`,
-      );
+      throw new InternalServerErrorException(`Error al subir archivo de cliente: ${error.message}`);
     }
 
     return path;
@@ -53,13 +45,11 @@ export class UploadService {
     const fileName = `manual_${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
     const path = `finalized/${fileName}`;
 
-    const { error } = await client.storage
-      .from('budgets')
-      .upload(path, file.buffer, {
-        contentType: file.mimetype,
-        cacheControl: '31536000',
-        upsert: false,
-      });
+    const { error } = await client.storage.from('budgets').upload(path, file.buffer, {
+      contentType: file.mimetype,
+      cacheControl: '31536000',
+      upsert: false,
+    });
 
     if (error) {
       throw new InternalServerErrorException(
@@ -78,13 +68,11 @@ export class UploadService {
     const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
     const path = `guest-designs/${fileName}`;
 
-    const { error } = await client.storage
-      .from('client-designs')
-      .upload(path, file.buffer, {
-        contentType: file.mimetype,
-        cacheControl: '31536000',
-        upsert: false,
-      });
+    const { error } = await client.storage.from('client-designs').upload(path, file.buffer, {
+      contentType: file.mimetype,
+      cacheControl: '31536000',
+      upsert: false,
+    });
 
     if (error) {
       throw new InternalServerErrorException(
@@ -103,18 +91,14 @@ export class UploadService {
     const fileName = `${crypto.randomUUID()}-${Date.now()}.${ext}`;
     const storagePath = `notes/${fileName}`;
 
-    const { error } = await client.storage
-      .from('marta-assets')
-      .upload(storagePath, file.buffer, {
-        contentType: file.mimetype,
-        cacheControl: '31536000',
-        upsert: false,
-      });
+    const { error } = await client.storage.from('marta-assets').upload(storagePath, file.buffer, {
+      contentType: file.mimetype,
+      cacheControl: '31536000',
+      upsert: false,
+    });
 
     if (error) {
-      throw new InternalServerErrorException(
-        `Error al subir imagen de nota: ${error.message}`,
-      );
+      throw new InternalServerErrorException(`Error al subir imagen de nota: ${error.message}`);
     }
 
     return `marta-assets/${storagePath}`;
@@ -131,18 +115,14 @@ export class UploadService {
       const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${ext}`;
       const path = fileName;
 
-      const { error } = await client.storage
-        .from('review-photos')
-        .upload(path, file.buffer, {
-          contentType: file.mimetype,
-          cacheControl: '31536000',
-          upsert: false,
-        });
+      const { error } = await client.storage.from('review-photos').upload(path, file.buffer, {
+        contentType: file.mimetype,
+        cacheControl: '31536000',
+        upsert: false,
+      });
 
       if (error) {
-        throw new InternalServerErrorException(
-          `Error uploading review photo: ${error.message}`,
-        );
+        throw new InternalServerErrorException(`Error uploading review photo: ${error.message}`);
       }
 
       const { data } = client.storage.from('review-photos').getPublicUrl(path);

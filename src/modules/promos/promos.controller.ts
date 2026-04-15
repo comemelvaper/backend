@@ -41,9 +41,7 @@ export class PromosController {
   @UseGuards(SupabaseAuthGuard, AdminGuard)
   @ApiOperation({ summary: 'Crear una nueva promoción (Admin)' })
   @ApiResponse({ status: 201, description: 'Promoción creada' })
-  async createPromo(
-    @Body() dto: CreatePromoDto,
-  ): Promise<DbPromo & { message: string }> {
+  async createPromo(@Body() dto: CreatePromoDto): Promise<DbPromo & { message: string }> {
     const promo = await this.promosService.createPromo(dto);
     return { ...promo, message: 'Promoción creada correctamente' };
   }

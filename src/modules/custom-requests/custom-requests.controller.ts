@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Param,
-  Body,
-  Query,
-  UseGuards,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CustomRequestsService } from './custom-requests.service';
@@ -16,10 +6,7 @@ import { CreateCustomRequestDto } from './dto/create-custom-request.dto';
 import { CreateGuestCustomRequestDto } from './dto/create-guest-custom-request.dto';
 import { RespondCustomRequestDto } from './dto/respond-custom-request.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type { DbCustomRequest } from '../../common/interfaces/database.interfaces';
 
 interface AuthenticatedRequest {
@@ -41,11 +28,7 @@ export class CustomRequestsController {
     @Query() pagination: PaginationDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedResponse<DbCustomRequest>> {
-    return this.customRequestsService.findAll(
-      req.user.id,
-      req.user.profile.role,
-      pagination,
-    );
+    return this.customRequestsService.findAll(req.user.id, req.user.profile.role, pagination);
   }
 
   @Post()

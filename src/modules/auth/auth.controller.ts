@@ -87,9 +87,7 @@ export class AuthController {
   ): Promise<LoginResponse> {
     const { email, password } = body;
     const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ??
-      req.ip ??
-      undefined;
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? req.ip ?? undefined;
     const userAgent = req.headers['user-agent'] ?? undefined;
     const data = await this.authService.signIn(email, password, ip, userAgent);
 
@@ -154,10 +152,7 @@ export class AuthController {
     @Res() res: Response,
   ): Promise<void> {
     const proto = (req.headers['x-forwarded-proto'] as string) ?? req.protocol;
-    const host =
-      (req.headers['x-forwarded-host'] as string) ??
-      req.get('host') ??
-      'localhost:3000';
+    const host = (req.headers['x-forwarded-host'] as string) ?? req.get('host') ?? 'localhost:3000';
     const callbackBaseUrl = `${proto}://${host}`;
     const url = await this.authService.getOAuthUrl(provider, callbackBaseUrl);
     res.redirect(url);
@@ -175,9 +170,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     if (!code) {
-      throw new UnauthorizedException(
-        'No se proporcionó un código de autenticación',
-      );
+      throw new UnauthorizedException('No se proporcionó un código de autenticación');
     }
     const data = await this.authService.exchangeCodeForSession(code);
     this.authService.setSessionCookie(res, data.session.access_token);
@@ -201,9 +194,7 @@ export class AuthController {
   @Throttle({ short: { ttl: 3600000, limit: 3 } })
   @ApiOperation({ summary: 'Solicitar restablecimiento de contraseña' })
   @ApiResponse({ status: 200, description: 'Email enviado si existe' })
-  async forgotPassword(
-    @Body() dto: ForgotPasswordDto,
-  ): Promise<{ message: string }> {
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ message: string }> {
     return this.authService.forgotPassword(dto.email);
   }
 
@@ -212,9 +203,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Restablecer contraseña con token' })
   @ApiResponse({ status: 200, description: 'Contraseña actualizada' })
   @ApiResponse({ status: 401, description: 'Token inválido' })
-  async resetPassword(
-    @Body() dto: ResetPasswordDto,
-  ): Promise<{ message: string }> {
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ message: string }> {
     return this.authService.resetPassword(dto.token, dto.newPassword);
   }
 
@@ -222,9 +211,7 @@ export class AuthController {
   @Throttle({ short: { ttl: 3600000, limit: 3 } })
   @ApiOperation({ summary: 'Reenviar email de verificación' })
   @ApiResponse({ status: 200, description: 'Email reenviado si existe' })
-  async resendVerification(
-    @Body() dto: ForgotPasswordDto,
-  ): Promise<{ message: string }> {
+  async resendVerification(@Body() dto: ForgotPasswordDto): Promise<{ message: string }> {
     return this.authService.resendVerification(dto.email);
   }
 
@@ -237,10 +224,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ message: string }> {
     const token = req.cookies['marta_session'];
-    if (!token)
-      throw new UnauthorizedException(
-        'No hay una sesión activa. Iniciá sesión.',
-      );
+    if (!token) throw new UnauthorizedException('No hay una sesión activa. Iniciá sesión.');
     const { access_token } = await this.authService.refreshSession(token);
     this.authService.setSessionCookie(res, access_token);
     return { message: 'Sesión refrescada correctamente' };
@@ -254,9 +238,7 @@ export class AuthController {
   @Get('session')
   @ApiOperation({ summary: 'Verificar sesión activa' })
   @ApiResponse({ status: 200, description: 'Sesión válida o usuario anónimo' })
-  async checkSession(
-    @Req() req: CookieRequest,
-  ): Promise<SessionResponse | { user: null }> {
+  async checkSession(@Req() req: CookieRequest): Promise<SessionResponse | { user: null }> {
     const token = req.cookies['marta_session'];
     if (!token) return { user: null };
 
@@ -273,9 +255,7 @@ export class AuthController {
   @Post('logout')
   @ApiOperation({ summary: 'Cerrar sesión' })
   @ApiResponse({ status: 200, description: 'Sesión cerrada' })
-  async logout(
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<LogoutResponse> {
+  async logout(@Res({ passthrough: true }) res: Response): Promise<LogoutResponse> {
     this.authService.clearSessionCookie(res);
     return { message: 'Sesión cerrada' };
   }
@@ -290,11 +270,7 @@ export class AuthController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: ChangePasswordDto,
   ): Promise<{ message: string }> {
-    return this.authService.changePassword(
-      req.user.id,
-      dto.currentPassword,
-      dto.newPassword,
-    );
+    return this.authService.changePassword(req.user.id, dto.currentPassword, dto.newPassword);
   }
 
   // ─── 2FA Endpoints ─────────────────────────────────────────────────

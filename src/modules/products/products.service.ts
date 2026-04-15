@@ -20,11 +20,11 @@ export class ProductsService {
   private readonly logger = new Logger(ProductsService.name);
 
   /**
-   * Incremented on every mutation. Cache keys embed the version so stale
-   * entries become orphaned and expire naturally (5 min TTL).
-   * Resets to 0 on restart — consistent because in-memory cache also resets.
+   * Local snapshot of the cache version for the current process.
+   * Initialised lazily on first use. Kept in sync with Supabase app_config
+   * so multiple Railway instances share the same version counter.
    */
-  private listCacheVersion = 0;
+  private localCacheVersion: number | null = null;
 
   constructor(
     private readonly supabaseService: SupabaseService,
@@ -42,9 +42,7 @@ export class ProductsService {
       )
       .order('created_at', { ascending: false });
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al cargar los productos. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar los productos. Intentá de nuevo.');
     }
     return data as DbProduct[];
   }
@@ -53,11 +51,11 @@ export class ProductsService {
     filter: ProductFilterDto,
     options: { bypassCache?: boolean } = {},
   ): Promise<PaginatedResponse<DbProduct>> {
-    const cacheKey = `products:list:v${this.listCacheVersion}:${JSON.stringify(filter)}`;
+    const version = await this.getCacheVersion();
+    const cacheKey = `products:list:v${version}:${JSON.stringify(filter)}`;
 
     if (!options.bypassCache) {
-      const cached =
-        await this.cacheManager.get<PaginatedResponse<DbProduct>>(cacheKey);
+      const cached = await this.cacheManager.get<PaginatedResponse<DbProduct>>(cacheKey);
       if (cached) return cached;
     }
 
@@ -70,6 +68,28 @@ export class ProductsService {
     return result;
   }
 
+  /**
+   * Reads the shared cache version from Supabase app_config.
+   * Falls back to local counter if the DB query fails (e.g. during cold start).
+   */
+  private async getCacheVersion(): Promise<number> {
+    try {
+      const { data } = await this.supabaseService
+        .getAdminClient()
+        .from('app_config')
+        .select('value')
+        .eq('key', 'cache_version')
+        .single();
+
+      const version = Number((data as { value: number } | null)?.value ?? 0);
+      this.localCacheVersion = version;
+      return version;
+    } catch {
+      // Fallback to local value if DB is unreachable
+      return this.localCacheVersion ?? 0;
+    }
+  }
+
   private async fetchPaginatedFromDb(
     filter: ProductFilterDto,
   ): Promise<PaginatedResponse<DbProduct>> {
@@ -79,10 +99,12 @@ export class ProductsService {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
+    // No review join — only scalar product columns.
+    // Review aggregates are fetched separately via product_stats view (one query).
     let query = client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
         { count: 'exact' },
       );
 
@@ -122,16 +144,15 @@ export class ProductsService {
       .range(from, to);
 
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al cargar los productos. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar los productos. Intentá de nuevo.');
     }
+
+    const products = (data as DbProduct[]) ?? [];
+    const statsMap = await this.fetchProductStatsMap(products.map((p) => p.id));
 
     const total = count ?? 0;
     return {
-      data: (
-        data as (DbProduct & { product_reviews?: { rating: number }[] })[]
-      ).map(this.attachRatingStats),
+      data: products.map((p) => this.mergeStats(p, statsMap)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -145,21 +166,19 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
       )
       .eq('is_bestseller', true)
       .order('created_at', { ascending: false })
       .limit(limit);
 
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al cargar los más vendidos. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al cargar los más vendidos. Intentá de nuevo.');
     }
 
-    const result = (
-      data as (DbProduct & { product_reviews?: { rating: number }[] })[]
-    ).map(this.attachRatingStats);
+    const products = (data as DbProduct[]) ?? [];
+    const statsMap = await this.fetchProductStatsMap(products.map((p) => p.id));
+    const result = products.map((p) => this.mergeStats(p, statsMap));
 
     await this.cacheManager.set(cacheKey, result, 300_000);
     return result;
@@ -174,7 +193,7 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, is_bestseller, featured, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, featured, tags, created_at, updated_at',
       )
       .eq('featured', true)
       .order('created_at', { ascending: false })
@@ -187,9 +206,9 @@ export class ProductsService {
       );
     }
 
-    const result = (
-      data as (DbProduct & { product_reviews?: { rating: number }[] })[]
-    ).map(this.attachRatingStats);
+    const products = (data as DbProduct[]) ?? [];
+    const statsMap = await this.fetchProductStatsMap(products.map((p) => p.id));
+    const result = products.map((p) => this.mergeStats(p, statsMap));
 
     await this.cacheManager.set(cacheKey, result, 300_000);
     return result;
@@ -212,9 +231,7 @@ export class ProductsService {
       );
     }
     if (!data) {
-      throw new NotFoundException(
-        'El producto que buscás no existe o fue eliminado',
-      );
+      throw new NotFoundException('El producto que buscás no existe o fue eliminado');
     }
 
     // Invalidate bestsellers cache for all limit variants
@@ -234,22 +251,16 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
       )
       .eq('id', id)
       .maybeSingle();
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al buscar el producto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al buscar el producto. Intentá de nuevo.');
     }
-    if (!data)
-      throw new NotFoundException(
-        'El producto que buscás no existe o fue eliminado',
-      );
-    return this.attachRatingStats(
-      data as DbProduct & { product_reviews?: { rating: number }[] },
-    );
+    if (!data) throw new NotFoundException('El producto que buscás no existe o fue eliminado');
+    const statsMap = await this.fetchProductStatsMap([id]);
+    return this.mergeStats(data as DbProduct, statsMap);
   }
 
   async findBySlug(slug: string): Promise<DbProduct> {
@@ -257,23 +268,18 @@ export class ProductsService {
     const { data, error } = await client
       .from('products')
       .select(
-        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at, product_reviews!product_reviews_product_id_fkey(rating)',
+        'id, name, slug, description, price, category, images, stock, is_bestseller, tags, created_at, updated_at',
       )
       .eq('slug', slug)
       .limit(1)
       .maybeSingle();
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al buscar el producto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al buscar el producto. Intentá de nuevo.');
     }
-    if (!data)
-      throw new NotFoundException(
-        'El producto que buscás no existe o fue eliminado',
-      );
-    return this.attachRatingStats(
-      data as DbProduct & { product_reviews?: { rating: number }[] },
-    );
+    if (!data) throw new NotFoundException('El producto que buscás no existe o fue eliminado');
+    const product = data as DbProduct;
+    const statsMap = await this.fetchProductStatsMap([product.id]);
+    return this.mergeStats(product, statsMap);
   }
 
   /**
@@ -301,9 +307,7 @@ export class ProductsService {
           'Ya existe un producto con un nombre similar. Usá un nombre diferente.',
         );
       }
-      throw new InternalServerErrorException(
-        'Error al crear el producto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al crear el producto. Intentá de nuevo.');
     }
 
     // Notify newsletter subscribers about new product
@@ -369,23 +373,14 @@ export class ProductsService {
       )
       .maybeSingle();
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al actualizar el producto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al actualizar el producto. Intentá de nuevo.');
     }
-    if (!data)
-      throw new NotFoundException(
-        'El producto que buscás no existe o fue eliminado',
-      );
+    if (!data) throw new NotFoundException('El producto que buscás no existe o fue eliminado');
 
     // Notify subscribers if price changed
-    if (
-      oldPrice !== null &&
-      product.price !== undefined &&
-      oldPrice !== product.price
-    ) {
-      this.notifySubscribers((data as DbProduct).name, 'price_change').catch(
-        (e) => this.logger.error(`Newsletter notification error: ${e}`),
+    if (oldPrice !== null && product.price !== undefined && oldPrice !== product.price) {
+      this.notifySubscribers((data as DbProduct).name, 'price_change').catch((e) =>
+        this.logger.error(`Newsletter notification error: ${e}`),
       );
     }
 
@@ -410,9 +405,7 @@ export class ProductsService {
       .maybeSingle();
 
     if (fetchError) {
-      throw new InternalServerErrorException(
-        'Error al buscar el producto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al buscar el producto. Intentá de nuevo.');
     }
     if (!existing) {
       throw new NotFoundException('Producto no encontrado');
@@ -420,9 +413,7 @@ export class ProductsService {
 
     const { error } = await client.from('products').delete().eq('id', id);
     if (error) {
-      throw new InternalServerErrorException(
-        'Error al eliminar el producto. Intentá de nuevo.',
-      );
+      throw new InternalServerErrorException('Error al eliminar el producto. Intentá de nuevo.');
     }
     await this.clearProductsCache();
     this.eventEmitter.emit('products.mutated', { action: 'delete', id });
@@ -442,9 +433,7 @@ export class ProductsService {
       .eq('active', true);
 
     if (error || !subscribers) {
-      this.logger.error(
-        `Error fetching subscribers for notification: ${error?.message}`,
-      );
+      this.logger.error(`Error fetching subscribers for notification: ${error?.message}`);
       return;
     }
 
@@ -456,9 +445,7 @@ export class ProductsService {
           productName,
           changeType,
         )
-        .catch((e) =>
-          this.logger.error(`Failed to notify ${subscriber.email}: ${e}`),
-        );
+        .catch((e) => this.logger.error(`Failed to notify ${subscriber.email}: ${e}`));
     }
 
     this.logger.log(
@@ -466,23 +453,65 @@ export class ProductsService {
     );
   }
 
-  private attachRatingStats(
-    product: DbProduct & { product_reviews?: { rating: number }[] },
+  /**
+   * Batch-fetches review aggregates from product_stats view for the given IDs.
+   * Single query regardless of how many products are in the list — eliminates N+1.
+   */
+  private async fetchProductStatsMap(
+    productIds: string[],
+  ): Promise<Map<string, { avg_rating: number; review_count: number }>> {
+    if (productIds.length === 0) return new Map();
+
+    const client = this.supabaseService.getAdminClient();
+    const { data } = await client
+      .from('product_stats')
+      .select('id, avg_rating, review_count')
+      .in('id', productIds);
+
+    const map = new Map<string, { avg_rating: number; review_count: number }>();
+    for (const row of (data ?? []) as {
+      id: string;
+      avg_rating: number | null;
+      review_count: number | null;
+    }[]) {
+      map.set(row.id, {
+        avg_rating: row.avg_rating ?? 0,
+        review_count: row.review_count ?? 0,
+      });
+    }
+    return map;
+  }
+
+  /** Merges a product with its pre-fetched stats from product_stats view. */
+  private mergeStats(
+    product: DbProduct,
+    statsMap: Map<string, { avg_rating: number; review_count: number }>,
   ): DbProduct {
-    const { product_reviews, ...rest } = product;
-    const reviews = product_reviews ?? [];
-    const review_count = reviews.length;
-    const avg_rating =
-      review_count > 0
-        ? reviews.reduce((sum, r) => sum + r.rating, 0) / review_count
-        : 0;
-    return { ...rest, avg_rating, review_count };
+    const stats = statsMap.get(product.id);
+    return {
+      ...product,
+      avg_rating: stats?.avg_rating ?? 0,
+      review_count: stats?.review_count ?? 0,
+    };
   }
 
   private async clearProductsCache(): Promise<void> {
-    // Increment version — all existing list cache keys become orphaned and
-    // expire naturally after their 5 min TTL without needing pattern deletion.
-    this.listCacheVersion++;
+    // Increment shared version counter in Supabase — all Railway instances
+    // will pick up the new version on the next request, making stale cache keys
+    // orphaned and letting them expire naturally after their 5 min TTL.
+    try {
+      const currentVersion = await this.getCacheVersion();
+      const nextVersion = currentVersion + 1;
+      await this.supabaseService
+        .getAdminClient()
+        .from('app_config')
+        .update({ value: nextVersion })
+        .eq('key', 'cache_version');
+      this.localCacheVersion = nextVersion;
+    } catch (e) {
+      // Non-fatal: stale cache will expire on its own after TTL
+      this.logger.warn(`Failed to increment cache version in app_config: ${String(e)}`);
+    }
 
     for (const limit of [3, 6, 8, 10, 12, 20]) {
       await this.cacheManager.del(`products:bestsellers:${limit}`);

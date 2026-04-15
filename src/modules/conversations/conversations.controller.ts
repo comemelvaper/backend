@@ -1,23 +1,10 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Param,
-  Body,
-  Query,
-  UseGuards,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ConversationsService } from './conversations.service';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
-import type {
-  PaginationDto,
-  PaginatedResponse,
-} from '../../common/dto/pagination.dto';
+import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import type {
   DbConversation,
   DbConversationMessage,
@@ -112,8 +99,7 @@ export class ConversationsController {
     );
     return {
       updated,
-      message:
-        updated > 0 ? 'Mensajes marcados como leídos' : 'Sin mensajes nuevos',
+      message: updated > 0 ? 'Mensajes marcados como leídos' : 'Sin mensajes nuevos',
     };
   }
 }

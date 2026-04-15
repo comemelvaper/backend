@@ -171,5 +171,263 @@ describe('ProductsService', () => {
 
       await expect(service.remove('non-existent-id')).rejects.toThrow('Producto no encontrado');
     });
+
+    it('removes an existing product', async (): Promise<void> => {
+      // First call: existence check returns data
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: { id: '1' }, error: null });
+      // delete chain
+      mockAdminClient.eq.mockResolvedValueOnce({ error: null });
+
+      await expect(service.remove('existing-id')).resolves.toBeUndefined();
+    });
+
+    it('throws InternalServerErrorException on fetch error', async (): Promise<void> => {
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'DB error' },
+      });
+
+      await expect(service.remove('id')).rejects.toThrow('Error al buscar el producto');
+    });
+  });
+
+  describe('findOne()', () => {
+    it('returns a product by id', async (): Promise<void> => {
+      const product = {
+        id: '1',
+        name: 'Test',
+        slug: 'test',
+        price: 10,
+        category: 'mugs',
+        images: [],
+        stock: 5,
+        is_bestseller: false,
+        tags: [],
+        description: '',
+        created_at: '2024-01-01',
+        updated_at: '2024-01-01',
+      };
+      // findOne query
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: product, error: null });
+      // fetchProductStatsMap
+      mockAdminClient.in.mockResolvedValueOnce({ data: [], error: null });
+
+      const result = await service.findOne('1');
+
+      expect(result.id).toBe('1');
+      expect(result.name).toBe('Test');
+    });
+
+    it('throws NotFoundException when product not found', async (): Promise<void> => {
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+
+      await expect(service.findOne('nonexistent')).rejects.toThrow(
+        'El producto que buscás no existe',
+      );
+    });
+
+    it('throws InternalServerErrorException on DB error', async (): Promise<void> => {
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'DB error' },
+      });
+
+      await expect(service.findOne('id')).rejects.toThrow('Error al buscar el producto');
+    });
+  });
+
+  describe('findBySlug()', () => {
+    it('returns a product by slug', async (): Promise<void> => {
+      const product = {
+        id: '1',
+        name: 'Test',
+        slug: 'test',
+        price: 10,
+        category: 'mugs',
+        images: [],
+        stock: 5,
+        is_bestseller: false,
+        tags: [],
+        description: '',
+        created_at: '2024-01-01',
+        updated_at: '2024-01-01',
+      };
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: product, error: null });
+      mockAdminClient.in.mockResolvedValueOnce({ data: [], error: null });
+
+      const result = await service.findBySlug('test');
+
+      expect(result.slug).toBe('test');
+    });
+
+    it('throws NotFoundException when slug not found', async (): Promise<void> => {
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+
+      await expect(service.findBySlug('not-exists')).rejects.toThrow(
+        'El producto que buscás no existe',
+      );
+    });
+  });
+
+  describe('update()', () => {
+    it('throws NotFoundException when product does not exist', async (): Promise<void> => {
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+
+      await expect(service.update('nonexistent', { name: 'New name' })).rejects.toThrow(
+        'El producto que buscás no existe',
+      );
+    });
+
+    it('updates a product and returns updated data', async (): Promise<void> => {
+      const updatedProduct = {
+        id: '1',
+        name: 'Updated',
+        slug: 'updated',
+        price: 20,
+        category: 'mugs',
+        images: [],
+        stock: 3,
+        is_bestseller: false,
+        tags: [],
+        description: '',
+        created_at: '2024-01-01',
+        updated_at: '2024-01-02',
+      };
+      // update chain resolves with data via maybeSingle
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: updatedProduct, error: null });
+      // fetchProductStatsMap
+      mockAdminClient.in.mockResolvedValueOnce({ data: [], error: null });
+      // clearProductsCache: getCacheVersion single + update cache version
+      mockAdminClient.single.mockResolvedValueOnce({ data: { value: 1 }, error: null });
+
+      const result = await service.update('1', { name: 'Updated' });
+
+      expect(result.name).toBe('Updated');
+    });
+
+    it('throws InternalServerErrorException on update DB error', async (): Promise<void> => {
+      // update chain
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'Update error' },
+      });
+
+      await expect(service.update('1', { name: 'Test' })).rejects.toThrow(
+        'Error al actualizar el producto',
+      );
+    });
+
+    it('ignores unknown columns in update payload', async (): Promise<void> => {
+      const updatedProduct = {
+        id: '1',
+        name: 'Valid',
+        slug: 'valid',
+        price: 10,
+        category: 'mugs',
+        images: [],
+        stock: 1,
+        is_bestseller: false,
+        tags: [],
+        description: '',
+        created_at: '2024-01-01',
+        updated_at: '2024-01-01',
+      };
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: updatedProduct, error: null });
+      mockAdminClient.in.mockResolvedValueOnce({ data: [], error: null });
+      mockAdminClient.single.mockResolvedValueOnce({ data: { value: 1 }, error: null });
+
+      // unknown_col should be silently ignored
+      const result = await service.update('1', {
+        name: 'Valid',
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        unknown_col: 'ignored' as any,
+      });
+
+      expect(result.name).toBe('Valid');
+    });
+  });
+
+  describe('getBestsellers()', () => {
+    it('returns bestsellers from DB when not cached', async (): Promise<void> => {
+      const bestsellers = [
+        {
+          id: 'b1',
+          name: 'Bestseller',
+          slug: 'bestseller',
+          price: 25,
+          category: 'mugs',
+          images: [],
+          stock: 10,
+          is_bestseller: true,
+          tags: [],
+          description: '',
+          created_at: '2024-01-01',
+          updated_at: '2024-01-01',
+        },
+      ];
+
+      mockCacheManager.get.mockResolvedValueOnce(null);
+      mockAdminClient.limit.mockResolvedValueOnce({ data: bestsellers, error: null });
+      mockAdminClient.in.mockResolvedValueOnce({ data: [], error: null });
+
+      const result = await service.getBestsellers(6);
+
+      expect(Array.isArray(result)).toBe(true);
+    });
+
+    it('returns cached bestsellers when cache hit', async (): Promise<void> => {
+      const cached = [{ id: 'cached-1', name: 'Cached' }];
+      mockCacheManager.get.mockResolvedValueOnce(cached);
+
+      const result = await service.getBestsellers(6);
+
+      expect(result).toEqual(cached);
+    });
+
+    it('throws InternalServerErrorException on DB error', async (): Promise<void> => {
+      mockCacheManager.get.mockResolvedValueOnce(null);
+      mockAdminClient.limit.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'DB error' },
+      });
+
+      await expect(service.getBestsellers(6)).rejects.toThrow('Error al cargar los más vendidos');
+    });
+  });
+
+  describe('setBestseller()', () => {
+    it('throws NotFoundException when product not found', async (): Promise<void> => {
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+
+      await expect(service.setBestseller('nonexistent', true)).rejects.toThrow(
+        'El producto que buscás no existe',
+      );
+    });
+
+    it('updates bestseller status and returns product', async (): Promise<void> => {
+      const product = {
+        id: '1',
+        name: 'Test',
+        slug: 'test',
+        price: 10,
+        category: 'mugs',
+        images: [],
+        stock: 5,
+        is_bestseller: true,
+        tags: [],
+        description: '',
+        created_at: '2024-01-01',
+        updated_at: '2024-01-01',
+      };
+      mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: product, error: null });
+
+      const result = await service.setBestseller('1', true);
+
+      expect(result.is_bestseller).toBe(true);
+      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+        'products.mutated',
+        expect.objectContaining({ action: 'update' }),
+      );
+    });
   });
 });

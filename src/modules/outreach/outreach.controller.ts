@@ -39,7 +39,13 @@ export class OutreachController {
 
   @Get('companies')
   @ApiOperation({ summary: 'Listar empresas de outreach (paginado)' })
-  @UsePipes(new ValidationPipe({ transform: true }))
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   async getCompanies(
     @Query() filter: OutreachFilterDto,
   ): Promise<PaginatedResponse<OutreachCompany>> {
@@ -76,7 +82,13 @@ export class OutreachController {
 
   @Get('campaigns')
   @ApiOperation({ summary: 'Listar campañas (paginado)' })
-  @UsePipes(new ValidationPipe({ transform: true }))
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   async getCampaigns(
     @Query() filter: OutreachFilterDto,
   ): Promise<PaginatedResponse<OutreachCampaign>> {

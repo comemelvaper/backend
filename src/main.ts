@@ -102,7 +102,11 @@ async function bootstrap(): Promise<void> {
   // 4. Estandarización Global (Clean Architecture)
   app.useGlobalPipes(
     new SanitizePipe(),
-    new ValidationPipe({ whitelist: true, transform: true }),
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(

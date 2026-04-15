@@ -711,20 +711,34 @@ export class AuthService {
     // Invalidate all existing sessions so old session cookies cannot bypass 2FA.
     // updateUserById with no field changes triggers a session refresh cycle in
     // Supabase Auth, effectively revoking all JWTs issued before this point.
+    // CRITICAL: If this fails, we MUST rollback 2FA activation. A pre-2FA session
+    // token remaining valid is an account takeover vector.
     const { error: sessionError } = await adminClient.auth.admin.updateUserById(
       userId,
       {},
     );
     if (sessionError) {
-      this.logger.warn(
-        `enable2FA: could not invalidate previous sessions for ${userId}: ${sessionError.message}`,
+      this.logger.error(
+        `enable2FA: failed to invalidate previous sessions for ${userId}: ${sessionError.message}. Rolling back 2FA activation.`,
       );
-      // Non-fatal — 2FA is already persisted; log the warning and continue.
-    } else {
-      this.logger.log(
-        `enable2FA: previous sessions invalidated for user ${userId}`,
+      // Rollback: revert 2FA fields so the database does not reflect 2FA as active
+      // while old session tokens remain valid.
+      await adminClient
+        .from('profiles')
+        .update({
+          totp_secret: null,
+          two_factor_enabled: false,
+          backup_codes: null,
+        })
+        .eq('id', userId);
+      throw new InternalServerErrorException(
+        'No se pudieron invalidar las sesiones previas. La activación de 2FA fue cancelada por seguridad. Intentá de nuevo.',
       );
     }
+
+    this.logger.log(
+      `enable2FA: previous sessions invalidated for user ${userId}`,
+    );
 
     return {
       backupCodes,

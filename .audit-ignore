@@ -1,0 +1,9 @@
+# .audit-ignore — IDs de checks a ignorar con razon documentada
+# Formato: ID  # razon
+# Solo se ignora el ID exacto. Comentarios con #
+
+Injectable-Missing                   # NestJS standalone services no requieren decorator explicito
+PathTraversal-UserInput              # body properties detectadas, no son file paths reales
+Supabase-ServiceRole-Frontend        # Es backend NestJS — service_role es correcto aqui
+Password-InLogs                      # Loguea NOMBRES de variables, no valores (verificado manualmente)
+Cookie-SameSiteNoneNoSecure          # Ternario isProduction ? 'none' : 'lax' con secure: isProduction

@@ -16,6 +16,10 @@ import { ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger
 import { Throttle } from '@nestjs/throttler';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
 import { UploadService } from './upload.service';
+import {
+  validateUploadedFile,
+  validateUploadedFiles,
+} from '../../common/validators/file-upload.validator';
 
 const IMAGE_PIPE = new ParseFilePipe({
   validators: [
@@ -43,6 +47,7 @@ export class UploadController {
   async uploadClientFile(
     @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
   ): Promise<{ path: string }> {
+    validateUploadedFile(file);
     const path = await this.uploadService.uploadClientFile(file);
     return { path };
   }
@@ -59,6 +64,7 @@ export class UploadController {
   async uploadGuestFile(
     @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
   ): Promise<{ url: string }> {
+    validateUploadedFile(file);
     const url = await this.uploadService.uploadGuestFile(file);
     return { url };
   }
@@ -78,6 +84,7 @@ export class UploadController {
   async uploadNoteImage(
     @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
   ): Promise<{ path: string }> {
+    validateUploadedFile(file);
     const path = await this.uploadService.uploadNoteImage(file);
     return { path };
   }
@@ -103,6 +110,7 @@ export class UploadController {
   ): Promise<string[]> {
     const defaultFiles = files || [];
     if (defaultFiles.length === 0) throw new BadRequestException('Se requiere al menos una foto');
+    validateUploadedFiles(defaultFiles);
     return this.uploadService.uploadReviewPhotos(defaultFiles);
   }
 }

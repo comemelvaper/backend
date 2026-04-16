@@ -29,8 +29,12 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('returns basic health payload with status ok', () => {
+      const result = appController.getRoot();
+      expect(result.status).toBe('ok');
+      expect(result.service).toBe('marta-web-back');
+      expect(typeof result.timestamp).toBe('string');
+      expect(typeof result.uptime).toBe('number');
     });
   });
 });

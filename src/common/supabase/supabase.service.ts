@@ -10,12 +10,16 @@ export class SupabaseService {
 
   constructor(private readonly configService: ConfigService) {
     const url = this.configService.get<string>('SUPABASE_URL', '');
-    const key = this.configService.get<string>('SUPABASE_KEY', '');
+    // Prefer SUPABASE_ANON_KEY (new canonical name). Fallback to SUPABASE_KEY for
+    // backward compatibility with existing Railway/Vercel env vars until migration completes.
+    const anonKey =
+      this.configService.get<string>('SUPABASE_ANON_KEY', '') ||
+      this.configService.get<string>('SUPABASE_KEY', '');
     const serviceRoleKey = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY', '');
 
-    if (!url || !key || !serviceRoleKey) {
+    if (!url || !anonKey || !serviceRoleKey) {
       this.logger.error(
-        'Missing SUPABASE_URL, SUPABASE_KEY, or SUPABASE_SERVICE_ROLE_KEY — Supabase clients will not work',
+        'Missing SUPABASE_URL, SUPABASE_ANON_KEY (or legacy SUPABASE_KEY), or SUPABASE_SERVICE_ROLE_KEY — Supabase clients will not work',
       );
     }
 
@@ -23,7 +27,7 @@ export class SupabaseService {
 
     this.clientInstance = createClient(
       url || 'https://placeholder.supabase.co',
-      key || 'placeholder',
+      anonKey || 'placeholder',
       { auth: authOpts },
     );
     this.adminClientInstance = createClient(
@@ -32,7 +36,7 @@ export class SupabaseService {
       { auth: authOpts },
     );
 
-    if (url && key && serviceRoleKey) {
+    if (url && anonKey && serviceRoleKey) {
       this.logger.log('Supabase clients initialized (anon + service_role)');
     }
   }

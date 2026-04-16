@@ -32,6 +32,10 @@ import { SendCouponBulkDto } from './dto/send-coupon-bulk.dto';
 import { BatchUpdateTagsDto } from './dto/batch-update-tags.dto';
 import { UpdateConfigDto } from './dto/update-config.dto';
 import { SanitizedOrder, SanitizedBudget } from '../../common/utils/sanitize-response';
+import {
+  validateUploadedFile,
+  validateUploadedFiles,
+} from '../../common/validators/file-upload.validator';
 
 interface CustomerHistoryResponse {
   customer: DbProfile;
@@ -185,6 +189,8 @@ export class AdminController {
     )
     file: Express.Multer.File,
   ): Promise<{ url: string }> {
+    // Defense-in-depth: validate extension + MIME against shared whitelist
+    validateUploadedFile(file);
     const url = await this.adminService.uploadImage(file);
     return { url };
   }
@@ -207,6 +213,8 @@ export class AdminController {
     )
     files: Express.Multer.File[],
   ): Promise<{ urls: string[] }> {
+    // Defense-in-depth: validate extensions + MIMEs against shared whitelist
+    validateUploadedFiles(files);
     const urls = await this.adminService.uploadImages(files);
     return { urls };
   }
@@ -229,6 +237,8 @@ export class AdminController {
     )
     file: Express.Multer.File,
   ): Promise<{ url: string }> {
+    // Defense-in-depth: validate extension + MIME against shared whitelist
+    validateUploadedFile(file);
     const url = await this.adminService.uploadImage(file, 'events');
     return { url };
   }
@@ -251,6 +261,8 @@ export class AdminController {
     )
     file: Express.Multer.File,
   ): Promise<{ url: string }> {
+    // Defense-in-depth: validate extension + MIME against shared whitelist
+    validateUploadedFile(file);
     const url = await this.uploadService.uploadBudgetFile(file);
     return { url };
   }

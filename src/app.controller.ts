@@ -1,6 +1,6 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import { ApiOperation, ApiTags, ApiExcludeEndpoint } from '@nestjs/swagger';
-import { AppService } from './app.service';
+import { AppService, type BasicHealthPayload } from './app.service';
 import { SupabaseService } from './common/supabase/supabase.service';
 
 @ApiTags('App')
@@ -12,8 +12,9 @@ export class AppController {
   ) {}
 
   @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  @ApiOperation({ summary: 'Root endpoint — returns basic service health' })
+  getRoot(): BasicHealthPayload {
+    return this.appService.getBasicHealth();
   }
 
   @Get('robots.txt')

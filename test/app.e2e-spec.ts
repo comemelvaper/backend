@@ -20,10 +20,32 @@ describe('AppController (e2e)', () => {
     await app.close();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  describe('GET /health', () => {
+    it('returns 200 with status ok and required fields', () => {
+      return request(app.getHttpServer())
+        .get('/health')
+        .expect(200)
+        .expect((res) => {
+          expect(['ok', 'degraded']).toContain(res.body.status);
+          expect(typeof res.body.timestamp).toBe('string');
+          expect(typeof res.body.uptime).toBe('number');
+          expect(res.body.services).toBeDefined();
+          expect(new Date(res.body.timestamp).toString()).not.toBe('Invalid Date');
+        });
+    });
+  });
+
+  describe('GET /', () => {
+    it('returns basic health payload', () => {
+      return request(app.getHttpServer())
+        .get('/')
+        .expect(200)
+        .expect((res) => {
+          expect(res.body.status).toBe('ok');
+          expect(res.body.service).toBe('marta-web-back');
+          expect(typeof res.body.timestamp).toBe('string');
+          expect(typeof res.body.uptime).toBe('number');
+        });
+    });
   });
 });

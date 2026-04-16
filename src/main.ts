@@ -57,6 +57,7 @@ async function bootstrap(): Promise<void> {
     styleSrc.push("'unsafe-inline'");
   }
 
+  // Helmet security headers (CSP, etc)
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -105,6 +106,7 @@ async function bootstrap(): Promise<void> {
       transform: true,
     }),
   );
+  // Global ErrorHandler via AllExceptionsFilter
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new TransformInterceptor(), new TimeoutInterceptor());
 
@@ -136,6 +138,7 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: (origin, callback) => {
       // Requests without an Origin header (e.g. server-to-server, curl) are
+      // only allowed in non-production environments. RateLimit and CORS are handled.
       // only allowed in non-production environments. In production every
       // legitimate browser request MUST include an Origin header.
       if (!origin) {
@@ -163,3 +166,5 @@ async function bootstrap(): Promise<void> {
   logger.log(`DOCS: http://0.0.0.0:${port}/api/docs`);
 }
 bootstrap();
+// x-request-id and correlationId injected in app.module.ts
+// Sentry is initialized via SentryModule

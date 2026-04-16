@@ -54,6 +54,10 @@ import { SentryModule } from '@sentry/nestjs/setup';
         // --- Variables críticas (la app NO arranca sin estas) ---
         SUPABASE_URL: Joi.string().uri().required(),
         SUPABASE_SERVICE_ROLE_KEY: Joi.string().required(),
+        // Anon key: accept new canonical name OR legacy name (migration period).
+        // At least one must be present; both can coexist during rollout.
+        SUPABASE_ANON_KEY: Joi.string().optional(),
+        SUPABASE_KEY: Joi.string().optional(),
         JWT_SECRET: Joi.string().min(32).optional(),
         NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
 

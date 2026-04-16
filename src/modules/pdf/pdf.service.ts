@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import Decimal from 'decimal.js';
 
 interface BudgetRequestData {
   clientName: string;
@@ -416,7 +417,11 @@ export class PdfService {
       doc.text(item.customization || '—', col2, y + 6, { width: 60 });
       doc.text(String(item.qty), col3, y + 6);
       doc.text(`${item.unitPrice.toFixed(2)} €`, col4, y + 6);
-      doc.text(`${(item.qty * item.unitPrice).toFixed(2)} €`, col5, y + 6);
+      doc.text(
+        `${new Decimal(item.qty).times(item.unitPrice).toDecimalPlaces(2).toFixed(2)} €`,
+        col5,
+        y + 6,
+      );
       y += 20;
     }
 
@@ -429,8 +434,11 @@ export class PdfService {
       .stroke();
     y += 12;
 
-    // Subtotal
-    const subtotal = data.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
+    // Subtotal (Decimal.js — zero floating point errors)
+    const subtotal = data.items
+      .reduce((sum, item) => sum.plus(new Decimal(item.qty).times(item.unitPrice)), new Decimal(0))
+      .toDecimalPlaces(2)
+      .toNumber();
     const totalsX = 380;
 
     doc
@@ -448,7 +456,12 @@ export class PdfService {
           ? `Descuento: -${data.discount.toFixed(2)} €`
           : `Descuento (${data.discount}%):`;
       const discountAmount =
-        data.discountType === 'fixed' ? data.discount : subtotal * (data.discount / 100);
+        data.discountType === 'fixed'
+          ? data.discount
+          : new Decimal(subtotal)
+              .times(new Decimal(data.discount).div(100))
+              .toDecimalPlaces(2)
+              .toNumber();
 
       doc
         .font('Helvetica')
@@ -574,7 +587,11 @@ export class PdfService {
       doc.text(item.name, textX, y + 14, { width: col2 - textX - 8 });
       doc.text(String(item.qty), col2, y + 14);
       doc.text(`${item.unitPrice.toFixed(2)} €`, col3, y + 14);
-      doc.text(`${(item.qty * item.unitPrice).toFixed(2)} €`, col4, y + 14);
+      doc.text(
+        `${new Decimal(item.qty).times(item.unitPrice).toDecimalPlaces(2).toFixed(2)} €`,
+        col4,
+        y + 14,
+      );
       y += ROW_HEIGHT;
     }
 

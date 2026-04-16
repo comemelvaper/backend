@@ -31,6 +31,10 @@ import { RequestRevisionDto } from './dto/request-revision.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { BudgetFilterDto } from './dto/budget-filter.dto';
+import {
+  validateUploadedFile,
+  validateUploadedFiles,
+} from '../../common/validators/file-upload.validator';
 
 /**
  * @controller BudgetsController
@@ -139,6 +143,8 @@ export class BudgetsController {
     admin_pdf_url: string;
     signed_url: string;
   }> {
+    // Defense-in-depth: validate extension + MIME against shared whitelist
+    validateUploadedFile(file);
     return this.budgetsService.adminUploadPdf(id, file, dto);
   }
 
@@ -256,6 +262,8 @@ export class BudgetsController {
     )
     files: Express.Multer.File[],
   ): Promise<{ urls: string[] }> {
+    // Defense-in-depth: validate extensions + MIMEs against shared whitelist
+    validateUploadedFiles(files);
     const urls = await this.budgetsService.uploadQuoteImages(files);
     return { urls };
   }

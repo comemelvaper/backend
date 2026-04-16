@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
+import Decimal from 'decimal.js';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type {
@@ -770,14 +771,14 @@ export class AiToolsService {
           product_name: product.name,
           quantity: item.quantity,
           unit_price: product.price,
-          subtotal: product.price * item.quantity,
+          subtotal: new Decimal(product.price).times(item.quantity).toNumber(),
         });
       } else {
         notFound.push(item.product_name);
       }
     }
 
-    const subtotal = quoteItems.reduce((sum, i) => sum + i.subtotal, 0);
+    const subtotal = quoteItems.reduce((sum, i) => sum.plus(i.subtotal), new Decimal(0)).toNumber();
     let discountAmount = 0;
     let discountDescription: string | null = null;
 
@@ -801,18 +802,21 @@ export class AiToolsService {
 
         if (meetsMinimum) {
           if (c.discount_type === 'percentage') {
-            discountAmount = subtotal * (c.discount_value / 100);
-            discountDescription = `${c.discount_value}% de descuento con cupon ${couponCode}`;
+            discountAmount = new Decimal(subtotal)
+              .times(new Decimal(c.discount_value).div(100))
+              .toDecimalPlaces(2)
+              .toNumber();
+            discountDescription = `${c.discount_value}% de descuento con cupón ${couponCode}`;
           } else {
             discountAmount = c.discount_value;
-            discountDescription = `${c.discount_value} EUR de descuento con cupon ${couponCode}`;
+            discountDescription = `${c.discount_value} EUR de descuento con cupón ${couponCode}`;
           }
         }
       }
     }
 
-    const total = subtotal - discountAmount;
-    const advancePayment = total * 0.5;
+    const total = new Decimal(subtotal).minus(discountAmount).toDecimalPlaces(2).toNumber();
+    const advancePayment = new Decimal(total).times(0.5).toDecimalPlaces(2).toNumber();
 
     return JSON.stringify({
       items: quoteItems,

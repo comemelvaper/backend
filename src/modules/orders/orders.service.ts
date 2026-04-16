@@ -22,6 +22,7 @@ import {
   SanitizedOrder,
 } from '../../common/utils/sanitize-response';
 import Stripe from 'stripe';
+import Decimal from 'decimal.js';
 
 interface OrderItemWithDetails {
   id: string;
@@ -96,7 +97,7 @@ export class OrdersService {
     // 2. Create payment intent with server-calculated amount
     try {
       const paymentIntent = await this.stripe.paymentIntents.create({
-        amount: Math.round(order.total_amount * 100),
+        amount: new Decimal(order.total_amount).times(100).toDecimalPlaces(0).toNumber(),
         currency: 'eur',
         automatic_payment_methods: { enabled: true },
         // NOTE: userId intentionally excluded from metadata to avoid leaking internal IDs in Stripe logs.
@@ -159,16 +160,18 @@ export class OrdersService {
       }
     }
 
-    // 2. Calculate total server-side
-    let subtotal = dto.items.reduce(
-      (acc, item) => acc + (priceMap.get(item.productId) ?? 0) * item.quantity,
-      0,
+    // 2. Calculate total server-side using Decimal.js (zero floating-point errors)
+    let subtotalDecimal = dto.items.reduce(
+      (acc, item) => acc.plus(new Decimal(priceMap.get(item.productId) ?? 0).times(item.quantity)),
+      new Decimal(0),
     );
 
     // Apply Premium wrap charge
     if (dto.wants_gift_wrap) {
-      subtotal += 3.5;
+      subtotalDecimal = subtotalDecimal.plus(3.5);
     }
+
+    const subtotal = subtotalDecimal.toDecimalPlaces(2).toNumber();
 
     // 3. Apply coupon if provided
     let discountAmount = 0;
@@ -178,13 +181,18 @@ export class OrdersService {
       couponId = coupon.id;
 
       if (coupon.discount_type === 'percentage') {
-        discountAmount = Math.round(subtotal * (coupon.discount_value / 100) * 100) / 100;
+        discountAmount = subtotalDecimal
+          .times(new Decimal(coupon.discount_value).div(100))
+          .toDecimalPlaces(2)
+          .toNumber();
       } else {
         discountAmount = Math.min(coupon.discount_value, subtotal);
       }
     }
 
-    const totalAmount = Math.max(subtotal - discountAmount, 0);
+    const totalAmount = Decimal.max(subtotalDecimal.minus(discountAmount), new Decimal(0))
+      .toDecimalPlaces(2)
+      .toNumber();
 
     // 4. Insert order
     const metadata: Record<string, unknown> = {
@@ -361,7 +369,7 @@ export class OrdersService {
     const emailItems = ((items as unknown as OrderItemWithProduct[]) ?? []).map((i) => ({
       name: i.products?.name ?? 'Product',
       quantity: i.quantity,
-      price: i.unit_price * i.quantity,
+      price: new Decimal(i.unit_price).times(i.quantity).toDecimalPlaces(2).toNumber(),
       imageUrl: i.products?.images?.[0] ?? undefined,
     }));
 
@@ -375,7 +383,7 @@ export class OrdersService {
           items: emailItems.map((i) => ({
             name: i.name,
             qty: i.quantity,
-            unitPrice: i.price / i.quantity,
+            unitPrice: new Decimal(i.price).div(i.quantity).toDecimalPlaces(2).toNumber(),
             imageUrl: i.imageUrl,
           })),
           totalAmount: order.total_amount,

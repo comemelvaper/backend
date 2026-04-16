@@ -82,7 +82,7 @@ export class ImagesService {
       if (options.width) params.set('width', String(options.width));
       if (options.height) params.set('height', String(options.height));
       params.set('quality', String(options.quality ?? 80));
-      if (options.resize) params.set('resize', options.resize ?? 'cover');
+      if (options.resize) params.set('resize', options.resize ?? 'contain');
       return `${supabaseUrl}/storage/v1/render/image/public/${bucket}/${path}?${params}`;
     }
 
@@ -313,7 +313,7 @@ export class ImagesService {
         width: options.width,
         height: options.height,
         quality: options.quality ?? 80,
-        resize: options.resize ?? 'cover',
+        resize: options.resize ?? 'contain',
       };
 
       let targetFormat = options.format ?? 'auto';

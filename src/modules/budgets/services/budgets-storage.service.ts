@@ -175,12 +175,10 @@ export class BudgetsStorageService {
         // Mapeo inteligente: Si viene del nuevo sistema usa units/pvpUnidadBase, si no usa quantity/unitPrice
         const quantity = item.units ?? item.quantity ?? 1;
         const basePrice = item.pvpUnidadBase ?? item.unitPrice ?? 0;
-        
+
         // Sumar todos los extras si existen
-        const extras = (item.pvpFolios ?? 0) + 
-                       (item.pvpMaquinas ?? 0) + 
-                       (item.pvpTintas ?? 0);
-        
+        const extras = (item.pvpFolios ?? 0) + (item.pvpMaquinas ?? 0) + (item.pvpTintas ?? 0);
+
         return {
           name: item.name || 'Producto personalizado',
           qty: quantity,

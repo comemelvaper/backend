@@ -1,16 +1,20 @@
 import {
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { BudgetsRepository } from './repositories/budgets.repository';
+import {
+  BudgetEmailLogRepository,
+  BudgetEmailLogEntry,
+} from './repositories/budget-email-log.repository';
 import { BudgetsTokenService } from './services/budgets-token.service';
 import { BudgetsStripeService } from './services/budgets-stripe.service';
 import { BudgetsStorageService } from './services/budgets-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { budgetReadySubject } from '../notifications/email-templates';
 import { AuditService } from '../../common/services/audit.service';
 import { DbDesignProposal } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
@@ -29,12 +33,59 @@ export class BudgetsService {
 
   constructor(
     private readonly repository: BudgetsRepository,
+    private readonly emailLogRepository: BudgetEmailLogRepository,
     private readonly tokenService: BudgetsTokenService,
     private readonly stripeService: BudgetsStripeService,
     private readonly storageService: BudgetsStorageService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
-  ) { }
+  ) {}
+
+  /**
+   * Envía el presupuesto finalizado al cliente y registra el resultado
+   * en `budget_email_log` (success o failure). Es el único punto de entrada
+   * que debería usar el servicio para notificar al cliente, porque garantiza
+   * el log histórico.
+   */
+  private async sendBudgetFinalizedAndLog(
+    budgetId: string,
+    email: string,
+    name: string,
+    title: string,
+    pdfUrl: string,
+    pdfBuffer?: Uint8Array,
+  ): Promise<void> {
+    if (!email) {
+      this.logger.warn(
+        `sendBudgetFinalizedAndLog: email vacío para presupuesto ${budgetId}, se omite envío`,
+      );
+      return;
+    }
+    const subject = budgetReadySubject(title);
+    try {
+      await this.notificationsService.sendBudgetFinalized(email, name, title, pdfUrl, pdfBuffer);
+      await this.emailLogRepository.create({
+        budget_id: budgetId,
+        to_email: email,
+        subject,
+        status: 'sent',
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Fallo al notificar cliente: ${message}`);
+      await this.emailLogRepository.create({
+        budget_id: budgetId,
+        to_email: email,
+        subject,
+        status: 'failed',
+        error_message: message,
+      });
+    }
+  }
+
+  async getEmailHistory(budgetId: string): Promise<BudgetEmailLogEntry[]> {
+    return this.emailLogRepository.findByBudgetId(budgetId);
+  }
 
   async respondToBudget(proposalId: string, action: string, token: string): Promise<string | null> {
     if (!this.tokenService.validateBudgetToken(proposalId, action, token)) {
@@ -60,14 +111,14 @@ export class BudgetsService {
         action === 'accept'
           ? this.notificationsService.sendBudgetAccepted.bind(this.notificationsService)
           : this.notificationsService.sendBudgetRejected.bind(this.notificationsService);
-      notifyFn(clientEmail, clientName, budgetRef).catch(() => { });
+      notifyFn(clientEmail, clientName, budgetRef).catch(() => {});
     }
 
     this.notificationsService
       .sendAdminNotification(
         `${clientName} ${action === 'accept' ? 'ACEPTÓ' : 'RECHAZÓ'} el presupuesto #${budgetRef}.`,
       )
-      .catch(() => { });
+      .catch(() => {});
 
     if (action === 'accept' && proposal.final_price) {
       return this.stripeService.createCheckoutSession(
@@ -147,9 +198,14 @@ export class BudgetsService {
     if (dto.sendToClient === true) {
       const email = proposal.profiles?.email || proposal.guest_email || '';
       const name = proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
-      await this.notificationsService
-        .sendBudgetFinalized(email, name, proposal.title, signedUrl || '', pdfBuffer)
-        .catch((err) => this.logger.error(`Fallo al notificar cliente: ${err.message}`));
+      await this.sendBudgetFinalizedAndLog(
+        id,
+        email,
+        name,
+        proposal.title,
+        signedUrl || '',
+        pdfBuffer,
+      );
     }
 
     await this.auditService.log(
@@ -195,18 +251,18 @@ export class BudgetsService {
     if (status === 'accepted') {
       this.notificationsService
         .sendBudgetAccepted(clientEmail, clientName, budgetRef)
-        .catch(() => { });
+        .catch(() => {});
     } else {
       this.notificationsService
         .sendBudgetRejected(clientEmail, clientName, budgetRef)
-        .catch(() => { });
+        .catch(() => {});
     }
 
     await this.notificationsService
       .sendAdminNotification(
         `El cliente ${clientName} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${proposal.title}`,
       )
-      .catch(() => { });
+      .catch(() => {});
     await this.auditService.log(userId, `budget_${status}`, 'design_proposals', proposalId);
 
     if (status === 'accepted' && proposal.final_price) {
@@ -322,8 +378,8 @@ export class BudgetsService {
             this.repository.updatePdfUrl(proposal.id, signedUrl);
             this.notificationsService
               .sendBudgetRequestConfirmation(clientEmail, clientName, title, signedUrl)
-              .catch(() => { });
-            this.notificationsService.sendAdminNewRequest(clientName, signedUrl).catch(() => { });
+              .catch(() => {});
+            this.notificationsService.sendAdminNewRequest(clientName, signedUrl).catch(() => {});
           });
         })
         .catch((err) => this.logger.error(`PDF generation failed: ${err}`));
@@ -359,8 +415,8 @@ export class BudgetsService {
             this.repository.updatePdfUrl(proposal.id, signedUrl);
             this.notificationsService
               .sendBudgetRequestConfirmation(dto.guestEmail, dto.guestName, dto.title, signedUrl)
-              .catch(() => { });
-            this.notificationsService.sendAdminNewRequest(dto.guestName, signedUrl).catch(() => { });
+              .catch(() => {});
+            this.notificationsService.sendAdminNewRequest(dto.guestName, signedUrl).catch(() => {});
           });
         })
         .catch((err) => this.logger.error(`Guest PDF generation failed: ${err}`));
@@ -416,15 +472,16 @@ export class BudgetsService {
 
     if (clientEmail) {
       const frontendUrl = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
-      this.notificationsService
-        .sendBudgetFinalized(
-          clientEmail,
-          clientName,
-          proposal.title,
-          `${frontendUrl}/profile`,
-          new Uint8Array(file.buffer),
-        )
-        .catch(() => { });
+      // Fire-and-forget: el log se persiste en emailLogRepository; no bloqueamos
+      // la respuesta HTTP por el envío del email.
+      void this.sendBudgetFinalizedAndLog(
+        proposalId,
+        clientEmail,
+        clientName,
+        proposal.title,
+        `${frontendUrl}/profile`,
+        new Uint8Array(file.buffer),
+      );
     }
 
     await this.auditService.log(
@@ -450,7 +507,7 @@ export class BudgetsService {
     const clientName = proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
     this.notificationsService
       .sendAdminNotification(`El cliente ${clientName} solicitó revisión del presupuesto.`)
-      .catch(() => { });
+      .catch(() => {});
     await this.auditService.log(
       userId,
       'budget_revision_requested',

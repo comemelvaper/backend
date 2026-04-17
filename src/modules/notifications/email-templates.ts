@@ -1,9 +1,22 @@
 const BRAND_COLOR = '#0f172a';
 const ACCENT_COLOR = '#6366f1';
-const ACCENT_GRADIENT = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+// Gradiente de 3 colores (índigo -> púrpura -> magenta) alineado con el preview
+// del presupuesto en frontend. Reemplaza el antiguo de 2 colores.
+const ACCENT_GRADIENT = 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%)';
 const BG_COLOR = '#f8f7f4';
 const SITE_URL = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
 const WHATSAPP_NUMBER = process.env['WHATSAPP_BUSINESS_NUMBER'] ?? '34676791445';
+const KITTEN_LOGO_URL =
+  process.env['MARTA_KITTEN_LOGO_URL'] ?? `${SITE_URL}/assets/kitten-logo.svg`;
+
+/**
+ * Subject exacto usado en el envío del presupuesto finalizado (`sendBudgetFinalized`).
+ * Exportado para que el servicio de presupuestos pueda loggearlo en `budget_email_log`
+ * sin duplicar el string — fuente única de verdad.
+ */
+export function budgetReadySubject(title: string): string {
+  return `Tu presupuesto para "${title}" está listo`;
+}
 
 function baseTemplate(content: string, headerSubtitle?: string, customSignature?: string): string {
   const signatureSection = customSignature
@@ -27,11 +40,23 @@ function baseTemplate(content: string, headerSubtitle?: string, customSignature?
       <td align="center">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.10);">
 
-          <!-- Header gradient -->
+          <!-- Header gradient (3-color brand gradient + kitten logo left, text right) -->
           <tr>
-            <td style="background:${ACCENT_GRADIENT};padding:44px 40px 36px;text-align:center;">
-              <h1 style="color:#ffffff;margin:0;font-size:30px;font-weight:900;letter-spacing:-0.5px;">Marta Subliarte</h1>
-              <p style="color:rgba(255,255,255,0.82);margin:10px 0 0;font-size:13px;letter-spacing:0.5px;">${headerSubtitle ?? 'Regalos personalizados con amor'}</p>
+            <td style="background:${ACCENT_GRADIENT};padding:36px 40px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="96" valign="middle" style="padding-right:18px;">
+                    <img src="${KITTEN_LOGO_URL}" alt="Marta Subliarte"
+                         width="80" height="80"
+                         style="display:block;width:80px;height:80px;border-radius:16px;background:#ffffff;padding:8px;box-sizing:border-box;">
+                  </td>
+                  <td valign="middle">
+                    <h1 style="color:#ffffff;margin:0;font-size:26px;font-weight:900;letter-spacing:-0.5px;line-height:1.15;">Marta Subliarte</h1>
+                    <p style="color:rgba(255,255,255,0.92);margin:4px 0 0;font-size:13px;font-weight:600;letter-spacing:0.3px;">Regalos Personalizados y Diseño</p>
+                    <p style="color:rgba(255,255,255,0.78);margin:8px 0 0;font-size:12px;letter-spacing:0.4px;">${headerSubtitle ?? 'Regalos personalizados con amor'}</p>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
 
@@ -180,7 +205,7 @@ export const EmailTemplates = {
         : `${bodyText('Podés aceptar o rechazar esta propuesta directamente desde tu perfil.')}`;
 
     return {
-      subject: `Tu presupuesto para "${title}" está listo`,
+      subject: budgetReadySubject(title),
       html: baseTemplate(
         `
         ${sectionTitle(`Hola ${name}, buenas noticias!`)}

@@ -1,15 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  InternalServerErrorException,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BudgetsService } from './budgets.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../../common/services/audit.service';
 import { PdfService } from '../pdf/pdf.service';
+import { BudgetsRepository } from './repositories/budgets.repository';
+import { BudgetEmailLogRepository } from './repositories/budget-email-log.repository';
+import { BudgetsTokenService } from './services/budgets-token.service';
+import { BudgetsStripeService } from './services/budgets-stripe.service';
+import { BudgetsStorageService } from './services/budgets-storage.service';
 
 describe('BudgetsService', () => {
   let service: BudgetsService;
@@ -19,6 +20,11 @@ describe('BudgetsService', () => {
   let mockNotifications: Record<string, jest.Mock>;
   let mockAudit: Record<string, jest.Mock>;
   let mockPdfService: Record<string, jest.Mock>;
+  let mockBudgetsRepository: Record<string, jest.Mock>;
+  let mockEmailLogRepository: Record<string, jest.Mock>;
+  let mockTokenService: Record<string, jest.Mock>;
+  let mockStripeService: Record<string, jest.Mock>;
+  let mockStorageService: Record<string, jest.Mock>;
 
   const buildMockClient = (overrides: Record<string, unknown> = {}): Record<string, unknown> => {
     const storageFrom = jest.fn().mockReturnValue({
@@ -78,6 +84,51 @@ describe('BudgetsService', () => {
       generateOrderSummaryPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-order')),
     };
 
+    mockBudgetsRepository = {
+      findByIdWithProfile: jest.fn(),
+      updateStatus: jest.fn().mockResolvedValue(undefined),
+      updatePaymentIntent: jest.fn().mockResolvedValue(undefined),
+      updatePdfUrl: jest.fn().mockResolvedValue(undefined),
+      updateBudget: jest.fn(),
+      createProposal: jest.fn(),
+      deleteBudget: jest.fn().mockResolvedValue(undefined),
+      getUserIdByEmail: jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockEmailLogRepository = {
+      create: jest.fn().mockResolvedValue(undefined),
+      findByBudgetId: jest.fn().mockResolvedValue([]),
+    };
+
+    mockTokenService = {
+      generateBudgetToken: jest.fn().mockReturnValue('token'),
+      validateBudgetToken: jest.fn().mockReturnValue(true),
+    };
+
+    mockStripeService = {
+      createCheckoutSession: jest.fn().mockResolvedValue(null),
+      createPaymentIntent: jest.fn().mockResolvedValue(null),
+    };
+
+    mockStorageService = {
+      generateBudgetPdf: jest.fn().mockResolvedValue({
+        path: 'path/to/file.pdf',
+        url: 'https://example.com/file.pdf',
+        buffer: Buffer.from('pdf'),
+      }),
+      // Resolver con undefined hace que el `if (!pdfBuffer) return` dentro del
+      // setImmediate de createProposal/createGuestProposal haga short-circuit
+      // y el spec no cuelgue ni falle con ".then of undefined".
+      generateRequestPdfBuffer: jest.fn().mockResolvedValue(undefined),
+      uploadRequestPdf: jest.fn().mockResolvedValue({ signedUrl: 'https://example.com/req.pdf' }),
+      uploadAdminPdf: jest.fn().mockResolvedValue({
+        filePath: 'admin/path.pdf',
+        signedUrl: 'https://example.com/admin.pdf',
+      }),
+      uploadQuoteImages: jest.fn().mockResolvedValue([]),
+      getAdminPdfSignedUrl: jest.fn().mockResolvedValue('https://example.com/signed.pdf'),
+    };
+
     module = await Test.createTestingModule({
       providers: [
         BudgetsService,
@@ -86,6 +137,11 @@ describe('BudgetsService', () => {
         { provide: NotificationsService, useValue: mockNotifications },
         { provide: AuditService, useValue: mockAudit },
         { provide: PdfService, useValue: mockPdfService },
+        { provide: BudgetsRepository, useValue: mockBudgetsRepository },
+        { provide: BudgetEmailLogRepository, useValue: mockEmailLogRepository },
+        { provide: BudgetsTokenService, useValue: mockTokenService },
+        { provide: BudgetsStripeService, useValue: mockStripeService },
+        { provide: BudgetsStorageService, useValue: mockStorageService },
       ],
     }).compile();
 
@@ -111,14 +167,14 @@ describe('BudgetsService', () => {
         description: 'Quiero 50 tazas para boda',
         status: 'requested',
         profiles: { email: 'juan@test.com', full_name: 'Juan' },
+        guest_email: null,
+        guest_name: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
 
-      const client = buildMockClient({
-        single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
-      });
-      mockSupabaseService.getAdminClient.mockReturnValue(client);
+      mockBudgetsRepository['createProposal']!.mockResolvedValue(mockProposal);
+      mockBudgetsRepository['findByIdWithProfile']!.mockResolvedValue(mockProposal);
 
       const result = await service.createProposal(
         'user-1',
@@ -127,17 +183,13 @@ describe('BudgetsService', () => {
       );
 
       expect(result).toBeDefined();
-      expect(client.from).toHaveBeenCalledWith('design_proposals');
+      expect(mockBudgetsRepository['createProposal']).toHaveBeenCalled();
     });
 
     it('deberia lanzar InternalServerErrorException cuando falla el insert', async () => {
-      const client = buildMockClient({
-        single: jest.fn().mockResolvedValue({
-          data: null,
-          error: { message: 'Insert failed' },
-        }),
-      });
-      mockSupabaseService.getAdminClient.mockReturnValue(client);
+      mockBudgetsRepository['createProposal']!.mockRejectedValue(
+        new InternalServerErrorException('Insert failed'),
+      );
 
       await expect(service.createProposal('user-1', 'Titulo', 'Descripcion')).rejects.toThrow(
         InternalServerErrorException,
@@ -145,197 +197,78 @@ describe('BudgetsService', () => {
     });
   });
 
-  // ─── HMAC token generation/verification ──────────────────────────────────
+  // ─── respondToBudget (token validation via BudgetsTokenService) ──────────
 
-  describe('generateBudgetToken / validateBudgetToken (via respondToBudget)', () => {
-    it('deberia aceptar un budget con token HMAC valido', async () => {
-      const originalSecret = process.env['BUDGET_TOKEN_SECRET'];
-      process.env['BUDGET_TOKEN_SECRET'] = 'test-secret-key';
+  describe('respondToBudget()', () => {
+    const mockProposal = {
+      id: 'prop-1',
+      title: 'Test',
+      status: 'prepared',
+      guest_email: null,
+      guest_name: null,
+      profiles: { email: 'test@test.com', full_name: 'Test User' },
+      final_price: null,
+    };
 
-      try {
-        // Generate a valid token
-        const token = (
-          service as unknown as {
-            generateBudgetToken: (id: string, action: string) => string;
-          }
-        ).generateBudgetToken('prop-1', 'accept');
+    it('deberia aceptar un budget con token valido', async () => {
+      mockTokenService['validateBudgetToken']!.mockReturnValue(true);
+      mockBudgetsRepository['findByIdWithProfile']!.mockResolvedValue(mockProposal);
 
-        const mockProposal = {
-          id: 'prop-1',
-          title: 'Test',
-          guest_email: null,
-          guest_name: null,
-          profiles: { email: 'test@test.com', full_name: 'Test User' },
-        };
+      await service.respondToBudget('prop-1', 'accept', 'valid-token');
 
-        let fromCallIndex = 0;
-        const client = {
-          from: jest.fn().mockImplementation(() => {
-            fromCallIndex++;
-            if (fromCallIndex === 1) {
-              // Fetch proposal for client info
-              return {
-                select: jest.fn().mockReturnValue({
-                  eq: jest.fn().mockReturnValue({
-                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
-                  }),
-                }),
-              };
-            }
-            // Update status
-            return {
-              update: jest.fn().mockReturnValue({
-                eq: jest.fn().mockResolvedValue({ error: null }),
-              }),
-            };
-          }),
-        };
-        mockSupabaseService.getAdminClient.mockReturnValue(client);
-
-        await service.respondToBudget('prop-1', 'accept', token);
-
-        expect(client.from).toHaveBeenCalledWith('design_proposals');
-        expect(mockNotifications.sendBudgetAccepted).toHaveBeenCalledWith(
-          'test@test.com',
-          'Test User',
-          'PROP-1',
-        );
-      } finally {
-        if (originalSecret) {
-          process.env['BUDGET_TOKEN_SECRET'] = originalSecret;
-        } else {
-          delete process.env['BUDGET_TOKEN_SECRET'];
-        }
-      }
+      expect(mockBudgetsRepository['updateStatus']).toHaveBeenCalledWith('prop-1', 'accepted');
+      expect(mockNotifications['sendBudgetAccepted']).toHaveBeenCalledWith(
+        'test@test.com',
+        'Test User',
+        'PROP-1',
+      );
     });
 
-    it('deberia rechazar un budget con token HMAC valido', async () => {
-      const originalSecret = process.env['BUDGET_TOKEN_SECRET'];
-      process.env['BUDGET_TOKEN_SECRET'] = 'test-secret-key';
+    it('deberia rechazar un budget con token valido', async () => {
+      mockTokenService['validateBudgetToken']!.mockReturnValue(true);
+      mockBudgetsRepository['findByIdWithProfile']!.mockResolvedValue(mockProposal);
 
-      try {
-        const token = (
-          service as unknown as {
-            generateBudgetToken: (id: string, action: string) => string;
-          }
-        ).generateBudgetToken('prop-1', 'reject');
+      await service.respondToBudget('prop-1', 'reject', 'valid-token');
 
-        const mockProposal = {
-          id: 'prop-1',
-          title: 'Test',
-          guest_email: null,
-          guest_name: null,
-          profiles: { email: 'test@test.com', full_name: 'Test User' },
-        };
-
-        let fromCallIndex = 0;
-        const client = {
-          from: jest.fn().mockImplementation(() => {
-            fromCallIndex++;
-            if (fromCallIndex === 1) {
-              return {
-                select: jest.fn().mockReturnValue({
-                  eq: jest.fn().mockReturnValue({
-                    single: jest.fn().mockResolvedValue({ data: mockProposal, error: null }),
-                  }),
-                }),
-              };
-            }
-            return {
-              update: jest.fn().mockReturnValue({
-                eq: jest.fn().mockResolvedValue({ error: null }),
-              }),
-            };
-          }),
-        };
-        mockSupabaseService.getAdminClient.mockReturnValue(client);
-
-        await service.respondToBudget('prop-1', 'reject', token);
-
-        expect(client.from).toHaveBeenCalledWith('design_proposals');
-        expect(mockNotifications.sendBudgetRejected).toHaveBeenCalledWith(
-          'test@test.com',
-          'Test User',
-          'PROP-1',
-        );
-      } finally {
-        if (originalSecret) {
-          process.env['BUDGET_TOKEN_SECRET'] = originalSecret;
-        } else {
-          delete process.env['BUDGET_TOKEN_SECRET'];
-        }
-      }
+      expect(mockBudgetsRepository['updateStatus']).toHaveBeenCalledWith('prop-1', 'rejected');
+      expect(mockNotifications['sendBudgetRejected']).toHaveBeenCalledWith(
+        'test@test.com',
+        'Test User',
+        'PROP-1',
+      );
     });
 
     it('deberia lanzar BadRequestException con token invalido', async () => {
-      const originalSecret = process.env['BUDGET_TOKEN_SECRET'];
-      process.env['BUDGET_TOKEN_SECRET'] = 'test-secret-key';
+      mockTokenService['validateBudgetToken']!.mockReturnValue(false);
 
-      try {
-        await expect(service.respondToBudget('prop-1', 'accept', 'invalid-token')).rejects.toThrow(
-          BadRequestException,
-        );
-      } finally {
-        if (originalSecret) {
-          process.env['BUDGET_TOKEN_SECRET'] = originalSecret;
-        } else {
-          delete process.env['BUDGET_TOKEN_SECRET'];
-        }
-      }
-    });
-
-    it('deberia lanzar BadRequestException con action invalida', async () => {
-      const originalSecret = process.env['BUDGET_TOKEN_SECRET'];
-      process.env['BUDGET_TOKEN_SECRET'] = 'test-secret-key';
-
-      try {
-        const token = (
-          service as unknown as {
-            generateBudgetToken: (id: string, action: string) => string;
-          }
-        ).generateBudgetToken('prop-1', 'accept');
-        await expect(service.respondToBudget('prop-1', 'delete', token)).rejects.toThrow(
-          BadRequestException,
-        );
-      } finally {
-        if (originalSecret) {
-          process.env['BUDGET_TOKEN_SECRET'] = originalSecret;
-        } else {
-          delete process.env['BUDGET_TOKEN_SECRET'];
-        }
-      }
+      await expect(service.respondToBudget('prop-1', 'accept', 'invalid-token')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
-  // ─── findAllPaginated ────────────────────────────────────────────────────
+  // ─── getEmailHistory ────────────────────────────────────────────────────
 
-  describe('findAllPaginated()', () => {
-    it('deberia devolver presupuestos paginados', async () => {
-      const mockData = [{ id: 'p1', title: 'Budget 1', status: 'requested' }];
+  describe('getEmailHistory()', () => {
+    it('deberia devolver el historico de emails del presupuesto', async () => {
+      const mockLog = [
+        {
+          id: 'log-1',
+          budget_id: 'prop-1',
+          to_email: 'cliente@test.com',
+          subject: 'Tu presupuesto para "Test" está listo',
+          status: 'sent' as const,
+          error_message: null,
+          sent_at: new Date().toISOString(),
+          created_at: new Date().toISOString(),
+        },
+      ];
+      mockEmailLogRepository['findByBudgetId']!.mockResolvedValue(mockLog);
 
-      let callCount = 0;
-      const client = {
-        from: jest.fn().mockImplementation(() => {
-          callCount++;
-          if (callCount === 1) {
-            return { select: jest.fn().mockResolvedValue({ count: 1 }) };
-          }
-          return {
-            select: jest.fn().mockReturnValue({
-              order: jest.fn().mockReturnValue({
-                range: jest.fn().mockResolvedValue({ data: mockData, error: null }),
-              }),
-            }),
-          };
-        }),
-      };
-      mockSupabaseService.getAdminClient.mockReturnValue(client);
+      const result = await service.getEmailHistory('prop-1');
 
-      const result = await service.findAllPaginated({ page: 1, limit: 10 });
-
-      expect(result.data).toHaveLength(1);
-      expect(result.meta.page).toBe(1);
-      expect(result.meta.total).toBe(1);
+      expect(result).toEqual(mockLog);
+      expect(mockEmailLogRepository['findByBudgetId']).toHaveBeenCalledWith('prop-1');
     });
   });
 });

@@ -5,6 +5,7 @@ import {
   Patch,
   Delete,
   Param,
+  ParseUUIDPipe,
   Body,
   Query,
   Req,
@@ -22,6 +23,7 @@ import type { Response } from 'express';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from '@nestjs/swagger';
 import { BudgetsService } from './budgets.service';
+import { BudgetEmailLogEntry } from './repositories/budget-email-log.repository';
 import { RequestBudgetDto } from './dto/request-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
@@ -207,6 +209,22 @@ export class BudgetsController {
   async getAdminPdf(@Param('id') id: string, @Res() res: Response): Promise<void> {
     const url = await this.budgetsService.getAdminPdfSignedUrl(id);
     res.redirect(302, url);
+  }
+
+  /**
+   * Devuelve el histórico de emails (`budget_email_log`) enviados al cliente para este presupuesto.
+   * GET /budgets/:id/email-history
+   */
+  @Get(':id/email-history')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Obtener histórico de emails enviados del presupuesto (admin)' })
+  @ApiResponse({ status: 200, description: 'Histórico de emails' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  async getEmailHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ emails: BudgetEmailLogEntry[] }> {
+    const emails = await this.budgetsService.getEmailHistory(id);
+    return { emails };
   }
 
   /**

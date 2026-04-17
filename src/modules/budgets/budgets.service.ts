@@ -34,7 +34,7 @@ export class BudgetsService {
     private readonly storageService: BudgetsStorageService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
-  ) {}
+  ) { }
 
   async respondToBudget(proposalId: string, action: string, token: string): Promise<string | null> {
     if (!this.tokenService.validateBudgetToken(proposalId, action, token)) {
@@ -60,14 +60,14 @@ export class BudgetsService {
         action === 'accept'
           ? this.notificationsService.sendBudgetAccepted.bind(this.notificationsService)
           : this.notificationsService.sendBudgetRejected.bind(this.notificationsService);
-      notifyFn(clientEmail, clientName, budgetRef).catch(() => {});
+      notifyFn(clientEmail, clientName, budgetRef).catch(() => { });
     }
 
     this.notificationsService
       .sendAdminNotification(
         `${clientName} ${action === 'accept' ? 'ACEPTÓ' : 'RECHAZÓ'} el presupuesto #${budgetRef}.`,
       )
-      .catch(() => {});
+      .catch(() => { });
 
     if (action === 'accept' && proposal.final_price) {
       return this.stripeService.createCheckoutSession(
@@ -85,15 +85,15 @@ export class BudgetsService {
     const proposal = await this.repository.findByIdWithProfile(id);
 
     const updateData: Partial<DbDesignProposal> = {};
-    
+
     // Mapeo explícito y seguro de campos (Snake Case)
     if (dto.finalPrice !== undefined) updateData.final_price = dto.finalPrice;
     if (dto.status !== undefined) updateData.status = dto.status;
-    
+
     // Unificación de admin_notes (soporta ambos formatos camel/snake del DTO)
     const adminNotes = dto.admin_notes ?? dto.adminNotes;
     if (adminNotes !== undefined) updateData.admin_notes = adminNotes;
-    
+
     if (dto.guest_name !== undefined) updateData.guest_name = dto.guest_name;
     if (dto.guest_email !== undefined) updateData.guest_email = dto.guest_email;
     if (dto.phone !== undefined) updateData.phone = dto.phone;
@@ -105,15 +105,15 @@ export class BudgetsService {
     if (dto.proposed_details) {
       updateData.proposed_details = { ...currentDetails, ...dto.proposed_details };
     } else {
-      const { 
-        finalPrice: _1, 
-        adminNotes: _2, 
-        admin_notes: _3, 
-        status: _4, 
+      const {
+        finalPrice: _1,
+        adminNotes: _2,
+        admin_notes: _3,
+        status: _4,
         proposed_details: _5,
-        ...remainingDto 
+        ...remainingDto
       } = dto;
-      
+
       if (Object.keys(remainingDto).length > 0) {
         updateData.proposed_details = { ...currentDetails, ...remainingDto };
       }
@@ -193,18 +193,18 @@ export class BudgetsService {
     if (status === 'accepted') {
       this.notificationsService
         .sendBudgetAccepted(clientEmail, clientName, budgetRef)
-        .catch(() => {});
+        .catch(() => { });
     } else {
       this.notificationsService
         .sendBudgetRejected(clientEmail, clientName, budgetRef)
-        .catch(() => {});
+        .catch(() => { });
     }
 
     await this.notificationsService
       .sendAdminNotification(
         `El cliente ${clientName} ha ${status === 'accepted' ? 'ACEPTADO' : 'RECHAZADO'} el presupuesto para: ${proposal.title}`,
       )
-      .catch(() => {});
+      .catch(() => { });
     await this.auditService.log(userId, `budget_${status}`, 'design_proposals', proposalId);
 
     if (status === 'accepted' && proposal.final_price) {
@@ -320,8 +320,8 @@ export class BudgetsService {
             this.repository.updatePdfUrl(proposal.id, signedUrl);
             this.notificationsService
               .sendBudgetRequestConfirmation(clientEmail, clientName, title, signedUrl)
-              .catch(() => {});
-            this.notificationsService.sendAdminNewRequest(clientName, signedUrl).catch(() => {});
+              .catch(() => { });
+            this.notificationsService.sendAdminNewRequest(clientName, signedUrl).catch(() => { });
           });
         })
         .catch((err) => this.logger.error(`PDF generation failed: ${err}`));
@@ -357,8 +357,8 @@ export class BudgetsService {
             this.repository.updatePdfUrl(proposal.id, signedUrl);
             this.notificationsService
               .sendBudgetRequestConfirmation(dto.guestEmail, dto.guestName, dto.title, signedUrl)
-              .catch(() => {});
-            this.notificationsService.sendAdminNewRequest(dto.guestName, signedUrl).catch(() => {});
+              .catch(() => { });
+            this.notificationsService.sendAdminNewRequest(dto.guestName, signedUrl).catch(() => { });
           });
         })
         .catch((err) => this.logger.error(`Guest PDF generation failed: ${err}`));
@@ -422,7 +422,7 @@ export class BudgetsService {
           `${frontendUrl}/profile`,
           new Uint8Array(file.buffer),
         )
-        .catch(() => {});
+        .catch(() => { });
     }
 
     await this.auditService.log(
@@ -448,7 +448,7 @@ export class BudgetsService {
     const clientName = proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
     this.notificationsService
       .sendAdminNotification(`El cliente ${clientName} solicitó revisión del presupuesto.`)
-      .catch(() => {});
+      .catch(() => { });
     await this.auditService.log(
       userId,
       'budget_revision_requested',

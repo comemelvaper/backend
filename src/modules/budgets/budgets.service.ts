@@ -258,7 +258,7 @@ export class BudgetsService {
     let dataQuery = client
       .from('design_proposals')
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, created_at, updated_at, profiles(full_name, email)',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, type, created_at, updated_at, profiles(full_name, email)',
       )
       .order(pagination.sortBy ?? 'created_at', { ascending: pagination.sortOrder === 'asc' })
       .range(from, to);
@@ -304,6 +304,7 @@ export class BudgetsService {
       ...(phone && { phone }),
       ...(imagesUrls && { images_urls: imagesUrls }),
       ...(Object.keys(proposedDetails).length && { proposed_details: proposedDetails }),
+      type: 'register',
     });
 
     const proposal = await this.repository.findByIdWithProfile(data.id);
@@ -343,6 +344,7 @@ export class BudgetsService {
         designPreference: dto.designPreference,
         ...(dto.eventDate && { eventDate: dto.eventDate }),
       },
+      type: 'guest',
     });
 
     const proposal = await this.repository.findByIdWithProfile(data.id);

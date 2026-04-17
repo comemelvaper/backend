@@ -9,22 +9,16 @@ interface PdfResult {
   buffer: Uint8Array;
 }
 
-interface BudgetItemLegacy {
+interface BudgetItem {
   name: string;
   quantity?: number;
   unitPrice?: number;
-}
-
-interface BudgetItemNew {
-  name: string;
   units?: number;
   pvpUnidadBase?: number;
   pvpFolios?: number;
   pvpMaquinas?: number;
   pvpTintas?: number;
 }
-
-type BudgetItem = BudgetItemLegacy | BudgetItemNew;
 
 interface BudgetDetails {
   adminNotes?: string;

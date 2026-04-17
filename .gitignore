@@ -44,3 +44,12 @@ temp/
 .planning/
 tsconfig.tsbuildinfo
 tsconfig.build.tsbuildinfo
+
+# Audit production URL (per-project secret)
+.audit-prod-url
+
+# Audit pipeline additions
+*.sarif
+.lighthouseci*
+scratch/*
+.audit-report/*

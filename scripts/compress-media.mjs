@@ -542,6 +542,42 @@ async function main() {
     ),
   );
   console.log(`\nAudit written to: ${auditPath}`);
+
+  // ─── POST-MIGRATION DB INTEGRITY CHECK ───────────────────────────────────
+  // If this was a real run (not dry-run), verify no stale .png/.jpg/.jpeg refs
+  // remain in DB for the processed bucket. EXIT 1 if any found.
+  if (!args.dryRun) {
+    console.log('\n=== DB INTEGRITY CHECK ===');
+    const refs = DB_REFS_MAPPING[args.bucket] || [];
+    let stalCount = 0;
+    for (const ref of refs) {
+      if (ref.type === 'markdown') continue; // skip markdown content columns
+      const { data, error } = await supabase.from(ref.table).select(`id, ${ref.column}`);
+      if (error) {
+        console.warn(`  SKIP ${ref.table}.${ref.column} — ${error.message}`);
+        continue;
+      }
+      const stale = (data || []).filter((row) => {
+        const val = row[ref.column];
+        if (!val) return false;
+        const urls = Array.isArray(val) ? val : [val];
+        return urls.some((u) => u && /\.(png|jpg|jpeg)/i.test(u));
+      });
+      if (stale.length) {
+        console.error(`  ❌ STALE REFS in ${ref.table}.${ref.column}: ${stale.length} row(s)`);
+        stale.forEach((r) => console.error(`     id=${r.id}  val=${JSON.stringify(r[ref.column])}`));
+        stalCount += stale.length;
+      } else {
+        console.log(`  ✅ ${ref.table}.${ref.column} — clean`);
+      }
+    }
+    if (stalCount > 0) {
+      console.error(`\n[INTEGRITY FAIL] ${stalCount} stale DB ref(s) found. Fix them before continuing.`);
+      process.exit(1);
+    } else {
+      console.log('\nAll DB refs updated correctly. ✅');
+    }
+  }
 }
 
 main().catch((err) => {

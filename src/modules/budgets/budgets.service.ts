@@ -112,6 +112,7 @@ export class BudgetsService {
         admin_notes: _3,
         status: _4,
         proposed_details: _5,
+        sendToClient: _6,
         ...remainingDto
       } = dto;
 
@@ -143,7 +144,7 @@ export class BudgetsService {
 
     const updated = await this.repository.updateBudget(id, updateData);
 
-    if (shouldRegeneratePdf || dto.status) {
+    if (dto.sendToClient === true) {
       const email = proposal.profiles?.email || proposal.guest_email || '';
       const name = proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
       await this.notificationsService

@@ -1,4 +1,4 @@
-import { IsNumber, IsString, IsArray, ValidateNested, IsOptional, IsEnum, IsObject } from 'class-validator';
+import { IsNumber, IsString, IsArray, ValidateNested, IsOptional, IsEnum, IsObject, IsBoolean } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -106,4 +106,9 @@ export class UpdateBudgetDto {
   @IsArray()
   @IsOptional()
   images_urls?: string[];
+
+  @ApiProperty({ description: 'Si es true, envía el email de notificación al cliente' })
+  @IsBoolean()
+  @IsOptional()
+  sendToClient?: boolean;
 }

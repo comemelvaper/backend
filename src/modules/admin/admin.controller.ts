@@ -19,6 +19,8 @@ import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from '@nestjs/swagger
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
+import { ImageOptimizationInterceptor } from '../../common/interceptors/image-optimization.interceptor';
+import { ImageBucket } from '../../common/decorators/image-bucket.decorator';
 import { AdminService } from './admin.service';
 import { UploadService } from '../upload/upload.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
@@ -172,7 +174,8 @@ export class AdminController {
   }
 
   @Post('upload')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file'), ImageOptimizationInterceptor)
+  @ImageBucket('product-images')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Subir imagen al bucket (máx 2MB, JPEG/PNG/WebP/AVIF)',

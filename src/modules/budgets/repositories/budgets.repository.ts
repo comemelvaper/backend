@@ -29,7 +29,7 @@ export class BudgetsRepository {
     let query = client
       .from('design_proposals')
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at, profiles(email, full_name)',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, type, created_at, updated_at, profiles(email, full_name)',
       )
       .eq('id', id);
 
@@ -77,7 +77,7 @@ export class BudgetsRepository {
       .update(updateData)
       .eq('id', id)
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, created_at, updated_at',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, type, created_at, updated_at',
       )
       .single();
 
@@ -97,7 +97,7 @@ export class BudgetsRepository {
       .from('design_proposals')
       .insert(insertData)
       .select(
-        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, created_at, updated_at, profiles(email, full_name)',
+        'id, user_id, title, description, status, design_file_url, budget_url, admin_pdf_url, client_pdf_url, final_price, admin_notes, proposed_details, phone, guest_email, guest_name, images_urls, type, created_at, updated_at, profiles(email, full_name)',
       )
       .single();
 

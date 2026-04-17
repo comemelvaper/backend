@@ -1,4 +1,4 @@
-import { IsNumber, IsString, IsArray, ValidateNested, IsOptional, IsEnum } from 'class-validator';
+import { IsNumber, IsString, IsArray, ValidateNested, IsOptional, IsEnum, IsObject } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -35,6 +35,11 @@ export class UpdateBudgetDto {
   @IsString()
   @IsOptional()
   adminNotes?: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsOptional()
+  admin_notes?: string;
 
   @ApiProperty()
   @IsNumber()
@@ -75,4 +80,24 @@ export class UpdateBudgetDto {
   @Type(() => UpdateBudgetItemDto)
   @IsOptional()
   items?: UpdateBudgetItemDto[];
+
+  @ApiProperty()
+  @IsObject()
+  @IsOptional()
+  proposed_details?: Record<string, any>;
+
+  @ApiProperty()
+  @IsString()
+  @IsOptional()
+  guest_name?: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsOptional()
+  guest_email?: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsOptional()
+  phone?: string;
 }

@@ -91,6 +91,7 @@ export interface DbDesignProposal {
   rejection_reason: string | null;
   product_id: string | null;
   payment_intent_id?: string | null;
+  type: 'guest' | 'register';
   created_at: string;
   updated_at?: string;
 }

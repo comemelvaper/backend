@@ -171,7 +171,12 @@ export class BudgetsController {
   })
   @ApiResponse({ status: 201, description: 'Presupuesto iniciado' })
   async createAdminProposal(@Body() dto: CreateAdminProposalDto): Promise<Record<string, unknown>> {
-    return this.budgetsService.createAdminProposal(dto.email, dto.title, dto.description);
+    return this.budgetsService.createAdminProposal(
+      dto.email,
+      dto.title,
+      dto.description,
+      dto.phone,
+    );
   }
 
   @Patch(':id/status')

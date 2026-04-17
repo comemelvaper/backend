@@ -83,24 +83,54 @@ export class BudgetsService {
   async updateBudgetAdmin(id: string, dto: UpdateBudgetDto): Promise<SanitizedBudget> {
     const proposal = await this.repository.findByIdWithProfile(id);
 
-    const updateData: any = {};
+    const updateData: Partial<DbDesignProposal> = {};
+    
+    // Mapeo explícito y seguro de campos (Snake Case)
     if (dto.finalPrice !== undefined) updateData.final_price = dto.finalPrice;
-    if (dto.adminNotes !== undefined) updateData.admin_notes = dto.adminNotes;
     if (dto.status !== undefined) updateData.status = dto.status;
+    
+    // Unificación de admin_notes (soporta ambos formatos camel/snake del DTO)
+    const adminNotes = dto.admin_notes ?? dto.adminNotes;
+    if (adminNotes !== undefined) updateData.admin_notes = adminNotes;
+    
+    if (dto.guest_name !== undefined) updateData.guest_name = dto.guest_name;
+    if (dto.guest_email !== undefined) updateData.guest_email = dto.guest_email;
+    if (dto.phone !== undefined) updateData.phone = dto.phone;
 
-    const currentDetails = (proposal.proposed_details as any) || {};
-    updateData.proposed_details = { ...currentDetails, ...dto };
+    const currentDetails = (proposal.proposed_details as Record<string, unknown>) || {};
+
+    // Si viene proposed_details explícito (del generador), mergeamos.
+    // De lo contrario, usamos el DTO como bolsa de detalles pero limpiamos campos de control.
+    if (dto.proposed_details) {
+      updateData.proposed_details = { ...currentDetails, ...dto.proposed_details };
+    } else {
+      const { 
+        finalPrice: _1, 
+        adminNotes: _2, 
+        admin_notes: _3, 
+        status: _4, 
+        proposed_details: _5,
+        ...remainingDto 
+      } = dto;
+      
+      if (Object.keys(remainingDto).length > 0) {
+        updateData.proposed_details = { ...currentDetails, ...remainingDto };
+      }
+    }
 
     const shouldRegeneratePdf =
-      dto.finalPrice !== undefined || dto.adminNotes !== undefined || dto.items !== undefined;
+      dto.finalPrice !== undefined ||
+      dto.adminNotes !== undefined ||
+      dto.admin_notes !== undefined ||
+      dto.items !== undefined ||
+      !!dto.proposed_details;
 
     let signedUrl = proposal.budget_url ?? undefined;
     let pdfBuffer: Uint8Array | undefined;
 
     if (shouldRegeneratePdf) {
       const pdfResult = await this.storageService.generateBudgetPdf(proposal, {
-        ...currentDetails,
-        ...dto,
+        ...updateData.proposed_details,
       });
       signedUrl = pdfResult.url;
       pdfBuffer = pdfResult.buffer;
@@ -134,18 +164,19 @@ export class BudgetsService {
     email: string,
     title: string,
     description: string,
+    phone: string,
   ): Promise<SanitizedBudget> {
     const userId = await this.repository.getUserIdByEmail(email);
-    if (!userId)
-      throw new NotFoundException(
-        'No se encontró un cliente con ese email. Verificá que esté registrado.',
-      );
 
     const data = await this.repository.createProposal({
-      user_id: userId,
+      user_id: userId || null,
+      guest_email: userId ? null : email,
+      guest_name: userId ? null : 'Cliente (Invitado)',
+      phone,
       title,
       description,
       status: 'requested',
+      type: userId ? 'register' : 'guest',
     });
     return sanitizeBudget(data);
   }

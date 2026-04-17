@@ -20,6 +20,8 @@ import {
   validateUploadedFile,
   validateUploadedFiles,
 } from '../../common/validators/file-upload.validator';
+import { ImageBucket } from '../../common/decorators/image-bucket.decorator';
+import { ImageOptimizationInterceptor } from '../../common/interceptors/image-optimization.interceptor';
 
 const IMAGE_PIPE = new ParseFilePipe({
   validators: [
@@ -37,7 +39,8 @@ export class UploadController {
   @Post('client')
   @UseGuards(SupabaseAuthGuard)
   @Throttle({ long: { ttl: 900000, limit: 10 } })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file'), ImageOptimizationInterceptor)
+  @ImageBucket('client-designs')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload a client design file (auth required)' })
   @ApiResponse({
@@ -54,7 +57,8 @@ export class UploadController {
 
   @Post('guest')
   @Throttle({ default: { ttl: 900000, limit: 5 } })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file'), ImageOptimizationInterceptor)
+  @ImageBucket('client-designs')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload a guest design file (no auth required)' })
   @ApiResponse({
@@ -72,7 +76,8 @@ export class UploadController {
   @Post('note-image')
   @UseGuards(SupabaseAuthGuard)
   @Throttle({ long: { ttl: 900000, limit: 10 } })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file'), ImageOptimizationInterceptor)
+  @ImageBucket('marta-assets')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Upload a note image (auth required, stored in marta-assets/notes/)',
@@ -92,7 +97,8 @@ export class UploadController {
   @Post('review-photos')
   @UseGuards(SupabaseAuthGuard)
   @Throttle({ long: { ttl: 900000, limit: 10 } })
-  @UseInterceptors(FilesInterceptor('photos', 3))
+  @UseInterceptors(FilesInterceptor('photos', 3), ImageOptimizationInterceptor)
+  @ImageBucket('review-photos')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload multiple review photos (max 3)' })
   async uploadReviewPhotos(

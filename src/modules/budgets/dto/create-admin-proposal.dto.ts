@@ -11,4 +11,8 @@ export class CreateAdminProposalDto {
   @IsString()
   @IsNotEmpty({ message: 'La descripción es obligatoria' })
   description: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'El teléfono es obligatorio' })
+  phone: string;
 }

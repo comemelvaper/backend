@@ -100,4 +100,10 @@ export class UpdateBudgetDto {
   @IsString()
   @IsOptional()
   phone?: string;
+
+  @ApiProperty()
+  @IsString({ each: true })
+  @IsArray()
+  @IsOptional()
+  images_urls?: string[];
 }

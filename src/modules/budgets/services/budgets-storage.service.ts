@@ -9,16 +9,30 @@ interface PdfResult {
   buffer: Uint8Array;
 }
 
+interface BudgetItemLegacy {
+  name: string;
+  quantity?: number;
+  unitPrice?: number;
+}
+
+interface BudgetItemNew {
+  name: string;
+  units?: number;
+  pvpUnidadBase?: number;
+  pvpFolios?: number;
+  pvpMaquinas?: number;
+  pvpTintas?: number;
+}
+
+type BudgetItem = BudgetItemLegacy | BudgetItemNew;
+
 interface BudgetDetails {
   adminNotes?: string;
-  items?: {
-    name: string;
-    quantity: number;
-    unitPrice: number;
-  }[];
+  items?: BudgetItem[];
   finalPrice?: number;
   discount?: number;
   budget_url?: string;
+  discountPercent?: number;
 }
 
 export interface ProposalWithProfile extends DbDesignProposal {
@@ -163,14 +177,25 @@ export class BudgetsStorageService {
       clientEmail: proposal.profiles?.email ?? proposal.guest_email ?? undefined,
       clientPhone: proposal.profiles?.phone ?? proposal.phone ?? undefined,
       referenceNumber: proposal.id.slice(0, 8).toUpperCase(),
-      items: (details.items ?? []).map((item) => ({
-        name: item.name,
-        qty: item.quantity,
-        unitPrice: item.unitPrice,
-        customization: undefined,
-      })),
-      discount: details.discount,
-      discountType: 'percent',
+      items: (details.items ?? []).map((item) => {
+        // Mapeo inteligente: Si viene del nuevo sistema usa units/pvpUnidadBase, si no usa quantity/unitPrice
+        const quantity = item.units ?? item.quantity ?? 1;
+        const basePrice = item.pvpUnidadBase ?? item.unitPrice ?? 0;
+        
+        // Sumar todos los extras si existen
+        const extras = (item.pvpFolios ?? 0) + 
+                       (item.pvpMaquinas ?? 0) + 
+                       (item.pvpTintas ?? 0);
+        
+        return {
+          name: item.name || 'Producto personalizado',
+          qty: quantity,
+          unitPrice: basePrice + extras,
+          customization: undefined,
+        };
+      }),
+      discount: details.discount ?? details.discountPercent,
+      discountType: details.discountPercent !== undefined ? 'percent' : 'fixed',
       totalPrice: finalPrice,
       adminNotes: details.adminNotes,
       date: today,

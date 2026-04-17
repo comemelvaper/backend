@@ -85,11 +85,11 @@ export interface DbDesignProposal {
   guest_email: string | null;
   guest_name: string | null;
   images_urls: string[] | null;
-  response_deadline: string | null;
-  accepted_at: string | null;
-  rejected_at: string | null;
-  rejection_reason: string | null;
-  product_id: string | null;
+  response_deadline?: string | null;
+  accepted_at?: string | null;
+  rejected_at?: string | null;
+  rejection_reason?: string | null;
+  product_id?: string | null;
   payment_intent_id?: string | null;
   type: 'guest' | 'register';
   created_at: string;

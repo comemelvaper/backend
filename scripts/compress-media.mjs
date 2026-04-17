@@ -44,7 +44,6 @@ const IMAGE_PROFILES = {
 // ─────────────────────────────────────────────
 const DB_REFS_MAPPING = {
   'product-images': [
-    { table: 'products',        column: 'image_url',           type: 'text'     },
     { table: 'products',        column: 'images',              type: 'text[]'   },
     { table: 'categories',      column: 'image_url',           type: 'text'     },
     { table: 'categories',      column: 'background_image',    type: 'text'     },
@@ -147,16 +146,8 @@ async function checkDbColumns(supabase, bucket) {
 
   console.log('\n[PRE-FLIGHT] Verifying DB columns...');
   for (const ref of refs) {
-    if (ref.type === 'markdown') continue; // admin_notes.content always exists
-    const { data, error } = await supabase
-      .from('information_schema.columns')
-      .select('column_name')
-      .eq('table_name', ref.table)
-      .eq('column_name', ref.column)
-      .eq('table_schema', 'public')
-      .maybeSingle();
-
-    if (error || !data) {
+    const { error } = await supabase.from(ref.table).select(ref.column).limit(1);
+    if (error && error.message.includes('does not exist')) {
       console.warn(`  [WARN] Column ${ref.table}.${ref.column} not found in DB — will skip`);
     } else {
       console.log(`  [OK] ${ref.table}.${ref.column} (${ref.type})`);
@@ -368,7 +359,7 @@ async function processItem(supabase, bucket, obj, profile, args, auditItems) {
     .upload(newPath, result.data, {
       contentType: 'image/webp',
       cacheControl: '31536000',
-      upsert: false,
+      upsert: newPath === fullPath, // overwrite only when re-compressing same-name .webp
     });
 
   if (uploadError) {

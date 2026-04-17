@@ -416,7 +416,7 @@ export class PdfService {
       doc.text(item.name, col1, y + 6, { width: 215 });
       doc.text(item.customization || '—', col2, y + 6, { width: 60 });
       doc.text(String(item.qty), col3, y + 6);
-      doc.text(`${item.unitPrice.toFixed(2)} €`, col4, y + 6);
+      doc.text(`${(item.unitPrice ?? 0).toFixed(2)} €`, col4, y + 6);
       doc.text(
         `${new Decimal(item.qty).times(item.unitPrice).toDecimalPlaces(2).toFixed(2)} €`,
         col5,

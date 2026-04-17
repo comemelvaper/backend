@@ -97,6 +97,7 @@ export class BudgetsService {
     if (dto.guest_name !== undefined) updateData.guest_name = dto.guest_name;
     if (dto.guest_email !== undefined) updateData.guest_email = dto.guest_email;
     if (dto.phone !== undefined) updateData.phone = dto.phone;
+    if (dto.images_urls !== undefined) updateData.images_urls = dto.images_urls;
 
     const currentDetails = (proposal.proposed_details as Record<string, unknown>) || {};
 

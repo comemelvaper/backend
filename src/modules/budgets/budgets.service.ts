@@ -12,6 +12,7 @@ import { BudgetsStripeService } from './services/budgets-stripe.service';
 import { BudgetsStorageService } from './services/budgets-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../../common/services/audit.service';
+import { DbDesignProposal } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';

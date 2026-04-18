@@ -23,15 +23,62 @@ export type BudgetStatus =
 export class UpdateBudgetItemDto {
   @ApiProperty()
   @IsString()
-  name: string;
+  @IsOptional()
+  id?: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsOptional()
+  productId?: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsOptional()
+  productName?: string;
+
+  @ApiProperty({ description: 'Nombre heredado para compatibilidad' })
+  @IsString()
+  @IsOptional()
+  name?: string;
 
   @ApiProperty()
   @IsNumber()
   quantity: number;
 
+  @ApiProperty({ description: 'Precio unitario final (con extras)' })
+  @IsNumber()
+  @IsOptional()
+  unitPrice?: number;
+
   @ApiProperty()
   @IsNumber()
-  unitPrice: number;
+  @IsOptional()
+  pvp?: number;
+
+  @ApiProperty()
+  @IsNumber()
+  @IsOptional()
+  pvpUnidadBase?: number;
+
+  @ApiProperty()
+  @IsNumber()
+  @IsOptional()
+  pvpFolios?: number;
+
+  @ApiProperty()
+  @IsNumber()
+  @IsOptional()
+  pvpTintas?: number;
+
+  @ApiProperty()
+  @IsNumber()
+  @IsOptional()
+  pvpMaquinas?: number;
+
+  @ApiProperty()
+  @IsObject()
+  @IsOptional()
+  pvpMaterials?: Record<string, number>;
 }
 
 export class UpdateBudgetDto {

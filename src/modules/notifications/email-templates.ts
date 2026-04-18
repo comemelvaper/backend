@@ -134,14 +134,14 @@ function bodyText(text: string): string {
 export const EmailTemplates = {
   welcomeRegistration(name: string): { subject: string; html: string } {
     return {
-      subject: `Bienvenido/a a la familia, ${name}!`,
+      subject: `¡Bienvenido/a a la familia, ${name}!`,
       html: baseTemplate(
         `
         ${sectionTitle(`¡Hola ${name}, bienvenido/a!`)}
-        ${bodyText('Me alegra mucho que estés aquí. Cada pieza que creo tiene algo especial: <strong>tu historia</strong>.')}
-        ${bodyText('Echa un vistazo al catálogo y si ves algo que te guste o tienes una idea propia, no dudes en escribirme. Siempre podemos crear algo único juntas.')}
+        ${bodyText('Nos alegra mucho que estés aquí. Cada pieza que creamos tiene algo especial: <strong>tu historia</strong>.')}
+        ${bodyText('Echa un vistazo al catálogo y si ves algo que te guste o tienes una idea propia, no dudes en escribirnos. Siempre podemos crear algo único contigo.')}
         <div style="text-align:center;margin:32px 0;">
-          ${ctaButton('Explorar el Catálogo', SITE_URL)}
+          ${ctaButton('Explorar el catálogo', SITE_URL)}
         </div>
       `,
         'Bienvenido/a a la familia',
@@ -154,8 +154,8 @@ export const EmailTemplates = {
       subject: 'Confirma tu cuenta en Marta Subliarte',
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Casi listo, ${name}!`)}
-        ${bodyText('Gracias por registrarte. Solo falta un paso: confirma tu email haciendo clic en el botón de abajo y ya estarás dentro.')}
+        ${sectionTitle(`¡Ya casi está, ${name}!`)}
+        ${bodyText('Gracias por registrarte. Solo falta un paso: confirma tu correo electrónico haciendo clic en el botón de abajo y ya estarás dentro.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Confirmar mi cuenta', link)}
         </div>
@@ -169,13 +169,13 @@ export const EmailTemplates = {
 
   budgetRequested(name: string, title: string): { subject: string; html: string } {
     return {
-      subject: `Recibí tu solicitud: "${title}"`,
+      subject: `Hemos recibido tu solicitud: "${title}"`,
       html: baseTemplate(
         `
         ${sectionTitle(`¡Hola ${name}!`)}
-        ${bodyText(`He recibido tu solicitud de presupuesto para <strong>"${title}"</strong> y ya la estoy revisando con mucho cariño.`)}
-        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Tiempo de respuesta estimado</strong><br>Entre <strong>24 y 48 horas hábiles</strong>. Si tu proyecto es más complejo, te avisaré antes.</p>`)}
-        ${bodyText('Si mientras tanto se te ocurre algo más o quieres añadir detalles, escríbeme sin compromiso.')}
+        ${bodyText(`Hemos recibido tu solicitud de presupuesto para <strong>"${title}"</strong> y ya la estamos revisando con mucho cariño.`)}
+        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Tiempo de respuesta estimado</strong><br>Entre <strong>24 y 48 horas hábiles</strong>. Si tu proyecto es más complejo, te avisaremos antes.</p>`)}
+        ${bodyText('Si mientras tanto se te ocurre algo más o quieres añadir algún detalle, escríbenos sin compromiso. Estamos a tu disposición.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
         </div>
@@ -199,26 +199,26 @@ export const EmailTemplates = {
       ? `
         <p style="font-size:14px;font-weight:600;color:#1a1a2e;margin:28px 0 12px;text-align:center;">Haz clic aquí para aceptar o rechazar este presupuesto:</p>
         <div style="text-align:center;margin-bottom:28px;">
-          ${ctaButton('Responder al presupuesto', respondUrl)}
+          ${ctaButton('Revisar mi presupuesto', respondUrl)}
         </div>
-        <p style="font-size:12px;color:#94a3b8;text-align:center;">El enlace es personal y expira pronto. Si prefieres hablarlo antes, escríbeme por WhatsApp.</p>`
+        <p style="font-size:12px;color:#94a3b8;text-align:center;">El enlace es personal y caduca pronto. Si prefieres hablarlo antes, escríbenos por WhatsApp.</p>`
       : acceptUrl && rejectUrl
         ? `
-        <p style="font-size:14px;font-weight:600;color:#1a1a2e;margin:28px 0 12px;text-align:center;">¿Qué te parece? Responde directamente desde aquí:</p>
+        <p style="font-size:14px;font-weight:600;color:#1a1a2e;margin:28px 0 12px;text-align:center;">¿Qué te parece? Puedes responder directamente desde aquí:</p>
         <div style="text-align:center;margin-bottom:28px;">
-          ${accentButton('Acepto el presupuesto', acceptUrl, '#22c55e')}
+          ${accentButton('Aceptar el presupuesto', acceptUrl, '#22c55e')}
           <a href="${rejectUrl}" style="display:inline-block;background:#ffffff;color:#dc2626;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:700;font-size:14px;border:2px solid #dc2626;margin:4px;">No, gracias</a>
         </div>
-        <p style="font-size:12px;color:#94a3b8;text-align:center;">Si prefieres hablarlo antes de decidir, escríbeme por WhatsApp o responde a este email.</p>`
+        <p style="font-size:12px;color:#94a3b8;text-align:center;">Si prefieres hablarlo antes de decidir, escríbenos por WhatsApp o responde a este correo.</p>`
         : `${bodyText('Puedes aceptar o rechazar esta propuesta directamente desde tu perfil.')}`;
 
     return {
       subject: budgetReadySubject(title),
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, buenas noticias!`)}
-        ${bodyText(`Tu presupuesto para <strong>"${title}"</strong> ya está listo y lo tienes adjunto en este email.`)}
-        ${bodyText('También puedes descargarlo aquí abajo. Encontrarás todos los detalles: precios, plazos y condiciones.')}
+        ${sectionTitle(`¡Hola ${name}! Tenemos buenas noticias`)}
+        ${bodyText(`Te enviamos con mucho cariño tu presupuesto para <strong>"${title}"</strong>. Lo tienes adjunto a este correo en formato PDF.`)}
+        ${bodyText('También puedes descargarlo pulsando el botón de abajo. Dentro encontrarás todos los detalles: precios, plazos y condiciones.')}
         ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Presupuesto</strong><br>${title}</p>`)}
         <div style="text-align:center;margin:28px 0;">
           ${ctaButton('Descargar presupuesto en PDF', pdfUrl)}
@@ -236,13 +236,13 @@ export const EmailTemplates = {
     budgetRef: string,
   ): { subject: string; html: string } {
     return {
-      subject: `Recibimos tu solicitud de presupuesto "${title}"`,
+      subject: `Hemos recibido tu solicitud de presupuesto "${title}"`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, he recibido tu solicitud!`)}
-        ${bodyText(`Ya se ha realizado tu solicitud de presupuesto para <strong>"${title}"</strong>. La tienes adjunta en PDF en este email.`)}
-        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-size:15px;font-weight:700;color:#0f172a;">#${budgetRef}</span></p><p style="margin:10px 0 0;font-size:13px;color:#4a4a6a;">Te avisaré en cuanto lo revise: normalmente entre <strong>24 y 48 horas hábiles</strong>.</p>`)}
-        ${bodyText('Si mientras tanto se te ocurre algo más que quieras añadir, escríbeme sin compromiso.')}
+        ${sectionTitle(`¡Hola ${name}! Hemos recibido tu solicitud`)}
+        ${bodyText(`Se ha registrado correctamente tu solicitud de presupuesto para <strong>"${title}"</strong>. Adjunto a este correo encontrarás el PDF con el resumen.`)}
+        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-size:15px;font-weight:700;color:#0f172a;">#${budgetRef}</span></p><p style="margin:10px 0 0;font-size:13px;color:#4a4a6a;">Te avisaremos en cuanto lo revisemos, normalmente entre <strong>24 y 48 horas hábiles</strong>.</p>`)}
+        ${bodyText('Si mientras tanto se te ocurre algún detalle que quieras añadir, escríbenos sin compromiso. Estamos a tu disposición.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
         </div>
@@ -266,7 +266,7 @@ export const EmailTemplates = {
       subject: `Nuevo presupuesto de ${clientName}`,
       html: baseTemplate(
         `
-        ${sectionTitle('Nuevo presupuesto!')}
+        ${sectionTitle('¡Nuevo presupuesto!')}
         ${infoBox(`
           <p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Cliente</strong><br><span style="font-size:16px;font-weight:700;color:#0f172a;">${clientName}</span></p>
           <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Email</strong><br><span style="font-weight:700;color:#0f172a;">${clientEmail}</span></p>
@@ -275,7 +275,7 @@ export const EmailTemplates = {
           <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${budgetRef}</span></p>
         `)}
         <div style="text-align:center;margin:28px 0;">
-          ${ctaButton('Gestionar en el Panel', SITE_URL + '/admin')}
+          ${ctaButton('Gestionar en el panel', SITE_URL + '/admin')}
         </div>
       `,
         'Panel de Administración',
@@ -292,10 +292,10 @@ export const EmailTemplates = {
       subject: `Estamos revisando tu presupuesto "${title}"`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, ya me he puesto con ello!`)}
-        ${bodyText(`Acabo de empezar a revisar tu presupuesto para <strong>"${title}"</strong> y lo estoy preparando con mucho cariño.`)}
-        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-size:15px;font-weight:700;color:#0f172a;">#${budgetRef}</span></p><p style="margin:10px 0 0;font-size:13px;color:#4a4a6a;">Te avisaré en cuanto esté listo. Si necesito algún dato más, me pondré en contacto contigo.</p>`)}
-        ${bodyText('Gracias por confiar en mí para este proyecto.')}
+        ${sectionTitle(`¡Hola ${name}! Ya nos hemos puesto con ello`)}
+        ${bodyText(`Hemos empezado a revisar tu presupuesto para <strong>"${title}"</strong> y lo estamos preparando con mucho cariño.`)}
+        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-size:15px;font-weight:700;color:#0f172a;">#${budgetRef}</span></p><p style="margin:10px 0 0;font-size:13px;color:#4a4a6a;">Te avisaremos en cuanto esté listo. Si necesitamos algún dato adicional, nos pondremos en contacto contigo.</p>`)}
+        ${bodyText('Gracias por confiar en nosotros para este proyecto.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
         </div>
@@ -311,13 +311,14 @@ export const EmailTemplates = {
     budgetRef: string,
   ): { subject: string; html: string } {
     return {
-      subject: `¡Aceptaste! Empezamos con "${title}" 😋`,
+      subject: `¡Gracias por aceptar! Empezamos con "${title}"`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Gracias ${name}, ya nos hemos puesto manos a la obra!`)}
+        ${sectionTitle(`¡Muchas gracias, ${name}!`)}
         ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Proyecto</strong><br><span style="font-size:15px;font-weight:700;color:#0f172a;">${title}</span></p><p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${budgetRef}</span></p>`)}
-        ${bodyText('Has aceptado el presupuesto y eso me hace muy feliz 😋 Tu pedido ya está <strong>en fabricación</strong>.')}
-        ${bodyText('Me pondré en contacto contigo pronto para coordinar los detalles, los tiempos y el envío. Te iré informando de cada avance.')}
+        ${bodyText('Has aceptado el presupuesto y para nosotros es una gran alegría. Tu pedido ya está <strong>en fabricación</strong>.')}
+        ${bodyText('Nos pondremos en contacto contigo en breve para coordinar los detalles, los plazos y el envío. Te iremos informando de cada avance.')}
+        ${bodyText('Si necesitas cualquier cosa, estamos a tu disposición.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
         </div>
@@ -333,18 +334,18 @@ export const EmailTemplates = {
     title: string,
   ): { subject: string; html: string } {
     return {
-      subject: `${clientName} aceptó el presupuesto #${budgetRef} 😋`,
+      subject: `${clientName} ha aceptado el presupuesto #${budgetRef}`,
       html: baseTemplate(
         `
-        ${sectionTitle('Presupuesto aceptado!')}
+        ${sectionTitle('¡Presupuesto aceptado!')}
         ${infoBox(`
           <p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Cliente</strong><br><span style="font-size:16px;font-weight:700;color:#0f172a;">${clientName}</span></p>
           <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Proyecto</strong><br><span style="font-weight:700;color:#0f172a;">${title}</span></p>
           <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${budgetRef}</span></p>
         `)}
-        ${bodyText(`${clientName} ha aceptado el presupuesto. ¡Manos a la obra! 😋`)}
+        ${bodyText(`${clientName} ha aceptado el presupuesto. ¡Manos a la obra!`)}
         <div style="text-align:center;margin:28px 0;">
-          ${ctaButton('Gestionar Pedido', SITE_URL + '/admin')}
+          ${ctaButton('Gestionar pedido', SITE_URL + '/admin')}
         </div>
       `,
         'Panel de Administración',
@@ -358,7 +359,7 @@ export const EmailTemplates = {
     title: string,
   ): { subject: string; html: string } {
     return {
-      subject: `${clientName} rechazó el presupuesto #${budgetRef}`,
+      subject: `${clientName} ha rechazado el presupuesto #${budgetRef}`,
       html: baseTemplate(
         `
         ${sectionTitle('Presupuesto rechazado')}
@@ -367,9 +368,9 @@ export const EmailTemplates = {
           <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Proyecto</strong><br><span style="font-weight:700;color:#0f172a;">${title}</span></p>
           <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${budgetRef}</span></p>
         `)}
-        ${bodyText(`${clientName} no continuará con este presupuesto. Si quieres, puedes ponerte en contacto para entender el motivo.`)}
+        ${bodyText(`${clientName} no continuará con este presupuesto. Si quieres, puedes ponerte en contacto para conocer el motivo.`)}
         <div style="text-align:center;margin:28px 0;">
-          ${ctaButton('Ver en el Panel', SITE_URL + '/admin')}
+          ${ctaButton('Ver en el panel', SITE_URL + '/admin')}
         </div>
       `,
         'Panel de Administración',
@@ -383,13 +384,13 @@ export const EmailTemplates = {
     budgetRef: string,
   ): { subject: string; html: string } {
     return {
-      subject: `Tu pedido "${title}" está en fabricación 🛠️`,
+      subject: `Tu pedido "${title}" está en fabricación`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, ya estamos en ello!`)}
+        ${sectionTitle(`¡Hola ${name}! Ya estamos en ello`)}
         ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Proyecto</strong><br><span style="font-size:15px;font-weight:700;color:#0f172a;">${title}</span></p><p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${budgetRef}</span></p>`)}
-        ${bodyText('Tu pedido ya está <strong>en fabricación</strong>. Me pongo manos a la obra con todo el detalle.')}
-        ${bodyText('Te avisaré en cuanto esté listo para coordinar la entrega. Si tienes alguna duda, escríbeme.')}
+        ${bodyText('Tu pedido ya está <strong>en fabricación</strong>. Nos ponemos manos a la obra con todo el detalle y el cariño que se merece.')}
+        ${bodyText('Te avisaremos en cuanto esté listo para coordinar la entrega. Si tienes cualquier duda, no dudes en escribirnos.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
         </div>
@@ -405,15 +406,15 @@ export const EmailTemplates = {
     budgetRef: string,
   ): { subject: string; html: string } {
     return {
-      subject: `¡Tu pedido "${title}" está listo!`,
+      subject: `¡Tu pedido "${title}" ya está listo!`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, ha quedado precioso!`)}
+        ${sectionTitle(`¡Hola ${name}! Ha quedado precioso`)}
         ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Proyecto</strong><br><span style="font-size:15px;font-weight:700;color:#0f172a;">${title}</span></p><p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${budgetRef}</span></p>`)}
-        ${bodyText('Tu pedido ya está terminado y ha quedado perfecto.')}
-        ${bodyText('Me pondré en contacto contigo para coordinar la <strong>entrega o el envío</strong>. Si prefieres contactar tú primero, escríbeme por WhatsApp.')}
+        ${bodyText('Tu pedido ya está terminado y ha quedado perfecto. Estamos deseando que lo tengas entre las manos.')}
+        ${bodyText('Nos pondremos en contacto contigo para coordinar la <strong>entrega o el envío</strong>. Si prefieres escribirnos tú primero, puedes hacerlo por WhatsApp.')}
         <div style="text-align:center;margin:32px 0;">
-          ${ctaButton('Escribirme por WhatsApp', `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20mi%20pedido%20est%C3%A1%20listo%20(%23${budgetRef})`)}
+          ${ctaButton('Escribirnos por WhatsApp', `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20mi%20pedido%20est%C3%A1%20listo%20(%23${budgetRef})`)}
         </div>
       `,
         'Tu pedido está listo',
@@ -444,7 +445,7 @@ export const EmailTemplates = {
       html: baseTemplate(
         `
         ${sectionTitle(`¡Muchas gracias, ${name}!`)}
-        ${bodyText('Tu pedido está confirmado y ya me he puesto manos a la obra. Aquí tienes el resumen:')}
+        ${bodyText('Tu pedido está confirmado y ya nos hemos puesto manos a la obra. Aquí tienes el resumen:')}
         <table width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;border-radius:10px;overflow:hidden;border:1px solid #e8ecf0;">
           <tr style="background:#f0f4ff;">
             <th style="padding:11px 14px;text-align:left;font-size:12px;font-weight:700;color:#4a4a6a;letter-spacing:0.04em;text-transform:uppercase;">Producto</th>
@@ -457,7 +458,7 @@ export const EmailTemplates = {
             <td style="padding:14px;font-weight:800;font-size:15px;color:#ffffff;text-align:right;">${total.toFixed(2)} &euro;</td>
           </tr>
         </table>
-        ${bodyText('Te iré informando en cada paso: cuando esté en preparación, listo y enviado. Si tienes alguna duda, aquí estoy.')}
+        ${bodyText('Te iremos informando en cada paso: cuando esté en preparación, listo y enviado. Si tienes cualquier duda, aquí estamos.')}
         <div style="text-align:center;margin:28px 0;">
           ${ctaButton('Ver mi pedido', SITE_URL + '/profile')}
         </div>
@@ -479,13 +480,13 @@ export const EmailTemplates = {
       : '';
 
     return {
-      subject: `Tu pedido #${orderId.slice(0, 8)} ya está en camino!`,
+      subject: `¡Tu pedido #${orderId.slice(0, 8)} ya está en camino!`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, ya ha salido!`)}
+        ${sectionTitle(`¡Hola ${name}! Ya ha salido`)}
         ${bodyText(`Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya ha salido de nuestras manos y está de camino hacia ti.`)}
         ${trackingBox}
-        ${bodyText('Calcula que lo recibirás en los próximos <strong>2-5 días hábiles</strong>. Si tarda un poquito más, no te preocupes y escríbeme.')}
+        ${bodyText('Calcula que lo recibirás en los próximos <strong>2-5 días hábiles</strong>. Si tarda un poquito más, no te preocupes y escríbenos sin problema.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi pedido', SITE_URL + '/profile')}
         </div>
@@ -497,12 +498,12 @@ export const EmailTemplates = {
 
   orderDelivered(name: string, orderId: string): { subject: string; html: string } {
     return {
-      subject: `Tu pedido #${orderId.slice(0, 8)} fue entregado!`,
+      subject: `¡Tu pedido #${orderId.slice(0, 8)} ha sido entregado!`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, ha llegado!`)}
-        ${bodyText(`Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya ha sido entregado. ¡Espero que te guste mucho!`)}
-        ${bodyText('Si tienes algún problema o quieres contarme qué te ha parecido, me encantaría saberlo. Y si te ha gustado... ¡una pequeña foto nos ayudaría mucho para el portfolio!')}
+        ${sectionTitle(`¡Hola ${name}! Ya ha llegado`)}
+        ${bodyText(`Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya ha sido entregado. ¡Esperamos que te guste mucho!`)}
+        ${bodyText('Si tienes algún problema o quieres contarnos qué te ha parecido, nos encantaría saberlo. Y si te ha gustado... ¡una pequeña foto nos ayudaría mucho para el portfolio!')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
         </div>
@@ -514,12 +515,12 @@ export const EmailTemplates = {
 
   orderReady(name: string, orderId: string): { subject: string; html: string } {
     return {
-      subject: `Tu pedido #${orderId.slice(0, 8)} está listo!`,
+      subject: `¡Tu pedido #${orderId.slice(0, 8)} ya está listo!`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, ha quedado precioso!`)}
-        ${bodyText(`Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya está terminado y ha quedado perfecto. Lo estoy dejando listo para el envío.`)}
-        ${bodyText('Te avisaré en cuanto esté de camino hacia ti.')}
+        ${sectionTitle(`¡Hola ${name}! Ha quedado precioso`)}
+        ${bodyText(`Tu pedido <strong>#${orderId.slice(0, 8)}</strong> ya está terminado y ha quedado perfecto. Estamos dejándolo listo para el envío.`)}
+        ${bodyText('Te avisaremos en cuanto esté de camino hacia ti.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi pedido', SITE_URL + '/profile')}
         </div>
@@ -537,7 +538,7 @@ export const EmailTemplates = {
         ${sectionTitle('Notificación del Sistema')}
         ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;">${message}</p>`)}
         <div style="text-align:center;margin:32px 0;">
-          ${ctaButton('Ir al Panel de Admin', SITE_URL + '/admin')}
+          ${ctaButton('Ir al panel de administración', SITE_URL + '/admin')}
         </div>
       `,
         'Panel de Administración',
@@ -556,13 +557,13 @@ export const EmailTemplates = {
         </div>`
       : '';
     return {
-      subject: `Recibí tu solicitud: "${title}"`,
+      subject: `Hemos recibido tu solicitud: "${title}"`,
       html: baseTemplate(
         `
         ${sectionTitle(`¡Hola ${name}!`)}
-        ${bodyText(`He recibido tu solicitud de presupuesto para <strong>"${title}"</strong> y ya la tengo en carpeta.`)}
+        ${bodyText(`Hemos recibido tu solicitud de presupuesto para <strong>"${title}"</strong> y ya la tenemos registrada.`)}
         ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Solicitud</strong><br>${title}</p><p style="margin:10px 0 0;font-size:13px;color:#4a4a6a;">Tiempo de respuesta estimado: <strong>24–48 horas hábiles</strong></p>`)}
-        ${bodyText('Mientras tanto, si se te ocurre algo más, escríbeme con total confianza.')}
+        ${bodyText('Mientras tanto, si se te ocurre algo más, escríbenos con total confianza. Estamos a tu disposición.')}
         ${pdfSection}
         <div style="text-align:center;margin:28px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
@@ -583,12 +584,12 @@ export const EmailTemplates = {
       subject: `Nueva solicitud de presupuesto de ${clientName}`,
       html: baseTemplate(
         `
-        ${sectionTitle('Nueva solicitud!')}
+        ${sectionTitle('¡Nueva solicitud!')}
         ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Cliente</strong><br><span style="font-size:16px;font-weight:700;color:#0f172a;">${clientName}</span></p>`)}
         ${bodyText('Revísala y prepara la cotización cuando puedas.')}
         ${pdfSection}
         <div style="text-align:center;margin:28px 0;">
-          ${ctaButton('Gestionar en el Panel', SITE_URL + '/admin')}
+          ${ctaButton('Gestionar en el panel', SITE_URL + '/admin')}
         </div>
       `,
         'Panel de Administración',
@@ -604,13 +605,13 @@ export const EmailTemplates = {
         )
       : '';
     return {
-      subject: `Aceptaste el presupuesto! Empezamos${reference ? ` (${reference})` : ''}`,
+      subject: `¡Has aceptado el presupuesto! Empezamos${reference ? ` (${reference})` : ''}`,
       html: baseTemplate(
         `
         ${sectionTitle(`¡Gracias ${greeting}, empezamos!`)}
         ${refBox}
-        ${bodyText('Has aceptado el presupuesto y eso me hace muy feliz. Tu pedido ya está <strong>en preparación</strong>.')}
-        ${bodyText('Te iré informando de cada avance. Si en algún momento quieres cambiar algo o tienes dudas, no dudes en escribirme.')}
+        ${bodyText('Has aceptado el presupuesto y para nosotros es una gran alegría. Tu pedido ya está <strong>en preparación</strong>.')}
+        ${bodyText('Te iremos informando de cada avance. Si en algún momento quieres cambiar algo o tienes dudas, escríbenos sin problema.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Ver mi perfil', SITE_URL + '/profile')}
         </div>
@@ -628,15 +629,15 @@ export const EmailTemplates = {
         )
       : '';
     return {
-      subject: `Sin problema! Seguimos en contacto${reference ? ` (${reference})` : ''}`,
+      subject: `¡Sin problema! Seguimos en contacto${reference ? ` (${reference})` : ''}`,
       html: baseTemplate(
         `
-        ${sectionTitle(`Hola ${greeting}, entiendo tu decisión`)}
+        ${sectionTitle(`Hola ${greeting}, entendemos tu decisión`)}
         ${refBox}
-        ${bodyText('No te preocupes en absoluto. Si en algún momento quieres que revisemos el presupuesto, lo ajustemos o creemos algo diferente, aquí estoy.')}
+        ${bodyText('No te preocupes en absoluto. Si en algún momento quieres que revisemos el presupuesto, lo ajustemos o creemos algo diferente, aquí estamos.')}
         ${bodyText('Siempre es un gusto hablar contigo. ¡Hasta la próxima!')}
         <div style="text-align:center;margin:32px 0;">
-          ${ctaButton('Escríbeme por WhatsApp', `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20quiero%20revisar%20el%20presupuesto`)}
+          ${ctaButton('Escríbenos por WhatsApp', `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20Marta,%20quiero%20revisar%20el%20presupuesto`)}
         </div>
       `,
         'Seguimos en contacto',
@@ -661,11 +662,11 @@ export const EmailTemplates = {
       : '';
 
     return {
-      subject: `¡Tengo un regalo para ti, ${name}!`,
+      subject: `¡Tenemos un regalo para ti, ${name}!`,
       html: baseTemplate(
         `
         ${sectionTitle(`¡Hola ${name}!`)}
-        ${bodyText('Como agradecimiento especial por ser parte de esta comunidad, te quiero regalar un cupón exclusivo:')}
+        ${bodyText('Como agradecimiento especial por formar parte de esta comunidad, queremos regalarte un cupón exclusivo:')}
         <div style="text-align:center;margin:28px 0;padding:28px 20px;border:2px dashed ${ACCENT_COLOR};border-radius:16px;background:#f0f4ff;">
           <p style="font-size:36px;font-weight:900;letter-spacing:6px;color:${BRAND_COLOR};margin:0;">${code}</p>
           <p style="font-size:18px;font-weight:700;color:#4a4a6a;margin:10px 0 0;">${discountText}</p>
@@ -689,11 +690,11 @@ export const EmailTemplates = {
       html: baseTemplate(
         `
         ${sectionTitle(`¡Hola ${clientName}!`)}
-        ${bodyText('Te he respondido en tu conversación:')}
+        ${bodyText('Hemos respondido a tu conversación:')}
         <div style="background:${BG_COLOR};border-left:4px solid ${ACCENT_COLOR};padding:16px 20px;margin:16px 0;border-radius:0 10px 10px 0;">
           <p style="font-size:14px;line-height:1.7;color:#334155;margin:0;font-style:italic;">${truncated}</p>
         </div>
-        ${bodyText('Entra en tu perfil para ver el mensaje completo y seguir la charla.')}
+        ${bodyText('Entra en tu perfil para leer el mensaje completo y seguir la conversación.')}
         <div style="text-align:center;margin:28px 0;">
           ${ctaButton('Ver conversación', SITE_URL + '/profile')}
         </div>
@@ -713,7 +714,7 @@ export const EmailTemplates = {
       html: baseTemplate(
         `
         ${sectionTitle(`¡Hola ${clientName}!`)}
-        ${bodyText('He revisado tu solicitud personalizada y te cuento lo que podemos hacer:')}
+        ${bodyText('Hemos revisado tu solicitud personalizada y te contamos lo que podemos hacer:')}
         <div style="background:${BG_COLOR};border-left:4px solid ${ACCENT_COLOR};padding:16px 20px;margin:16px 0;border-radius:0 10px 10px 0;">
           <p style="font-size:14px;line-height:1.7;color:#334155;margin:0;">${adminResponse}</p>
         </div>
@@ -721,7 +722,7 @@ export const EmailTemplates = {
           <p style="font-size:13px;color:#64748b;margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Precio propuesto</p>
           <p style="font-size:34px;font-weight:900;color:${BRAND_COLOR};margin:0;letter-spacing:-1px;">${proposedPrice.toFixed(2)} EUR</p>
         </div>
-        ${bodyText('Si te interesa, responde a este email o escríbeme por WhatsApp y lo cerramos.')}
+        ${bodyText('Si te interesa, responde a este correo o escríbenos por WhatsApp y lo cerramos.')}
         <div style="text-align:center;margin:28px 0;">
           ${ctaButton('Ver mi solicitud', SITE_URL + '/profile')}
         </div>
@@ -747,7 +748,7 @@ export const EmailTemplates = {
       subject: `Nuevo pedido #${orderId.slice(0, 8)} de ${clientName}`,
       html: baseTemplate(
         `
-        ${sectionTitle('Nuevo pedido recibido!')}
+        ${sectionTitle('¡Nuevo pedido recibido!')}
         ${infoBox(`
           <p style="margin:0;font-size:14px;color:#4a4a6a;"><strong>Cliente</strong><br><span style="font-size:16px;font-weight:700;color:#0f172a;">${clientName}</span></p>
           <p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Referencia</strong><br><span style="font-weight:700;color:#0f172a;">#${orderId.slice(0, 8).toUpperCase()}</span></p>
@@ -755,7 +756,7 @@ export const EmailTemplates = {
         `)}
         <ul style="padding-left:20px;margin:16px 0;">${itemList}</ul>
         <div style="text-align:center;margin:28px 0;">
-          ${ctaButton('Gestionar Pedido', SITE_URL + '/admin')}
+          ${ctaButton('Gestionar pedido', SITE_URL + '/admin')}
         </div>
       `,
         'Panel de Administración',
@@ -768,10 +769,10 @@ export const EmailTemplates = {
       subject: `Problema con tu pago #${orderId.slice(0, 8)}`,
       html: baseTemplate(
         `
-        ${sectionTitle(`¡Hola ${name}, hubo un problema con tu pago!`)}
+        ${sectionTitle(`Hola ${name}, ha habido un problema con tu pago`)}
         ${bodyText(`Tu pedido <strong>#${orderId.slice(0, 8)}</strong> no ha podido procesarse porque el pago ha sido rechazado.`)}
-        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;">Esto puede ocurrir por saldo insuficiente, datos incorrectos de la tarjeta o una restricción de tu banco. <strong>Tu pedido sigue guardado</strong> y puedes intentarlo de nuevo.</p>`)}
-        ${bodyText('Si el problema persiste, escríbeme y lo resolvemos juntos.')}
+        ${infoBox(`<p style="margin:0;font-size:14px;color:#4a4a6a;">Esto puede ocurrir por saldo insuficiente, datos incorrectos de la tarjeta o una restricción de tu banco. <strong>Tu pedido sigue guardado</strong> y puedes volver a intentarlo cuando quieras.</p>`)}
+        ${bodyText('Si el problema persiste, escríbenos y lo resolvemos juntos. Disculpa las molestias.')}
         <div style="text-align:center;margin:32px 0;">
           ${ctaButton('Reintentar el pago', SITE_URL + '/profile')}
         </div>
@@ -788,14 +789,14 @@ export const EmailTemplates = {
   ): { subject: string; html: string } {
     const isNew = changeType === 'new_product';
     const description = isNew
-      ? `Acabo de agregar <strong>"${productName}"</strong> al catálogo. Dale un vistazo, creo que te va a encantar!`
-      : `Actualicé el precio de <strong>"${productName}"</strong>. Pasate por la tienda a ver las novedades.`;
+      ? `Acabamos de añadir <strong>"${productName}"</strong> al catálogo. ¡Échale un vistazo, creemos que te va a encantar!`
+      : `Hemos actualizado el precio de <strong>"${productName}"</strong>. Pásate por la tienda para ver las novedades.`;
 
     return {
       subject: isNew ? `Nuevo en la tienda: ${productName}` : `Novedad sobre ${productName}`,
       html: baseTemplate(
         `
-        ${sectionTitle(`Hola ${subscriberName || 'suscriptor/a'}!`)}
+        ${sectionTitle(`¡Hola ${subscriberName || 'suscriptor/a'}!`)}
         ${infoBox(`<p style="margin:0;font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;">${isNew ? 'Nuevo producto' : 'Actualización de precio'}</p><p style="margin:6px 0 0;font-size:16px;font-weight:700;color:#0f172a;">${productName}</p>`)}
         ${bodyText(description)}
         <div style="text-align:center;margin:28px 0;">

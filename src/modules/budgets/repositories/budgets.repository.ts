@@ -72,6 +72,25 @@ export class BudgetsRepository {
 
   async updateBudget(id: string, updateData: Partial<DbDesignProposal>): Promise<DbDesignProposal> {
     const client = this.supabaseService.getAdminClient();
+
+    // Data Integrity Guard: Si estamos actualizando proposed_details, verificamos que no estemos
+    // borrando accidentalmente todos los items de un presupuesto que ya los tenía.
+    if (updateData.proposed_details) {
+      const { data: current } = await client
+        .from('design_proposals')
+        .select('proposed_details')
+        .eq('id', id)
+        .single();
+      
+      const currentDetails = current?.proposed_details as any;
+      const newDetails = updateData.proposed_details as any;
+
+      if (currentDetails?.items?.length > 0 && (!newDetails?.items || newDetails.items.length === 0)) {
+        this.logger.warn(`PROTECCIÓN ACTIVADA: Intento de actualizar presupuesto ${id} con 0 items cuando tenía ${currentDetails.items.length}. Operación abortada.`);
+        throw new InternalServerErrorException('Error de integridad: No se permite vaciar los productos de un presupuesto existente.');
+      }
+    }
+
     const { data: updated, error } = await client
       .from('design_proposals')
       .update(updateData)

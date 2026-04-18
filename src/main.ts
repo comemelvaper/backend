@@ -1,5 +1,6 @@
 import './instrument';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
@@ -132,6 +133,7 @@ async function bootstrap(): Promise<void> {
   const allowedOrigins: string[] = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) || [
     'https://martasubliarte.com',
     'https://www.martasubliarte.com',
+    'https://marta-presupuestos.vercel.app',
     'http://localhost:4200',
     'http://localhost:5173',
   ];

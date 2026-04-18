@@ -245,7 +245,7 @@ export function renderBudgetPreviewHtml(data: BudgetPreviewData): string {
     <!-- Contenido -->
     <div class="p-12 flex-1">
       <!-- Tabla de productos -->
-      <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white/40 backdrop-blur-sm mb-10 shadow-sm">
+      <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white mb-10 shadow-sm">
         <table class="w-full text-left">
           <thead>
             <tr class="bg-slate-900 text-white">
@@ -290,7 +290,7 @@ export function renderBudgetPreviewHtml(data: BudgetPreviewData): string {
             Notas y Condiciones
           </h3>
         </div>
-        <div class="bg-white/60 p-6 rounded-2xl border border-slate-200 text-slate-700 shadow-sm backdrop-blur-sm">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 text-slate-700 shadow-sm">
           <div class="w-full min-h-[120px] text-sm leading-relaxed">${notesHtml || '<span class="text-slate-400">—</span>'}</div>
         </div>
         <p class="mt-8 text-center text-slate-300 text-[10px] uppercase font-bold tracking-[0.5em]">

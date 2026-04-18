@@ -7,7 +7,7 @@ const BG_COLOR = '#f8f7f4';
 const SITE_URL = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
 const WHATSAPP_NUMBER = process.env['WHATSAPP_BUSINESS_NUMBER'] ?? '34676791445';
 const KITTEN_LOGO_URL =
-  process.env['MARTA_KITTEN_LOGO_URL'] ?? `${SITE_URL}/assets/logo.png`;
+  process.env['MARTA_KITTEN_LOGO_URL'] ?? `${SITE_URL}/kitten-logo.svg`;
 
 /**
  * Subject exacto usado en el envío del presupuesto finalizado (`sendBudgetFinalized`).

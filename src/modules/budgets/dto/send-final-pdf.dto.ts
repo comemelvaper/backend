@@ -53,6 +53,35 @@ export class SendFinalPdfItemDto {
   @Min(0)
   @Max(1_000_000)
   pvp: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  pvpUnidadBase?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  pvpFolios?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  pvpTintas?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  pvpMaquinas?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsArray()
+  pvpMaterials?: Record<string, number>;
 }
 
 export class SendFinalPdfProposedDetailsDto {

@@ -450,7 +450,9 @@ export class BudgetsService {
         productId: item.productId,
         productName: item.productName,
         units: item.units,
-        pvp: item.pvp,
+        // Al generar el PDF, usamos pvpUnidadBase si existe (es el campo canónico de costos),
+        // o caemos a pvp (el campo simplificado del DTO).
+        pvp: item.pvpUnidadBase ?? item.pvp,
       })),
       pvpDiseno: dto.proposedDetails.pvpDiseno,
       pvpManoObra: dto.proposedDetails.pvpManoObra,
@@ -468,6 +470,8 @@ export class BudgetsService {
     const currentDetails = (proposal.proposed_details as Record<string, unknown>) ?? {};
     const mergedDetails: Record<string, unknown> = {
       ...currentDetails,
+      // IMPORTANTE: Guardamos los items tal cual vienen en el DTO para NO perder
+      // la metadata técnica (pvpFolios, pvpMaterials, etc) que necesita el front de presupuestos.
       items: dto.proposedDetails.items,
       discountPercent: dto.proposedDetails.discountPercent,
       pvpDiseno: dto.proposedDetails.pvpDiseno,

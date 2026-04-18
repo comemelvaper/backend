@@ -82,6 +82,7 @@ describe('BudgetsService', () => {
       generateBudgetRequestPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-request')),
       generateBudgetResponsePdf: jest.fn().mockResolvedValue(Buffer.from('pdf-response')),
       generateOrderSummaryPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-order')),
+      generateBudgetPreviewPdf: jest.fn().mockResolvedValue(Buffer.from('pdf-preview')),
     };
 
     mockBudgetsRepository = {
@@ -124,6 +125,10 @@ describe('BudgetsService', () => {
       uploadAdminPdf: jest.fn().mockResolvedValue({
         filePath: 'admin/path.pdf',
         signedUrl: 'https://example.com/admin.pdf',
+      }),
+      uploadFinalBudgetPdf: jest.fn().mockResolvedValue({
+        filePath: 'finalized/budget_prop-1_123.pdf',
+        signedUrl: 'https://example.com/final.pdf',
       }),
       uploadQuoteImages: jest.fn().mockResolvedValue([]),
       getAdminPdfSignedUrl: jest.fn().mockResolvedValue('https://example.com/signed.pdf'),

@@ -21,6 +21,8 @@ import type { PaginationDto, PaginatedResponse } from '../../common/dto/paginati
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
 import { AdminUploadPdfDto } from './dto/admin-upload-pdf.dto';
+import { SendFinalPdfDto } from './dto/send-final-pdf.dto';
+import { PdfService } from '../pdf/pdf.service';
 import {
   sanitizeBudget,
   sanitizeBudgets,
@@ -39,6 +41,7 @@ export class BudgetsService {
     private readonly storageService: BudgetsStorageService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
+    private readonly pdfService: PdfService,
   ) {}
 
   /**
@@ -424,6 +427,97 @@ export class BudgetsService {
 
     await this.auditService.log(null, 'guest_proposal_created', 'design_proposals', data.id);
     return sanitizeBudget(data);
+  }
+
+  /**
+   * Genera el PDF del presupuesto final en el backend (Puppeteer), lo sube al
+   * bucket `budgets`, lo adjunta al email al cliente y registra la entrega.
+   *
+   * Reemplaza el flow viejo basado en FormData + blob desde el frontend. El
+   * endpoint legacy `adminUploadPdf` queda intacto para backward compat.
+   */
+  async sendFinalPdf(
+    proposalId: string,
+    dto: SendFinalPdfDto,
+  ): Promise<{ id: string; admin_pdf_url: string; signed_url: string }> {
+    const proposal = await this.repository.findByIdWithProfile(proposalId);
+
+    const pdfBuffer = await this.pdfService.generateBudgetPreviewPdf({
+      clientName: dto.clientName,
+      createdAtISO: new Date().toISOString(),
+      items: dto.proposedDetails.items.map((item) => ({
+        id: item.id,
+        productId: item.productId,
+        productName: item.productName,
+        units: item.units,
+        pvp: item.pvp,
+      })),
+      pvpDiseno: dto.proposedDetails.pvpDiseno,
+      pvpManoObra: dto.proposedDetails.pvpManoObra,
+      discountPercent: dto.proposedDetails.discountPercent,
+      pvpBruto: dto.proposedDetails.pvpBruto,
+      pvpConDescuento: dto.proposedDetails.pvpConDescuento,
+      adminNotes: dto.adminNotes ?? '',
+    });
+
+    const { filePath, signedUrl } = await this.storageService.uploadFinalBudgetPdf(
+      proposalId,
+      pdfBuffer,
+    );
+
+    const currentDetails = (proposal.proposed_details as Record<string, unknown>) ?? {};
+    const mergedDetails: Record<string, unknown> = {
+      ...currentDetails,
+      items: dto.proposedDetails.items,
+      discountPercent: dto.proposedDetails.discountPercent,
+      pvpDiseno: dto.proposedDetails.pvpDiseno,
+      pvpManoObra: dto.proposedDetails.pvpManoObra,
+      pvpBruto: dto.proposedDetails.pvpBruto,
+      pvpConDescuento: dto.proposedDetails.pvpConDescuento,
+    };
+
+    const updateData: Partial<DbDesignProposal> = {
+      final_price: dto.finalPrice,
+      status: 'prepared',
+      admin_pdf_url: filePath,
+      budget_url: filePath,
+      client_pdf_url: filePath,
+      proposed_details: mergedDetails,
+    };
+    if (dto.adminNotes !== undefined) updateData.admin_notes = dto.adminNotes;
+
+    // Para guests, sincronizamos los datos de contacto con el DTO (el front
+    // puede haberlos editado en el formulario antes de enviar).
+    if (!proposal.user_id) {
+      updateData.guest_email = dto.clientEmail;
+      updateData.guest_name = dto.clientName;
+    }
+    if (dto.clientPhone !== undefined) updateData.phone = dto.clientPhone;
+
+    await this.repository.updateBudget(proposalId, updateData);
+
+    const frontendUrl = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+    // Fire-and-forget: el log se persiste en emailLogRepository; no bloqueamos
+    // la respuesta HTTP por el envío del email.
+    void this.sendBudgetFinalizedAndLog(
+      proposalId,
+      dto.clientEmail,
+      dto.clientName,
+      proposal.title,
+      `${frontendUrl}/profile`,
+      new Uint8Array(pdfBuffer),
+    );
+
+    await this.auditService.log(
+      null,
+      'budget_final_pdf_sent',
+      'design_proposals',
+      proposalId,
+      undefined,
+      { price: dto.finalPrice, path: filePath },
+    );
+
+    return { id: proposalId, admin_pdf_url: filePath, signed_url: signedUrl };
   }
 
   async adminUploadPdf(proposalId: string, file: Express.Multer.File, dto: AdminUploadPdfDto) {

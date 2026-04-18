@@ -154,6 +154,37 @@ export class BudgetsStorageService {
     return { filePath, signedUrl };
   }
 
+  /**
+   * Sube al bucket privado `budgets` un PDF ya generado (Puppeteer) bajo
+   * `finalized/budget_{id}_{timestamp}.pdf`. Devuelve path + signed URL.
+   *
+   * Convive con `generateBudgetPdf()` (legacy PDFKit) sin pisar nombres de
+   * archivo. Se usa desde el flow `sendFinalPdf` del endpoint nuevo.
+   */
+  async uploadFinalBudgetPdf(
+    proposalId: string,
+    pdfBuffer: Buffer,
+  ): Promise<{ filePath: string; signedUrl: string }> {
+    const client = this.supabaseService.getAdminClient();
+    const fileName = `budget_${proposalId}_${Date.now()}.pdf`;
+    const filePath = `finalized/${fileName}`;
+
+    const { error: uploadError } = await client.storage
+      .from('budgets')
+      .upload(filePath, pdfBuffer, {
+        contentType: 'application/pdf',
+        upsert: true,
+      });
+
+    if (uploadError) {
+      this.logger.error(`Final PDF upload error: ${uploadError.message}`);
+      throw new InternalServerErrorException('Error al subir el PDF final del presupuesto.');
+    }
+
+    const signedUrl = await this.generateSignedUrl(filePath);
+    return { filePath, signedUrl };
+  }
+
   async generateBudgetPdf(
     proposal: ProposalWithProfile,
     details: BudgetDetails,

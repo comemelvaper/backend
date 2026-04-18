@@ -15,6 +15,7 @@ describe('BudgetsController', () => {
     createAdminProposal: jest.fn(),
     updateBudgetStatus: jest.fn(),
     adminUploadPdf: jest.fn(),
+    sendFinalPdf: jest.fn(),
     requestRevision: jest.fn(),
   };
 

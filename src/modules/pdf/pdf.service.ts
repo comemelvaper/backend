@@ -1,6 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import Decimal from 'decimal.js';
+import puppeteer, { type Browser } from 'puppeteer';
+import {
+  renderBudgetPreviewHtml,
+  type BudgetPreviewData,
+} from './templates/budget-preview.template';
 
 interface BudgetRequestData {
   clientName: string;
@@ -640,5 +645,66 @@ export class PdfService {
 
     this.addFooter(doc);
     return this.docToBuffer(doc);
+  }
+
+  // ────────────────────────────────────────────────────────
+  //  BUDGET PREVIEW PDF (visual 1:1 con el preview del front)
+  //  Renderiza la plantilla HTML tailwind via Puppeteer + Chromium
+  // ────────────────────────────────────────────────────────
+
+  /**
+   * Genera el PDF del presupuesto final renderizando un HTML idéntico al preview
+   * de `marta-presupuestos`. Usa Puppeteer con Chromium real — soporta oklch,
+   * color-mix, backdrop-filter y el gradient de marca sin perder fidelidad.
+   */
+  async generateBudgetPreviewPdf(data: BudgetPreviewData): Promise<Buffer> {
+    this.logger.log(`Generating budget preview PDF (${data.items.length} items)`);
+    const html = renderBudgetPreviewHtml(data);
+
+    let browser: Browser | null = null;
+    try {
+      browser = await puppeteer.launch({
+        headless: true,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-gpu',
+          '--font-render-hinting=medium',
+        ],
+      });
+
+      const page = await browser.newPage();
+      await page.setViewport({ width: 860, height: 1200, deviceScaleFactor: 2 });
+
+      // `networkidle0` espera a que bajen Tailwind CDN + Google Fonts + SVG.
+      await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 });
+
+      // Garantiza que las fuentes hayan terminado de cargar antes de rasterizar.
+      await page.evaluateHandle('document.fonts.ready');
+
+      const pdfBytes = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        preferCSSPageSize: true,
+        margin: { top: '0', right: '0', bottom: '0', left: '0' },
+      });
+
+      // Puppeteer devuelve Uint8Array; lo normalizamos a Buffer para el resto del pipeline.
+      return Buffer.from(pdfBytes);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Puppeteer PDF render failed: ${message}`);
+      throw new InternalServerErrorException('No se pudo generar el PDF del presupuesto.');
+    } finally {
+      if (browser) {
+        try {
+          await browser.close();
+        } catch (closeErr) {
+          const closeMsg = closeErr instanceof Error ? closeErr.message : String(closeErr);
+          this.logger.warn(`Puppeteer browser close warning: ${closeMsg}`);
+        }
+      }
+    }
   }
 }

@@ -29,6 +29,7 @@ import { RequestGuestBudgetDto } from './dto/request-guest-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { CreateAdminProposalDto } from './dto/create-admin-proposal.dto';
 import { AdminUploadPdfDto } from './dto/admin-upload-pdf.dto';
+import { SendFinalPdfDto } from './dto/send-final-pdf.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginatedResponse } from '../../common/dto/pagination.dto';
@@ -148,6 +149,27 @@ export class BudgetsController {
     // Defense-in-depth: validate extension + MIME against shared whitelist
     validateUploadedFile(file);
     return this.budgetsService.adminUploadPdf(id, file, dto);
+  }
+
+  /**
+   * Genera el PDF del presupuesto en el backend (Puppeteer), lo sube al bucket
+   * privado y envía el email adjunto al cliente. Reemplaza el flow del front
+   * con html2canvas-pro + FormData (que rompía en prod por oklch de Tailwind 4).
+   */
+  @Post(':id/send-final-pdf')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({
+    summary: 'Generar PDF de presupuesto en backend + enviar email al cliente (admin)',
+  })
+  @ApiResponse({ status: 201, description: 'PDF generado y email enviado' })
+  @ApiResponse({ status: 400, description: 'Datos inválidos' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  @ApiResponse({ status: 404, description: 'Presupuesto no encontrado' })
+  async sendFinalPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SendFinalPdfDto,
+  ): Promise<{ id: string; admin_pdf_url: string; signed_url: string }> {
+    return this.budgetsService.sendFinalPdf(id, dto);
   }
 
   /**

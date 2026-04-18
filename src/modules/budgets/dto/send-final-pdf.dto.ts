@@ -5,8 +5,10 @@ import {
   IsEmail,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
+
   IsUUID,
   Max,
   MaxLength,

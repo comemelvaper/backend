@@ -23,7 +23,7 @@ export class NotificationsService {
           .split(',')
           .map((e) => e.trim())
           .filter(Boolean)
-      : ['martasubliarte@martasubliarte.com', 'adri@martasubliarte.com'];
+      : ['marta@martasubliarte.com', 'adri@martasubliarte.com'];
   }
 
   private async getAdminEmails(): Promise<string[]> {
@@ -120,7 +120,7 @@ export class NotificationsService {
       this.logger.log(`Enviando email directo con PDF adjunto a: ${email}`);
       await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
         {
-          filename: `presupuesto-${safeTitle}.pdf`,
+          filename: `Presupuesto ${clientName}.pdf`,
           content: Buffer.from(pdfBuffer),
         },
       ]);
@@ -134,7 +134,7 @@ export class NotificationsService {
     if (phone) {
       await this.aiAgent.sendProactiveMessage(
         phone,
-        `¡Buenas, loco! Te aviso que ya tenés listo el presupuesto para "${title}". Miralo acá: ${pdfUrl}. Cualquier duda, chiflame.`,
+        `¡Hola! Te informo de que ya tienes listo el presupuesto para "${title}". Puedes verlo aquí: ${pdfUrl}. Cualquier duda, avísame.`,
       );
     }
     */
@@ -176,7 +176,7 @@ export class NotificationsService {
     const { subject, html } = EmailTemplates.orderConfirmation(name, orderId, total, items);
     const safeId = orderId.slice(0, 8);
     await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
-      { filename: `pedido-${safeId}.pdf`, content: pdfBuffer },
+      { filename: `Pedido ${safeId.toUpperCase()}.pdf`, content: pdfBuffer },
     ]);
   }
 
@@ -196,7 +196,7 @@ export class NotificationsService {
     if (phone) {
       await this.aiAgent.sendProactiveMessage(
         phone,
-        `¡Dale que va! Recibimos tu pedido #${orderId} por ${total} EUR. Ya nos ponemos manos a la obra.`,
+        `¡Hola! Hemos recibido tu pedido #${orderId} por ${total} EUR. Ya nos hemos puesto manos a la obra.`,
       );
     }
     */

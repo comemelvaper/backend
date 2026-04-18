@@ -80,8 +80,9 @@ export class SendFinalPdfItemDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
-  @IsArray()
+  @IsObject()
   pvpMaterials?: Record<string, number>;
+
 }
 
 export class SendFinalPdfProposedDetailsDto {

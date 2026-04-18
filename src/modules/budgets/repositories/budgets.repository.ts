@@ -81,13 +81,20 @@ export class BudgetsRepository {
         .select('proposed_details')
         .eq('id', id)
         .single();
-      
+
       const currentDetails = current?.proposed_details as any;
       const newDetails = updateData.proposed_details as any;
 
-      if (currentDetails?.items?.length > 0 && (!newDetails?.items || newDetails.items.length === 0)) {
-        this.logger.warn(`PROTECCIÓN ACTIVADA: Intento de actualizar presupuesto ${id} con 0 items cuando tenía ${currentDetails.items.length}. Operación abortada.`);
-        throw new InternalServerErrorException('Error de integridad: No se permite vaciar los productos de un presupuesto existente.');
+      if (
+        currentDetails?.items?.length > 0 &&
+        (!newDetails?.items || newDetails.items.length === 0)
+      ) {
+        this.logger.warn(
+          `PROTECCIÓN ACTIVADA: Intento de actualizar presupuesto ${id} con 0 items cuando tenía ${currentDetails.items.length}. Operación abortada.`,
+        );
+        throw new InternalServerErrorException(
+          'Error de integridad: No se permite vaciar los productos de un presupuesto existente.',
+        );
       }
     }
 

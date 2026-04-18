@@ -11,8 +11,10 @@ import {
   BudgetEmailLogEntry,
 } from './repositories/budget-email-log.repository';
 import { BudgetsTokenService } from './services/budgets-token.service';
+import { BudgetResponseTokenService } from './services/budget-response-token.service';
 import { BudgetsStripeService } from './services/budgets-stripe.service';
 import { BudgetsStorageService } from './services/budgets-storage.service';
+import { BudgetStateService, BudgetStatus } from './services/budget-state.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { budgetReadySubject } from '../notifications/email-templates';
 import { AuditService } from '../../common/services/audit.service';
@@ -37,12 +39,118 @@ export class BudgetsService {
     private readonly repository: BudgetsRepository,
     private readonly emailLogRepository: BudgetEmailLogRepository,
     private readonly tokenService: BudgetsTokenService,
+    private readonly responseTokenService: BudgetResponseTokenService,
     private readonly stripeService: BudgetsStripeService,
     private readonly storageService: BudgetsStorageService,
+    private readonly stateService: BudgetStateService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
     private readonly pdfService: PdfService,
   ) {}
+
+  /**
+   * Transición admin explícita del presupuesto. Usa `BudgetStateService` para
+   * validar la transición permitida + disparar emails + audit + tokens.
+   *
+   * Endpoint: POST /budgets/:id/transition
+   */
+  async transitionAdmin(
+    id: string,
+    to: BudgetStatus,
+    metadata?: Record<string, unknown>,
+  ): Promise<{ id: string; status: BudgetStatus; respondUrl?: string }> {
+    const result = await this.stateService.transition(id, to, {
+      actor: 'admin',
+      metadata,
+    });
+    return {
+      id: result.budget.id,
+      status: result.budget.status as BudgetStatus,
+      ...(result.respondUrl ? { respondUrl: result.respondUrl } : {}),
+    };
+  }
+
+  /**
+   * Cliente responde al presupuesto con token firmado persistido en DB.
+   * Solo se puede transitar desde `prepared` a `accepted` o `rejected`.
+   *
+   * Endpoint: POST /budgets/respond (público)
+   */
+  async respondWithToken(
+    token: string,
+    action: 'accept' | 'reject',
+  ): Promise<{ success: true; status: 'accepted' | 'rejected' }> {
+    const validation = await this.responseTokenService.validateToken(token);
+    if (!validation.valid || !validation.budgetId) {
+      throw new BadRequestException(
+        validation.reason === 'expired'
+          ? 'El enlace de respuesta expiró.'
+          : 'El enlace de respuesta es inválido o ya fue utilizado.',
+      );
+    }
+
+    const targetStatus: BudgetStatus = action === 'accept' ? 'accepted' : 'rejected';
+    await this.stateService.transition(validation.budgetId, targetStatus, {
+      actor: 'client',
+      metadata: { via: 'public-token' },
+    });
+
+    // Invalidamos el token tras uso para evitar replay.
+    await this.responseTokenService.invalidateToken(validation.budgetId);
+
+    return { success: true, status: targetStatus };
+  }
+
+  /**
+   * Valida el token + devuelve datos del presupuesto para que el frontend los
+   * muestre antes de que el cliente elija accept/reject.
+   *
+   * Endpoint: GET /budgets/respond/validate?token=XXX (público)
+   */
+  async validateResponseToken(token: string): Promise<
+    | {
+        valid: true;
+        budget: {
+          id: string;
+          clientName: string;
+          title: string;
+          finalPrice: number | null;
+          status: BudgetStatus;
+          pdfUrl: string | null;
+        };
+      }
+    | { valid: false; reason: 'expired' | 'used' | 'invalid' }
+  > {
+    const result = await this.responseTokenService.validateToken(token);
+    if (!result.valid || !result.budgetId) {
+      return { valid: false, reason: result.reason ?? 'invalid' };
+    }
+
+    const proposal = await this.repository.findByIdWithProfile(result.budgetId);
+    let pdfUrl: string | null = null;
+    const filePath = proposal.admin_pdf_url ?? proposal.budget_url;
+    if (filePath) {
+      try {
+        pdfUrl = await this.storageService.getAdminPdfSignedUrl(filePath);
+      } catch (err) {
+        this.logger.warn(
+          `validateResponseToken: no se pudo generar signed URL para ${filePath}: ${err instanceof Error ? err.message : err}`,
+        );
+      }
+    }
+
+    return {
+      valid: true,
+      budget: {
+        id: proposal.id,
+        clientName: proposal.profiles?.full_name ?? proposal.guest_name ?? 'Cliente',
+        title: proposal.title,
+        finalPrice: proposal.final_price,
+        status: proposal.status as BudgetStatus,
+        pdfUrl,
+      },
+    };
+  }
 
   /**
    * Envía el presupuesto finalizado al cliente y registra el resultado
@@ -371,18 +479,40 @@ export class BudgetsService {
     const proposal = await this.repository.findByIdWithProfile(data.id);
     const clientEmail = proposal.profiles?.email || '';
     const clientName = proposal.profiles?.full_name || 'Cliente';
+    const budgetRef = data.id.slice(0, 8).toUpperCase();
 
     setImmediate(() => {
       this.storageService
         .generateRequestPdfBuffer(proposal)
         .then((pdfBuffer) => {
-          if (!pdfBuffer) return;
+          if (!pdfBuffer) {
+            // Sin PDF: notificamos de todas formas.
+            if (clientEmail) {
+              this.notificationsService
+                .sendBudgetCreatedClient(clientEmail, clientName, title, budgetRef)
+                .catch(() => {});
+            }
+            this.notificationsService
+              .sendBudgetCreatedAdmin(clientName, clientEmail, title, budgetRef, phone)
+              .catch(() => {});
+            return;
+          }
           this.storageService.uploadRequestPdf(proposal.id, pdfBuffer).then(({ signedUrl }) => {
             this.repository.updatePdfUrl(proposal.id, signedUrl);
+            if (clientEmail) {
+              this.notificationsService
+                .sendBudgetCreatedClient(
+                  clientEmail,
+                  clientName,
+                  title,
+                  budgetRef,
+                  new Uint8Array(pdfBuffer),
+                )
+                .catch(() => {});
+            }
             this.notificationsService
-              .sendBudgetRequestConfirmation(clientEmail, clientName, title, signedUrl)
+              .sendBudgetCreatedAdmin(clientName, clientEmail, title, budgetRef, phone)
               .catch(() => {});
-            this.notificationsService.sendAdminNewRequest(clientName, signedUrl).catch(() => {});
           });
         })
         .catch((err) => this.logger.error(`PDF generation failed: ${err}`));
@@ -409,17 +539,46 @@ export class BudgetsService {
     });
 
     const proposal = await this.repository.findByIdWithProfile(data.id);
+    const budgetRef = data.id.slice(0, 8).toUpperCase();
     setImmediate(() => {
       this.storageService
         .generateRequestPdfBuffer(proposal)
         .then((pdfBuffer) => {
-          if (!pdfBuffer) return;
+          if (!pdfBuffer) {
+            this.notificationsService
+              .sendBudgetCreatedClient(dto.guestEmail, dto.guestName, dto.title, budgetRef)
+              .catch(() => {});
+            this.notificationsService
+              .sendBudgetCreatedAdmin(
+                dto.guestName,
+                dto.guestEmail,
+                dto.title,
+                budgetRef,
+                dto.phone ?? null,
+              )
+              .catch(() => {});
+            return;
+          }
           this.storageService.uploadRequestPdf(proposal.id, pdfBuffer).then(({ signedUrl }) => {
             this.repository.updatePdfUrl(proposal.id, signedUrl);
             this.notificationsService
-              .sendBudgetRequestConfirmation(dto.guestEmail, dto.guestName, dto.title, signedUrl)
+              .sendBudgetCreatedClient(
+                dto.guestEmail,
+                dto.guestName,
+                dto.title,
+                budgetRef,
+                new Uint8Array(pdfBuffer),
+              )
               .catch(() => {});
-            this.notificationsService.sendAdminNewRequest(dto.guestName, signedUrl).catch(() => {});
+            this.notificationsService
+              .sendBudgetCreatedAdmin(
+                dto.guestName,
+                dto.guestEmail,
+                dto.title,
+                budgetRef,
+                dto.phone ?? null,
+              )
+              .catch(() => {});
           });
         })
         .catch((err) => this.logger.error(`Guest PDF generation failed: ${err}`));

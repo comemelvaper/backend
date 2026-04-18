@@ -31,6 +31,9 @@ import { CreateAdminProposalDto } from './dto/create-admin-proposal.dto';
 import { AdminUploadPdfDto } from './dto/admin-upload-pdf.dto';
 import { SendFinalPdfDto } from './dto/send-final-pdf.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
+import { BudgetTransitionDto } from './dto/budget-transition.dto';
+import { BudgetRespondDto } from './dto/budget-respond.dto';
+import type { BudgetStatus } from './services/budget-state.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { BudgetFilterDto } from './dto/budget-filter.dto';
@@ -247,6 +250,70 @@ export class BudgetsController {
   ): Promise<{ emails: BudgetEmailLogEntry[] }> {
     const emails = await this.budgetsService.getEmailHistory(id);
     return { emails };
+  }
+
+  /**
+   * Transición administrativa de estado del presupuesto.
+   * Valida currentStatus → to contra ADMIN_TRANSITIONS y dispara emails + audit.
+   * POST /budgets/:id/transition
+   */
+  @Post(':id/transition')
+  @UseGuards(SupabaseAuthGuard, AdminGuard)
+  @ApiOperation({ summary: 'Transicionar estado del presupuesto (admin)' })
+  @ApiResponse({ status: 200, description: 'Estado transicionado' })
+  @ApiResponse({ status: 400, description: 'Transición inválida' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
+  @ApiResponse({ status: 404, description: 'Presupuesto no encontrado' })
+  async transitionBudget(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: BudgetTransitionDto,
+  ): Promise<{ id: string; status: BudgetStatus; respondUrl?: string }> {
+    return this.budgetsService.transitionAdmin(id, dto.to, dto.metadata);
+  }
+
+  /**
+   * Cliente responde al presupuesto via token firmado persistido en DB.
+   * Solo se puede transitar desde `prepared` a `accepted` o `rejected`.
+   * POST /budgets/respond (público)
+   */
+  @Post('respond')
+  @Throttle({ short: { ttl: 60000, limit: 10 } })
+  @ApiOperation({ summary: 'Aceptar o rechazar presupuesto por token (público)' })
+  @ApiResponse({ status: 200, description: 'Respuesta registrada' })
+  @ApiResponse({ status: 400, description: 'Token inválido o estado incorrecto' })
+  async respondWithToken(
+    @Body() dto: BudgetRespondDto,
+  ): Promise<{ success: true; status: 'accepted' | 'rejected' }> {
+    return this.budgetsService.respondWithToken(dto.token, dto.action);
+  }
+
+  /**
+   * Valida el token de respuesta y devuelve un resumen del presupuesto
+   * para que el frontend muestre los detalles antes de accept/reject.
+   * GET /budgets/respond/validate?token=XXX (público)
+   */
+  @Get('respond/validate')
+  @Throttle({ short: { ttl: 60000, limit: 20 } })
+  @ApiOperation({ summary: 'Validar token de respuesta de presupuesto (público)' })
+  @ApiResponse({ status: 200, description: 'Resultado de validación del token' })
+  async validateResponseToken(@Query('token') token: string): Promise<
+    | {
+        valid: true;
+        budget: {
+          id: string;
+          clientName: string;
+          title: string;
+          finalPrice: number | null;
+          status: BudgetStatus;
+          pdfUrl: string | null;
+        };
+      }
+    | { valid: false; reason: 'expired' | 'used' | 'invalid' }
+  > {
+    if (!token || typeof token !== 'string') {
+      return { valid: false, reason: 'invalid' };
+    }
+    return this.budgetsService.validateResponseToken(token);
   }
 
   /**

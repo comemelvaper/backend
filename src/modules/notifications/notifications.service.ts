@@ -17,13 +17,22 @@ export class NotificationsService {
     private readonly siteConfig: SiteConfigService,
     private readonly configService: ConfigService,
   ) {
+    // Prioridad: ADMIN_NOTIFICATIONS_EMAIL (nuevo flow state machine) > ADMIN_EMAILS > fallback.
+    const notificationsEmail = this.configService.get<string>('ADMIN_NOTIFICATIONS_EMAIL');
     const envEmails = this.configService.get<string>('ADMIN_EMAILS');
-    this.adminEmails = envEmails
-      ? envEmails
-          .split(',')
-          .map((e) => e.trim())
-          .filter(Boolean)
-      : ['marta@martasubliarte.com', 'adri@martasubliarte.com'];
+    if (notificationsEmail) {
+      this.adminEmails = notificationsEmail
+        .split(',')
+        .map((e) => e.trim())
+        .filter(Boolean);
+    } else if (envEmails) {
+      this.adminEmails = envEmails
+        .split(',')
+        .map((e) => e.trim())
+        .filter(Boolean);
+    } else {
+      this.adminEmails = ['info@martasubliarte.com'];
+    }
   }
 
   private async getAdminEmails(): Promise<string[]> {
@@ -96,6 +105,130 @@ export class NotificationsService {
     await this.emailQueue.enqueue(email, subject, html);
   }
 
+  // ─── Nuevo flujo de presupuestos (state machine) ────────────────────────
+
+  async sendBudgetCreatedClient(
+    email: string,
+    clientName: string,
+    title: string,
+    budgetRef: string,
+    pdfBuffer?: Uint8Array,
+  ): Promise<void> {
+    this.logger.log(`Enviando email de solicitud creada al cliente: ${email}`);
+    const { subject, html } = EmailTemplates.budgetCreatedClient(clientName, title, budgetRef);
+    if (pdfBuffer) {
+      const safeName = clientName.replace(/[^a-z0-9\-_\s]/gi, '').trim() || 'cliente';
+      await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
+        { filename: `Presupuesto ${safeName} ${budgetRef}.pdf`, content: Buffer.from(pdfBuffer) },
+      ]);
+    } else {
+      await this.emailQueue.enqueue(email, subject, html);
+    }
+  }
+
+  async sendBudgetCreatedAdmin(
+    clientName: string,
+    clientEmail: string,
+    title: string,
+    budgetRef: string,
+    clientPhone?: string | null,
+  ): Promise<void> {
+    const emails = await this.getAdminEmails();
+    if (emails.length === 0) {
+      this.logger.warn('sendBudgetCreatedAdmin: no admin emails configured — skipping');
+      return;
+    }
+    const { subject, html } = EmailTemplates.budgetCreatedAdmin(
+      clientName,
+      title,
+      budgetRef,
+      clientEmail,
+      clientPhone,
+    );
+    for (const email of emails) {
+      this.logger.log(`Encolando aviso admin de nuevo presupuesto: ${email}`);
+      await this.emailQueue.enqueue(email, subject, html);
+    }
+  }
+
+  async sendBudgetReviewingClient(
+    email: string,
+    clientName: string,
+    title: string,
+    budgetRef: string,
+  ): Promise<void> {
+    this.logger.log(`Encolando aviso de presupuesto en revisión para: ${email}`);
+    const { subject, html } = EmailTemplates.budgetReviewingClient(clientName, title, budgetRef);
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
+  async sendBudgetAcceptedClient(
+    email: string,
+    clientName: string,
+    title: string,
+    budgetRef: string,
+  ): Promise<void> {
+    this.logger.log(`Encolando aviso de presupuesto aceptado (nuevo flow) para: ${email}`);
+    const { subject, html } = EmailTemplates.budgetAcceptedClient(clientName, title, budgetRef);
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
+  async sendBudgetAcceptedAdmin(
+    clientName: string,
+    title: string,
+    budgetRef: string,
+  ): Promise<void> {
+    const emails = await this.getAdminEmails();
+    if (emails.length === 0) {
+      this.logger.warn('sendBudgetAcceptedAdmin: no admin emails configured — skipping');
+      return;
+    }
+    const { subject, html } = EmailTemplates.budgetAcceptedAdmin(clientName, budgetRef, title);
+    for (const email of emails) {
+      this.logger.log(`Encolando aviso admin de presupuesto aceptado: ${email}`);
+      await this.emailQueue.enqueue(email, subject, html);
+    }
+  }
+
+  async sendBudgetRejectedAdmin(
+    clientName: string,
+    title: string,
+    budgetRef: string,
+  ): Promise<void> {
+    const emails = await this.getAdminEmails();
+    if (emails.length === 0) {
+      this.logger.warn('sendBudgetRejectedAdmin: no admin emails configured — skipping');
+      return;
+    }
+    const { subject, html } = EmailTemplates.budgetRejectedAdmin(clientName, budgetRef, title);
+    for (const email of emails) {
+      this.logger.log(`Encolando aviso admin de presupuesto rechazado: ${email}`);
+      await this.emailQueue.enqueue(email, subject, html);
+    }
+  }
+
+  async sendBudgetInProgressClient(
+    email: string,
+    clientName: string,
+    title: string,
+    budgetRef: string,
+  ): Promise<void> {
+    this.logger.log(`Encolando aviso de pedido en fabricación para: ${email}`);
+    const { subject, html } = EmailTemplates.budgetInProgressClient(clientName, title, budgetRef);
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
+  async sendBudgetCompletedClient(
+    email: string,
+    clientName: string,
+    title: string,
+    budgetRef: string,
+  ): Promise<void> {
+    this.logger.log(`Encolando aviso de pedido finalizado para: ${email}`);
+    const { subject, html } = EmailTemplates.budgetCompletedClient(clientName, title, budgetRef);
+    await this.emailQueue.enqueue(email, subject, html);
+  }
+
   async sendBudgetFinalized(
     email: string,
     clientName: string,
@@ -104,6 +237,7 @@ export class NotificationsService {
     pdfBuffer?: Uint8Array,
     acceptUrl?: string,
     rejectUrl?: string,
+    respondUrl?: string,
     // phone?: string,
   ): Promise<void> {
     this.logger.log(`Iniciando envío de presupuesto finalizado para: ${email}`);
@@ -113,10 +247,10 @@ export class NotificationsService {
       pdfUrl,
       acceptUrl,
       rejectUrl,
+      respondUrl,
     );
 
     if (pdfBuffer) {
-      const safeTitle = title.replace(/[^a-z0-9\-_]/gi, '-');
       this.logger.log(`Enviando email directo con PDF adjunto a: ${email}`);
       await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
         {
@@ -174,9 +308,9 @@ export class NotificationsService {
   ): Promise<void> {
     this.logger.log(`Enviando confirmacion de pedido con PDF ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderConfirmation(name, orderId, total, items);
-    const safeId = orderId.slice(0, 8);
+    const safeId = orderId.slice(0, 8).toUpperCase();
     await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
-      { filename: `Pedido ${safeId.toUpperCase()}.pdf`, content: pdfBuffer },
+      { filename: `Pedido ${safeId}.pdf`, content: pdfBuffer },
     ]);
   }
 

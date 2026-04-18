@@ -6,8 +6,7 @@ const ACCENT_GRADIENT = 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec489
 const BG_COLOR = '#f8f7f4';
 const SITE_URL = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
 const WHATSAPP_NUMBER = process.env['WHATSAPP_BUSINESS_NUMBER'] ?? '34676791445';
-const KITTEN_LOGO_URL =
-  process.env['MARTA_KITTEN_LOGO_URL'] ?? `${SITE_URL}/kitten-logo.svg`;
+const KITTEN_LOGO_URL = process.env['MARTA_KITTEN_LOGO_URL'] ?? `${SITE_URL}/kitten-logo.svg`;
 
 /**
  * Subject exacto usado en el envío del presupuesto finalizado (`sendBudgetFinalized`).
@@ -231,7 +230,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetCreatedClient(name: string, title: string, budgetRef: string): { subject: string; html: string } {
+  budgetCreatedClient(
+    name: string,
+    title: string,
+    budgetRef: string,
+  ): { subject: string; html: string } {
     return {
       subject: `Recibimos tu solicitud de presupuesto "${title}"`,
       html: baseTemplate(
@@ -249,7 +252,13 @@ export const EmailTemplates = {
     };
   },
 
-  budgetCreatedAdmin(clientName: string, title: string, budgetRef: string, clientEmail: string, clientPhone?: string | null): { subject: string; html: string } {
+  budgetCreatedAdmin(
+    clientName: string,
+    title: string,
+    budgetRef: string,
+    clientEmail: string,
+    clientPhone?: string | null,
+  ): { subject: string; html: string } {
     const phoneRow = clientPhone
       ? `<p style="margin:10px 0 0;font-size:14px;color:#4a4a6a;"><strong>Teléfono</strong><br><span style="font-weight:700;color:#0f172a;">${clientPhone}</span></p>`
       : '';
@@ -274,7 +283,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetReviewingClient(name: string, title: string, budgetRef: string): { subject: string; html: string } {
+  budgetReviewingClient(
+    name: string,
+    title: string,
+    budgetRef: string,
+  ): { subject: string; html: string } {
     return {
       subject: `Estamos revisando tu presupuesto "${title}"`,
       html: baseTemplate(
@@ -292,7 +305,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetAcceptedClient(name: string, title: string, budgetRef: string): { subject: string; html: string } {
+  budgetAcceptedClient(
+    name: string,
+    title: string,
+    budgetRef: string,
+  ): { subject: string; html: string } {
     return {
       subject: `¡Aceptaste! Empezamos con "${title}" 😋`,
       html: baseTemplate(
@@ -310,7 +327,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetAcceptedAdmin(clientName: string, budgetRef: string, title: string): { subject: string; html: string } {
+  budgetAcceptedAdmin(
+    clientName: string,
+    budgetRef: string,
+    title: string,
+  ): { subject: string; html: string } {
     return {
       subject: `${clientName} aceptó el presupuesto #${budgetRef} 😋`,
       html: baseTemplate(
@@ -331,7 +352,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetRejectedAdmin(clientName: string, budgetRef: string, title: string): { subject: string; html: string } {
+  budgetRejectedAdmin(
+    clientName: string,
+    budgetRef: string,
+    title: string,
+  ): { subject: string; html: string } {
     return {
       subject: `${clientName} rechazó el presupuesto #${budgetRef}`,
       html: baseTemplate(
@@ -352,7 +377,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetInProgressClient(name: string, title: string, budgetRef: string): { subject: string; html: string } {
+  budgetInProgressClient(
+    name: string,
+    title: string,
+    budgetRef: string,
+  ): { subject: string; html: string } {
     return {
       subject: `Tu pedido "${title}" está en fabricación 🛠️`,
       html: baseTemplate(
@@ -370,7 +399,11 @@ export const EmailTemplates = {
     };
   },
 
-  budgetCompletedClient(name: string, title: string, budgetRef: string): { subject: string; html: string } {
+  budgetCompletedClient(
+    name: string,
+    title: string,
+    budgetRef: string,
+  ): { subject: string; html: string } {
     return {
       subject: `¡Tu pedido "${title}" está listo!`,
       html: baseTemplate(

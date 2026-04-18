@@ -8,7 +8,6 @@ import {
   IsObject,
   IsOptional,
   IsString,
-
   IsUUID,
   Max,
   MaxLength,
@@ -84,7 +83,6 @@ export class SendFinalPdfItemDto {
   @IsOptional()
   @IsObject()
   pvpMaterials?: Record<string, number>;
-
 }
 
 export class SendFinalPdfProposedDetailsDto {

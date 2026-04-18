@@ -9,8 +9,10 @@ import { PdfService } from '../pdf/pdf.service';
 import { BudgetsRepository } from './repositories/budgets.repository';
 import { BudgetEmailLogRepository } from './repositories/budget-email-log.repository';
 import { BudgetsTokenService } from './services/budgets-token.service';
+import { BudgetResponseTokenService } from './services/budget-response-token.service';
 import { BudgetsStripeService } from './services/budgets-stripe.service';
 import { BudgetsStorageService } from './services/budgets-storage.service';
+import { BudgetStateService } from './services/budget-state.service';
 
 describe('BudgetsService', () => {
   let service: BudgetsService;
@@ -23,8 +25,10 @@ describe('BudgetsService', () => {
   let mockBudgetsRepository: Record<string, jest.Mock>;
   let mockEmailLogRepository: Record<string, jest.Mock>;
   let mockTokenService: Record<string, jest.Mock>;
+  let mockResponseTokenService: Record<string, jest.Mock>;
   let mockStripeService: Record<string, jest.Mock>;
   let mockStorageService: Record<string, jest.Mock>;
+  let mockStateService: Record<string, jest.Mock>;
 
   const buildMockClient = (overrides: Record<string, unknown> = {}): Record<string, unknown> => {
     const storageFrom = jest.fn().mockReturnValue({
@@ -72,6 +76,14 @@ describe('BudgetsService', () => {
       sendBudgetRejected: jest.fn().mockResolvedValue(undefined),
       sendAdminNotification: jest.fn().mockResolvedValue(undefined),
       sendAdminNewRequest: jest.fn().mockResolvedValue(undefined),
+      sendBudgetCreatedClient: jest.fn().mockResolvedValue(undefined),
+      sendBudgetCreatedAdmin: jest.fn().mockResolvedValue(undefined),
+      sendBudgetReviewingClient: jest.fn().mockResolvedValue(undefined),
+      sendBudgetAcceptedClient: jest.fn().mockResolvedValue(undefined),
+      sendBudgetAcceptedAdmin: jest.fn().mockResolvedValue(undefined),
+      sendBudgetRejectedAdmin: jest.fn().mockResolvedValue(undefined),
+      sendBudgetInProgressClient: jest.fn().mockResolvedValue(undefined),
+      sendBudgetCompletedClient: jest.fn().mockResolvedValue(undefined),
     };
 
     mockAudit = {
@@ -104,6 +116,18 @@ describe('BudgetsService', () => {
     mockTokenService = {
       generateBudgetToken: jest.fn().mockReturnValue('token'),
       validateBudgetToken: jest.fn().mockReturnValue(true),
+    };
+
+    mockResponseTokenService = {
+      generateToken: jest.fn().mockResolvedValue({ token: 'x'.repeat(64), expiresAt: new Date() }),
+      validateToken: jest.fn().mockResolvedValue({ valid: true, budgetId: 'prop-1' }),
+      invalidateToken: jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockStateService = {
+      transition: jest.fn().mockResolvedValue({
+        budget: { id: 'prop-1', status: 'accepted' },
+      }),
     };
 
     mockStripeService = {
@@ -145,8 +169,10 @@ describe('BudgetsService', () => {
         { provide: BudgetsRepository, useValue: mockBudgetsRepository },
         { provide: BudgetEmailLogRepository, useValue: mockEmailLogRepository },
         { provide: BudgetsTokenService, useValue: mockTokenService },
+        { provide: BudgetResponseTokenService, useValue: mockResponseTokenService },
         { provide: BudgetsStripeService, useValue: mockStripeService },
         { provide: BudgetsStorageService, useValue: mockStorageService },
+        { provide: BudgetStateService, useValue: mockStateService },
       ],
     }).compile();
 

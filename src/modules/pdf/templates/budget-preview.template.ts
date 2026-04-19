@@ -9,13 +9,18 @@
  *   - Totales box slate-900 text-white
  *   - Línea decorativa rose-500 → indigo-500 antes de notas
  *
+ * ¡ZERO CDN!
+ * ───────────
+ * Todo el CSS vive inline en este archivo. No dependemos de `cdn.tailwindcss.com`
+ * (bloqueado por firewalls corporativos / DNS fails) ni de Google Fonts — caemos
+ * de forma elegante a la system font stack si `Inter` no está disponible.
+ *
+ * Las clases Tailwind utilizadas en el markup se mapean 1:1 a reglas CSS nativas
+ * en `BASE_CSS`. Si se agregan clases nuevas al markup, DEBEN agregarse también
+ * al CSS — no hay compilador Tailwind en runtime.
+ *
  * Política colores: todas las constantes de color se definen como CSS custom
  * properties en `:root`. Las referencias en el markup usan `var(--color-*)`.
- * Tailwind Play CDN queda para spacing/tipografía/layout — los colores brand
- * se inyectan por `var()` dentro de `style="..."` cuando hace falta.
- *
- * Tailwind: Puppeteer corre Chromium real → soporta oklch, color-mix y
- * backdrop-filter. Kitten logo: SVG inline para no depender de assets externos.
  */
 
 export interface BudgetPreviewItem {
@@ -90,11 +95,19 @@ function escapeHtml(input: string): string {
 }
 
 /**
- * Bloque `:root` único con TODA la paleta brand. Cualquier cambio de color
- * vive acá — nunca en el markup.
+ * CSS completo del template — zero dependencias externas.
+ *
+ * Estructura:
+ *   1. `:root` con paleta brand + variables Tailwind slate/white con alpha
+ *   2. Reset + `@page` + body font stack
+ *   3. Utility classes Tailwind usadas en el markup, expandidas a CSS nativo
+ *   4. Helpers custom del template (brand-canvas, brand-header, brand-accent-line)
+ *
+ * Si vas a agregar una clase Tailwind nueva al markup, AGREGALA ACÁ también.
  */
-const BRAND_THEME_CSS = `
+const BASE_CSS = `
 :root {
+  /* Brand */
   --color-brand-indigo: rgb(99 102 241);
   --color-brand-violet: rgb(139 92 246);
   --color-brand-pink: rgb(236 72 153);
@@ -105,6 +118,213 @@ const BRAND_THEME_CSS = `
   --kitten-cream: rgb(245 230 190);
   --kitten-bronze: rgb(160 82 45);
   --kitten-ink: rgb(45 27 14);
+
+  /* Tailwind slate scale (lo que usa el template) */
+  --slate-50: rgb(248 250 252);
+  --slate-100: rgb(241 245 249);
+  --slate-200: rgb(226 232 240);
+  --slate-300: rgb(203 213 225);
+  --slate-400: rgb(148 163 184);
+  --slate-500: rgb(100 116 139);
+  --slate-600: rgb(71 85 105);
+  --slate-700: rgb(51 65 85);
+  --slate-800: rgb(30 41 59);
+  --slate-900: rgb(15 23 42);
+
+  /* Neutrales con alpha */
+  --white: rgb(255 255 255);
+  --white-10: rgba(255, 255, 255, 0.10);
+  --white-20: rgba(255, 255, 255, 0.20);
+  --white-30: rgba(255, 255, 255, 0.30);
+  --white-50: rgba(255, 255, 255, 0.50);
+  --white-60: rgba(255, 255, 255, 0.60);
+  --white-70: rgba(255, 255, 255, 0.70);
+  --white-80: rgba(255, 255, 255, 0.80);
+  --rose-300: rgb(253 164 175);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+/* ─── Reset + page ───────────────────────────────────────────────────── */
+@page { size: A4; margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  color: var(--slate-800);
+}
+body { background-color: var(--white); }
+table { border-collapse: collapse; border-spacing: 0; }
+
+/* ─── Layout / Display ───────────────────────────────────────────────── */
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.flex-1 { flex: 1 1 0%; }
+.items-center { align-items: center; }
+.items-end { align-items: flex-end; }
+.justify-between { justify-content: space-between; }
+.justify-end { justify-content: flex-end; }
+.inline-block { display: inline-block; }
+.relative { position: relative; }
+.absolute { position: absolute; }
+.overflow-hidden { overflow: hidden; }
+.z-10 { z-index: 10; }
+.mx-auto { margin-left: auto; margin-right: auto; }
+.mt-auto { margin-top: auto; }
+
+/* ─── Spacing ────────────────────────────────────────────────────────── */
+.gap-3 { gap: 0.75rem; }
+.gap-6 { gap: 1.5rem; }
+.p-3 { padding: 0.75rem; }
+.p-6 { padding: 1.5rem; }
+.p-8 { padding: 2rem; }
+.p-12 { padding: 3rem; }
+.px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+.px-4 { padding-left: 1rem; padding-right: 1rem; }
+.px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+.py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+.py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+.py-5 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+.mb-4 { margin-bottom: 1rem; }
+.mb-6 { margin-bottom: 1.5rem; }
+.mb-10 { margin-bottom: 2.5rem; }
+.mb-12 { margin-bottom: 3rem; }
+.mt-2 { margin-top: 0.5rem; }
+.mt-8 { margin-top: 2rem; }
+.ml-1 { margin-left: 0.25rem; }
+.-mr-32 { margin-right: -8rem; }
+.-mt-32 { margin-top: -8rem; }
+
+/* ─── Sizing ─────────────────────────────────────────────────────────── */
+.w-full { width: 100%; }
+.w-8 { width: 2rem; }
+.w-64 { width: 16rem; }
+.w-80 { width: 20rem; }
+.h-1 { height: 0.25rem; }
+.h-64 { height: 16rem; }
+.h-px { height: 1px; }
+.max-w-\\[800px\\] { max-width: 800px; }
+.min-h-\\[120px\\] { min-height: 120px; }
+.min-h-\\[1100px\\] { min-height: 1100px; }
+
+/* ─── Colors (text / bg / border) ────────────────────────────────────── */
+.bg-white { background-color: var(--white); }
+.bg-slate-100 { background-color: var(--slate-100); }
+.bg-slate-900 { background-color: var(--slate-900); }
+.bg-white\\/10 { background-color: var(--white-10); }
+.bg-white\\/20 { background-color: var(--white-20); }
+.text-white { color: var(--white); }
+.text-white\\/50 { color: var(--white-50); }
+.text-white\\/60 { color: var(--white-60); }
+.text-white\\/70 { color: var(--white-70); }
+.text-white\\/80 { color: var(--white-80); }
+.text-slate-300 { color: var(--slate-300); }
+.text-slate-400 { color: var(--slate-400); }
+.text-slate-500 { color: var(--slate-500); }
+.text-slate-600 { color: var(--slate-600); }
+.text-slate-700 { color: var(--slate-700); }
+.text-slate-800 { color: var(--slate-800); }
+.text-slate-900 { color: var(--slate-900); }
+.text-rose-300 { color: var(--rose-300); }
+.border { border: 1px solid var(--slate-200); }
+.border-slate-100 { border-color: var(--slate-100); }
+.border-slate-200 { border-color: var(--slate-200); }
+.border-white\\/30 { border-color: var(--white-30); }
+
+/* ─── Borders / Radius ───────────────────────────────────────────────── */
+.rounded-full { border-radius: 9999px; }
+.rounded-xl { border-radius: 0.75rem; }
+.rounded-2xl { border-radius: 1rem; }
+.rounded-3xl { border-radius: 1.5rem; }
+
+/* ─── Typography ─────────────────────────────────────────────────────── */
+.text-left { text-align: left; }
+.text-right { text-align: right; }
+.text-center { text-align: center; }
+.uppercase { text-transform: uppercase; }
+.italic { font-style: italic; }
+.leading-none { line-height: 1; }
+.leading-relaxed { line-height: 1.625; }
+.font-medium { font-weight: 500; }
+.font-semibold { font-weight: 600; }
+.font-bold { font-weight: 700; }
+.font-black { font-weight: 900; }
+.font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; }
+.text-\\[10px\\] { font-size: 10px; }
+.text-xs { font-size: 0.75rem; line-height: 1rem; }
+.text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+.text-base { font-size: 1rem; line-height: 1.5rem; }
+.text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+.text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+.tracking-tight { letter-spacing: -0.025em; }
+.tracking-tighter { letter-spacing: -0.05em; }
+.tracking-wider { letter-spacing: 0.05em; }
+.tracking-widest { letter-spacing: 0.1em; }
+.tracking-\\[0\\.2em\\] { letter-spacing: 0.2em; }
+.tracking-\\[0\\.3em\\] { letter-spacing: 0.3em; }
+.tracking-\\[0\\.5em\\] { letter-spacing: 0.5em; }
+
+/* ─── Shadows / Effects ──────────────────────────────────────────────── */
+.shadow-sm { box-shadow: var(--shadow-sm); }
+.shadow-lg { box-shadow: var(--shadow-lg); }
+.shadow-xl { box-shadow: var(--shadow-xl); }
+.shadow-2xl { box-shadow: var(--shadow-2xl); }
+.shadow-xl.shadow-slate-200 {
+  box-shadow:
+    0 20px 25px -5px rgba(226, 232, 240, 0.6),
+    0 8px 10px -6px rgba(226, 232, 240, 0.6);
+}
+.blur-3xl { filter: blur(64px); }
+.backdrop-blur-md { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.transition { transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+
+/* ─── Position helpers ───────────────────────────────────────────────── */
+.top-0 { top: 0; }
+.right-0 { right: 0; }
+
+/* ─── Divider helper (Tailwind \`divide-y\`) ───────────────────────────── */
+.divide-y > * + * {
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--slate-100);
+}
+.divide-y.divide-slate-100 > * + * { border-top-color: var(--slate-100); }
+
+/* Una h-px con bg-white/10 se usa como separador horizontal en el box totales */
+.h-px.bg-white\\/10 { background-color: var(--white-10); }
+
+/* ─── Brand helpers (custom del template) ────────────────────────────── */
+.brand-header {
+  background-image: linear-gradient(
+    to bottom right,
+    var(--color-brand-indigo),
+    var(--color-brand-violet),
+    var(--color-brand-pink)
+  );
+}
+.brand-accent-line {
+  background-image: linear-gradient(
+    to right,
+    var(--color-brand-rose),
+    var(--color-brand-indigo)
+  );
+}
+.brand-canvas {
+  background-image: linear-gradient(
+    135deg,
+    var(--color-accent-rose-alpha),
+    var(--color-accent-violet-alpha),
+    var(--color-accent-rose-alpha)
+  );
+  background-color: var(--white);
 }
 `;
 
@@ -121,7 +341,7 @@ export function renderBudgetPreviewHtml(data: BudgetPreviewData): string {
       const name = escapeHtml(item.productName || 'Producto personalizado');
       const itemTotal = item.pvp * item.units;
       return `
-        <tr class="hover:bg-slate-50/50 transition">
+        <tr class="transition">
           <td class="py-5 px-6 font-semibold text-slate-800">${name}</td>
           <td class="py-5 px-6 text-center">
             <span class="bg-slate-100 px-3 py-1 rounded-full text-sm font-bold text-slate-600 border border-slate-200">
@@ -173,48 +393,7 @@ export function renderBudgetPreviewHtml(data: BudgetPreviewData): string {
 <head>
   <meta charset="UTF-8" />
   <title>Presupuesto - ${safeClientName}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <style>
-    ${BRAND_THEME_CSS}
-    @page {
-      size: A4;
-      margin: 0;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .brand-header {
-      background-image: linear-gradient(
-        to bottom right,
-        var(--color-brand-indigo),
-        var(--color-brand-violet),
-        var(--color-brand-pink)
-      );
-    }
-    .brand-accent-line {
-      background-image: linear-gradient(
-        to right,
-        var(--color-brand-rose),
-        var(--color-brand-indigo)
-      );
-    }
-    .brand-canvas {
-      background-image: linear-gradient(
-        135deg,
-        var(--color-accent-rose-alpha),
-        var(--color-accent-violet-alpha),
-        var(--color-accent-rose-alpha)
-      );
-      background-color: white;
-    }
-  </style>
+  <style>${BASE_CSS}</style>
 </head>
 <body class="bg-white">
   <div class="brand-canvas w-full max-w-[800px] min-h-[1100px] mx-auto shadow-2xl text-slate-800 rounded-3xl overflow-hidden flex flex-col">

@@ -1,11 +1,11 @@
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import Decimal from 'decimal.js';
-import puppeteer, { type Browser } from 'puppeteer';
 import {
   renderBudgetPreviewHtml,
   type BudgetPreviewData,
 } from './templates/budget-preview.template';
+import { PuppeteerBrowserPoolService } from './services/puppeteer-browser-pool.service';
 
 interface BudgetRequestData {
   clientName: string;
@@ -78,6 +78,8 @@ const BUSINESS_PHONE = '+34 676 791 445';
 @Injectable()
 export class PdfService {
   private readonly logger = new Logger(PdfService.name);
+
+  constructor(private readonly browserPool: PuppeteerBrowserPoolService) {}
 
   // ────────────────────────────────────────────────────────
   //  SHARED LAYOUT HELPERS
@@ -656,31 +658,33 @@ export class PdfService {
    * Genera el PDF del presupuesto final renderizando un HTML idéntico al preview
    * de `marta-presupuestos`. Usa Puppeteer con Chromium real — soporta oklch,
    * color-mix, backdrop-filter y el gradient de marca sin perder fidelidad.
+   *
+   * Browser pooling: reusa el singleton `PuppeteerBrowserPoolService` para
+   * evitar levantar un Chromium por request. Solo la `page` se crea/destruye
+   * por llamada.
+   *
+   * Zero CDN: el template embebe todos los estilos inline — no depende de
+   * `cdn.tailwindcss.com` ni de Google Fonts para renderizar correctamente.
+   * Con `networkidle2` + 15s basta incluso si la red está lenta.
    */
   async generateBudgetPreviewPdf(data: BudgetPreviewData): Promise<Buffer> {
     this.logger.log(`Generating budget preview PDF (${data.items.length} items)`);
     const html = renderBudgetPreviewHtml(data);
 
-    let browser: Browser | null = null;
+    const page = await this.browserPool.acquirePage();
     try {
-      browser = await puppeteer.launch({
-        headless: true,
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--disable-gpu',
-          '--font-render-hinting=medium',
-        ],
-      });
-
-      const page = await browser.newPage();
       await page.setViewport({ width: 860, height: 1200, deviceScaleFactor: 2 });
 
-      // `networkidle0` espera a que bajen Tailwind CDN + Google Fonts + SVG.
-      await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 });
+      try {
+        await page.setContent(html, { waitUntil: 'networkidle2', timeout: 15_000 });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.logger.error(`Puppeteer setContent failed: ${message}`);
+        throw new InternalServerErrorException('No se pudo cargar el HTML del presupuesto.');
+      }
 
       // Garantiza que las fuentes hayan terminado de cargar antes de rasterizar.
+      // Con Tailwind inline + system-font fallback esto es casi instantáneo.
       await page.evaluateHandle('document.fonts.ready');
 
       const pdfBytes = await page.pdf({
@@ -693,17 +697,18 @@ export class PdfService {
       // Puppeteer devuelve Uint8Array; lo normalizamos a Buffer para el resto del pipeline.
       return Buffer.from(pdfBytes);
     } catch (err) {
+      if (err instanceof InternalServerErrorException) {
+        throw err;
+      }
       const message = err instanceof Error ? err.message : String(err);
       this.logger.error(`Puppeteer PDF render failed: ${message}`);
       throw new InternalServerErrorException('No se pudo generar el PDF del presupuesto.');
     } finally {
-      if (browser) {
-        try {
-          await browser.close();
-        } catch (closeErr) {
-          const closeMsg = closeErr instanceof Error ? closeErr.message : String(closeErr);
-          this.logger.warn(`Puppeteer browser close warning: ${closeMsg}`);
-        }
+      try {
+        await page.close();
+      } catch (closeErr) {
+        const closeMsg = closeErr instanceof Error ? closeErr.message : String(closeErr);
+        this.logger.warn(`Puppeteer page close warning: ${closeMsg}`);
       }
     }
   }

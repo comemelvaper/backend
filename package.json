@@ -40,6 +40,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/express-session": "^1.18.2",
     "@types/pdfkit": "^0.17.5",
+    "async-mutex": "^0.5.0",
     "cache-manager": "^7.2.8",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",

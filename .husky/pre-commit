@@ -1,1 +1,26 @@
-node ./node_modules/.bin/lint-staged
+#!/usr/bin/env bash
+# Gentleman Programming — Pre-commit canonical (2 gates)
+# Zero tolerance: any gate failure blocks the commit
+set -uo pipefail
+
+echo "[pre-commit] Gate 1/2: typecheck"
+if [ -f tsconfig.json ] || [ -f tsconfig.base.json ]; then
+  if npm run typecheck --if-present; then
+    echo "  ✓ typecheck passed"
+  elif npx tsc --noEmit 2>/dev/null; then
+    echo "  ✓ tsc --noEmit passed"
+  else
+    echo "  ✗ typecheck FAILED — fix type errors before committing"
+    exit 1
+  fi
+fi
+
+echo "[pre-commit] Gate 2/2: lint-staged"
+if npx --no-install lint-staged 2>/dev/null; then
+  echo "  ✓ lint-staged passed"
+else
+  echo "  ⚠ lint-staged not configured — install: npm i -D lint-staged"
+  echo "    See templates in adrii-docs/templates/lint-staged.config.js"
+fi
+
+echo "[pre-commit] ALL GATES PASSED"

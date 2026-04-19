@@ -1,29 +1,55 @@
 #!/usr/bin/env bash
-# Gentleman Programming — Pre-push canonical (6 gates, zero tolerance)
-# Any CRITICAL or WARNING from full-audit blocks the push
+# Gentleman Programming — Pre-push canonical (TYPE-aware, zero tolerance)
+# Reads TYPE from .audit-prod-url to activate only the gates that apply.
+# Any CRITICAL or WARNING from full-audit blocks the push.
 set -uo pipefail
 
-echo "[pre-push] Gate 1/6: typecheck"
+# Detect repo TYPE — default backend if no .audit-prod-url
+TYPE="backend"
+if [ -f .audit-prod-url ]; then
+  TYPE=$(grep "^TYPE=" .audit-prod-url 2>/dev/null | cut -d= -f2 | tr -d '[:space:]' || echo "backend")
+fi
+echo "[pre-push] TYPE=$TYPE"
+
+# ──────────────────────────────────────────────────────────────────
+# TYPE=database|archive — only full-audit (no package.json gates)
+# ──────────────────────────────────────────────────────────────────
+if [ "$TYPE" = "database" ] || [ "$TYPE" = "archive" ]; then
+  echo "[pre-push] Gate 1/1: full-audit (TYPE=$TYPE)"
+  if [ -x "$HOME/.claude/scripts/audit-full.sh" ]; then
+    "$HOME/.claude/scripts/audit-full.sh" --mix || { echo "  ✗ full-audit FAILED — see findings above"; exit 1; }
+    echo "  ✓ full-audit passed"
+  else
+    echo "  ⚠ audit-full.sh not found at ~/.claude/scripts/ — install Gentleman ecosystem"
+    exit 1
+  fi
+  echo "[pre-push] ALL GATES PASSED — pushing..."
+  exit 0
+fi
+
+# ──────────────────────────────────────────────────────────────────
+# TYPE=front|backend — full pipeline
+# ──────────────────────────────────────────────────────────────────
+echo "[pre-push] Gate 1: typecheck"
 if [ -f tsconfig.json ] || [ -f tsconfig.base.json ]; then
   npm run typecheck --if-present || npx tsc --noEmit || { echo "  ✗ typecheck FAILED"; exit 1; }
   echo "  ✓ typecheck passed"
 fi
 
-echo "[pre-push] Gate 2/6: build"
+echo "[pre-push] Gate 2: build"
 npm run build --if-present || { echo "  ✗ build FAILED"; exit 1; }
 echo "  ✓ build passed"
 
-echo "[pre-push] Gate 3/6: tests"
+echo "[pre-push] Gate 3: tests"
 if npm run test --if-present -- --run 2>/dev/null; then
   echo "  ✓ tests passed"
 elif npm run test --if-present; then
   echo "  ✓ tests passed"
 else
-  # No test script — non-blocking warning, not a failure
   echo "  ⚠ no test script — skipping"
 fi
 
-echo "[pre-push] Gate 4/6: coverage (>= 50%)"
+echo "[pre-push] Gate 4: coverage (>= 50%)"
 if [ -f coverage/coverage-summary.json ]; then
   LINES_PCT=$(node -e "const c=require('./coverage/coverage-summary.json');console.log(Math.floor(c.total.lines.pct))" 2>/dev/null || echo "0")
   if [ "$LINES_PCT" -ge 50 ]; then
@@ -36,21 +62,28 @@ else
   echo "  ⚠ no coverage report found — skipping"
 fi
 
-echo "[pre-push] Gate 5/6: lighthouse CI"
-if [ -f .lighthouserc.js ] || [ -f .lighthouserc.cjs ] || [ -f .lighthouserc.json ]; then
-  npx lhci autorun || { echo "  ✗ lighthouse FAILED"; exit 1; }
-  echo "  ✓ lighthouse passed"
+# Gate 5: Lighthouse CI — ONLY for TYPE=front
+if [ "$TYPE" = "front" ]; then
+  echo "[pre-push] Gate 5: lighthouse CI (TYPE=front)"
+  if [ -f .lighthouserc.js ] || [ -f .lighthouserc.cjs ] || [ -f .lighthouserc.json ]; then
+    npx lhci autorun || { echo "  ✗ lighthouse FAILED"; exit 1; }
+    echo "  ✓ lighthouse passed"
+  else
+    echo "  (no .lighthouserc — skip)"
+  fi
 else
-  echo "  (no .lighthouserc — skip)"
+  echo "[pre-push] Gate 5: lighthouse CI — SKIP (TYPE=$TYPE)"
 fi
 
-echo "[pre-push] Gate 6/6: full-audit (zero tolerance)"
+# Gate 6: full-audit (TYPE-aware internally via .audit-prod-url)
+echo "[pre-push] Gate 6: full-audit (zero tolerance)"
 if [ -x "$HOME/.claude/scripts/audit-full.sh" ]; then
-  "$HOME/.claude/scripts/audit-full.sh" --mix . || { echo "  ✗ full-audit FAILED — see findings above"; exit 1; }
+  "$HOME/.claude/scripts/audit-full.sh" --mix || { echo "  ✗ full-audit FAILED — see findings above"; exit 1; }
   echo "  ✓ full-audit passed"
 else
   echo "  ⚠ audit-full.sh not found at ~/.claude/scripts/ — install Gentleman ecosystem"
   exit 1
 fi
 
-echo "[pre-push] ALL 6 GATES PASSED — pushing..."
+echo "[pre-push] ALL GATES PASSED — pushing..."
+exit 0

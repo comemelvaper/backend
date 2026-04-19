@@ -74,29 +74,31 @@ export class BudgetsService {
    * Cliente responde al presupuesto con token firmado persistido en DB.
    * Solo se puede transitar desde `prepared` a `accepted` o `rejected`.
    *
+   * Atomicidad (W3): el token se consume en una sola UPDATE que cambia status
+   * y setea `accept_token_used_at`. Si dos requests corren a la vez solo una
+   * gana; la otra falla con BadRequest. Ya no se llama a `invalidateToken`
+   * por separado porque la atomicidad es del consumo.
+   *
+   * Side effects (emails + audit) se disparan tras el consumo exitoso vía
+   * `stateService.dispatchEmails()`, que es idempotente.
+   *
    * Endpoint: POST /budgets/respond (público)
    */
   async respondWithToken(
     token: string,
     action: 'accept' | 'reject',
   ): Promise<{ success: true; status: 'accepted' | 'rejected' }> {
-    const validation = await this.responseTokenService.validateToken(token);
-    if (!validation.valid || !validation.budgetId) {
-      throw new BadRequestException(
-        validation.reason === 'expired'
-          ? 'El enlace de respuesta expiró.'
-          : 'El enlace de respuesta es inválido o ya fue utilizado.',
-      );
-    }
-
     const targetStatus: BudgetStatus = action === 'accept' ? 'accepted' : 'rejected';
-    await this.stateService.transition(validation.budgetId, targetStatus, {
-      actor: 'client',
-      metadata: { via: 'public-token' },
-    });
 
-    // Invalidamos el token tras uso para evitar replay.
-    await this.responseTokenService.invalidateToken(validation.budgetId);
+    // Atomic consume — lanza BadRequest si el token no es válido/consumible.
+    const updated = await this.responseTokenService.validateAndConsumeToken(token, targetStatus);
+
+    // Side effects post-consumo (idempotentes): emails + audit. Si cualquiera
+    // falla no se desmarca el consumo (ya persistido) — el log del email
+    // queda en `budget_email_log` para reintento manual.
+    await this.stateService.dispatchEmailsForClientResponse(updated.id, targetStatus, {
+      via: 'public-token',
+    });
 
     return { success: true, status: targetStatus };
   }

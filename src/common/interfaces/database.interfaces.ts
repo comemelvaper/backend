@@ -93,6 +93,9 @@ export interface DbDesignProposal {
   payment_intent_id?: string | null;
   accept_token?: string | null;
   accept_token_expires_at?: string | null;
+  // Added 20260419070000 — atomic consumption marker + legacy flag.
+  accept_token_used_at?: string | null;
+  legacy_admin_override?: boolean;
   type: 'guest' | 'register';
   created_at: string;
   updated_at?: string;

@@ -122,12 +122,15 @@ describe('BudgetsService', () => {
       generateToken: jest.fn().mockResolvedValue({ token: 'x'.repeat(64), expiresAt: new Date() }),
       validateToken: jest.fn().mockResolvedValue({ valid: true, budgetId: 'prop-1' }),
       invalidateToken: jest.fn().mockResolvedValue(undefined),
+      // Atomic consume (W3 — added 2026-04-19). Respond flow llama a este.
+      validateAndConsumeToken: jest.fn().mockResolvedValue({ id: 'prop-1', status: 'accepted' }),
     };
 
     mockStateService = {
       transition: jest.fn().mockResolvedValue({
         budget: { id: 'prop-1', status: 'accepted' },
       }),
+      dispatchEmailsForClientResponse: jest.fn().mockResolvedValue(undefined),
     };
 
     mockStripeService = {

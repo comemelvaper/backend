@@ -21,18 +21,25 @@ export type TransitionActor = 'admin' | 'client';
  * State machine del flujo de presupuestos.
  *
  * Flow natural:
- *   requested → reviewing → prepared ─┬→ accepted → in_progress → completed
- *                                     └→ rejected
+ *   requested → reviewing → prepared → accepted → in_progress → completed
+ *                                       └→ rejected (cliente via token)
  *
- * El admin puede forzar manualmente cualquiera de estos atajos. El cliente solo
- * puede transitar desde `prepared` a `accepted` o `rejected` vía token.
+ * Matriz estricta (Opción B — SDD change `budget-state-integrity`, W6):
+ *  - El cliente es la ÚNICA fuente de verdad para `prepared → accepted`. El
+ *    admin no puede saltar ese paso: solo puede transitar a `rejected` desde
+ *    `prepared` o reabrir mediante `reviewing` en otros estados.
+ *  - Desde `accepted` el admin avanza a `in_progress` o marca `rejected` si
+ *    algo se rompe post-acuerdo (ej. cliente se echa atrás).
+ *  - `in_progress` avanza solo a `completed` (terminal-ish).
+ *  - `rejected` puede reabrirse a `reviewing` para renegociar.
+ *  - `completed` es terminal.
  */
 export const ADMIN_TRANSITIONS: Record<BudgetStatus, ReadonlyArray<BudgetStatus>> = {
-  requested: ['reviewing', 'in_progress'],
-  reviewing: ['prepared', 'rejected', 'in_progress'],
-  prepared: ['in_progress', 'completed', 'accepted', 'rejected'],
-  accepted: ['in_progress', 'completed'],
-  in_progress: ['completed', 'reviewing'],
+  requested: ['reviewing', 'rejected'],
+  reviewing: ['prepared', 'rejected'],
+  prepared: ['rejected'],
+  accepted: ['in_progress', 'rejected'],
+  in_progress: ['completed'],
   rejected: ['reviewing'],
   completed: [], // terminal
 };
@@ -131,6 +138,35 @@ export class BudgetStateService {
     );
 
     return { budget: updated, respondUrl };
+  }
+
+  /**
+   * Dispara los emails + audit log para un presupuesto cuyo status YA fue
+   * persistido por fuera (ej: consumo atómico del token del cliente en
+   * `BudgetResponseTokenService.validateAndConsumeToken`). NO persiste status,
+   * solo side effects.
+   *
+   * Uso: flujo del cliente (accept/reject por token). El admin sigue usando
+   * `transition()` que hace UPDATE + side effects en el camino tradicional.
+   */
+  async dispatchEmailsForClientResponse(
+    budgetId: string,
+    to: BudgetStatus,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    const proposal = await this.repository.findByIdWithProfile(budgetId);
+    if (!proposal) {
+      throw new NotFoundException('Presupuesto no encontrado');
+    }
+    await this.dispatchEmails(proposal, to);
+    await this.auditService.log(
+      null,
+      `budget_transition_${to}`,
+      'design_proposals',
+      budgetId,
+      undefined,
+      { to, actor: 'client', ...(metadata ?? {}) },
+    );
   }
 
   private async dispatchEmails(

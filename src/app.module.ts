@@ -43,11 +43,47 @@ import { PerformanceInterceptor } from './common/interceptors/performance.interc
 import { ImageUrlTransformInterceptor } from './common/interceptors/image-url-transform.interceptor';
 import { StructuredLoggerService } from './common/services/logger.service';
 import { CacheInvalidationListener } from './common/listeners/cache-invalidation.listener';
-import { SentryModule } from '@sentry/nestjs/setup';
+import { LoggerModule } from 'nestjs-pino';
 
 @Module({
   imports: [
-    SentryModule.forRoot(),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+        transport:
+          process.env.NODE_ENV !== 'production'
+            ? { target: 'pino-pretty', options: { singleLine: true, colorize: true } }
+            : undefined,
+        redact: {
+          paths: [
+            'req.headers.authorization',
+            'req.headers.cookie',
+            'req.headers["x-api-key"]',
+            'req.body.password',
+            'req.body.token',
+            'req.body.newPassword',
+            'req.body.oldPassword',
+            'res.headers["set-cookie"]',
+          ],
+          censor: '[REDACTED]',
+        },
+        serializers: {
+          req: (req: { id?: string; method?: string; url?: string; remoteAddress?: string }) => ({
+            id: req.id,
+            method: req.method,
+            url: req.url,
+            remoteAddress: req.remoteAddress,
+          }),
+          res: (res: { statusCode?: number }) => ({
+            statusCode: res.statusCode,
+          }),
+        },
+        autoLogging: {
+          ignore: (req: { url?: string }) =>
+            req.url === '/health' || req.url === '/metrics' || req.url === '/favicon.ico',
+        },
+      },
+    }),
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({

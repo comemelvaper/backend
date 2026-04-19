@@ -1,7 +1,7 @@
-import './instrument';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -28,7 +28,9 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
+    bufferLogs: true,
   });
+  app.useLogger(app.get(PinoLogger));
 
   // 1. Compresión (skip media proxy — images/videos are already compressed)
   app.use(
@@ -169,4 +171,4 @@ async function bootstrap(): Promise<void> {
 }
 bootstrap();
 // x-request-id and correlationId injected in app.module.ts
-// Sentry is initialized via SentryModule
+// Structured logging via Pino (nestjs-pino) — see LoggerModule.forRoot in app.module.ts

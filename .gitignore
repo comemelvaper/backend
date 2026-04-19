@@ -53,4 +53,11 @@ tsconfig.build.tsbuildinfo
 .lighthouseci*
 scratch/*
 .audit-report/*
-*.md
+
+# SDD state (lives in ~/.claude/sdd-state/, never in project repo)
+openspec/
+
+# Ad-hoc test/lint output dumps (partial runs committed by mistake)
+test-results.txt
+lint-raw.txt
+coverage-raw.txt

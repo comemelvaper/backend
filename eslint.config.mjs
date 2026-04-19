@@ -31,6 +31,18 @@ export default tseslint.config(
       'prettier/prettier': ['error', { singleQuote: true, trailingComma: 'all' }],
     },
   },
+  // ────────────────────────────────────────────────────────────────────
+  // Test / E2E files — relax strict type-checking for mocks/stubs
+  //
+  // Los specs mockean heavily Supabase / Prisma / DataSource. Eso dispara:
+  //   - unbound-method (mocks pulled off objects without binding)
+  //   - no-unsafe-* (mocks retornan Promise<any>)
+  //   - explicit-return-type (describe/it callbacks son void implícito)
+  //
+  // Tests deben seguir PASANDO — estos toggles son ergonomía del linter,
+  // no excusa para código roto. Producción (src/**/*.ts NO-spec) mantiene
+  // el typing estricto completo.
+  // ────────────────────────────────────────────────────────────────────
   {
     files: ['**/*.spec.ts', 'test/**/*.ts', 'e2e/**/*.ts', '**/test-utils/**'],
     languageOptions: {

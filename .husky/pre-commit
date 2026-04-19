@@ -16,11 +16,19 @@ if [ -f tsconfig.json ] || [ -f tsconfig.base.json ]; then
 fi
 
 echo "[pre-commit] Gate 2/2: lint-staged"
-if npx --no-install lint-staged 2>/dev/null; then
+if npx --no-install lint-staged; then
   echo "  ✓ lint-staged passed"
 else
-  echo "  ⚠ lint-staged not configured — install: npm i -D lint-staged"
-  echo "    See templates in adrii-docs/templates/lint-staged.config.js"
+  EXIT_CODE=$?
+  # Distinguir "no instalado" (exit 127) vs "falló" (otro exit code)
+  if [ "$EXIT_CODE" = "127" ]; then
+    echo "  ⚠ lint-staged not installed — install: npm i -D lint-staged"
+    echo "    See templates in adrii-docs/templates/lint-staged.config.js"
+  else
+    echo "  ✗ lint-staged FAILED — fix lint errors before committing"
+    exit 1
+  fi
 fi
 
 echo "[pre-commit] ALL GATES PASSED"
+exit 0

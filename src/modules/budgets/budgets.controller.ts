@@ -18,6 +18,7 @@ import {
   MaxFileSizeValidator,
   FileTypeValidator,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
@@ -49,7 +50,10 @@ import {
 @ApiTags('Budgets')
 @Controller('budgets')
 export class BudgetsController {
-  constructor(private readonly budgetsService: BudgetsService) {}
+  constructor(
+    private readonly budgetsService: BudgetsService,
+    private readonly configService: ConfigService,
+  ) {}
 
   /**
    * Solicitar un presupuesto (usuario autenticado, NO admin).
@@ -334,7 +338,8 @@ export class BudgetsController {
     @Query('token') token: string,
     @Res() res: Response,
   ): Promise<void> {
-    const frontendUrl = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') ?? 'https://martasubliarte.com';
     try {
       const checkoutUrl = await this.budgetsService.respondToBudget(id, action, token);
       if (checkoutUrl) {

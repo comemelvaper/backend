@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { BudgetsRepository, ProposalWithProfile } from '../repositories/budgets.repository';
 import { BudgetEmailLogRepository } from '../repositories/budget-email-log.repository';
 import { BudgetResponseTokenService } from './budget-response-token.service';
@@ -80,12 +81,13 @@ export class BudgetStateService {
     private readonly tokenService: BudgetResponseTokenService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
+    private readonly configService: ConfigService,
   ) {}
 
   private buildRespondUrl(token: string): string {
     const base =
-      process.env['FRONTEND_PUBLIC_URL'] ??
-      process.env['FRONTEND_URL'] ??
+      this.configService.get<string>('FRONTEND_PUBLIC_URL') ??
+      this.configService.get<string>('FRONTEND_URL') ??
       'https://martasubliarte.com';
     return `${base.replace(/\/$/, '')}/presupuesto/responder?token=${encodeURIComponent(token)}`;
   }

@@ -27,10 +27,16 @@ jobs:
           brew install semgrep trivy gitleaks trufflehog checkov || true
           npm ci || npm install
       - name: Install audit scripts
+        # W7: descargamos audit-full.sh + run-audit.sh desde adrii-docs sin pinear
+        # por sha. Mitigación mínima: --fail para abortar si el upstream devuelve
+        # 404/5xx (no queda con el script anterior cached). Cuando la superficie
+        # sea estable, pinear por commit SHA en vez de `main` y agregar
+        # sha256sum -c con un fichero de hashes commitado.
         run: |
+          set -euo pipefail
           mkdir -p $HOME/.claude/scripts
-          curl -sSL https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/audit-full.sh -o $HOME/.claude/scripts/audit-full.sh
-          curl -sSL https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/run-audit.sh -o $HOME/.claude/scripts/run-audit.sh
+          curl -sSL --fail https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/audit-full.sh -o $HOME/.claude/scripts/audit-full.sh
+          curl -sSL --fail https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/run-audit.sh -o $HOME/.claude/scripts/run-audit.sh
           chmod +x $HOME/.claude/scripts/*.sh
       - name: Run audit
         run: $HOME/.claude/scripts/audit-full.sh --${{ inputs.mode }} .

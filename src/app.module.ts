@@ -41,7 +41,6 @@ import { AdminNotesModule } from './modules/admin-notes/admin-notes.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { ImageUrlTransformInterceptor } from './common/interceptors/image-url-transform.interceptor';
-import { StructuredLoggerService } from './common/services/logger.service';
 import { CacheInvalidationListener } from './common/listeners/cache-invalidation.listener';
 import { LoggerModule } from 'nestjs-pino';
 
@@ -163,13 +162,11 @@ import { LoggerModule } from 'nestjs-pino';
   controllers: [AppController],
   providers: [
     AppService,
-    StructuredLoggerService,
     CacheInvalidationListener,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: PerformanceInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ImageUrlTransformInterceptor },
   ],
-  exports: [StructuredLoggerService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

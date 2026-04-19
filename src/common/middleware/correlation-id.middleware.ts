@@ -14,8 +14,10 @@ export class CorrelationIdMiddleware implements NestMiddleware {
     req.headers[CORRELATION_ID_HEADER] = correlationId;
     res.setHeader(CORRELATION_ID_HEADER, correlationId);
 
-    // Explicitly casting for internal injection without 'any'
-    Object.assign(req, { nonce });
+    // `nonce` es opcional en MartaRequest y lo poblamos aquí por diseño (ver
+    // request.interfaces.ts). Asignación directa — no necesitamos Object.assign
+    // porque el tipo ya no es readonly.
+    req.nonce = nonce;
     res.locals.nonce = nonce;
 
     next();

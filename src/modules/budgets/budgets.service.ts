@@ -5,6 +5,8 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { SupabaseService } from '../../common/supabase/supabase.service';
 import { BudgetsRepository } from './repositories/budgets.repository';
 import {
   BudgetEmailLogRepository,
@@ -46,7 +48,21 @@ export class BudgetsService {
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
     private readonly pdfService: PdfService,
+    private readonly configService: ConfigService,
+    private readonly supabaseService: SupabaseService,
   ) {}
+
+  /**
+   * Helper centralizado para leer la URL del frontend.
+   * Preferencia: FRONTEND_PUBLIC_URL → FRONTEND_URL → default production.
+   */
+  private getFrontendUrl(): string {
+    return (
+      this.configService.get<string>('FRONTEND_PUBLIC_URL') ??
+      this.configService.get<string>('FRONTEND_URL') ??
+      'https://martasubliarte.com'
+    );
+  }
 
   /**
    * Transición admin explícita del presupuesto. Usa `BudgetStateService` para
@@ -353,7 +369,11 @@ export class BudgetsService {
     return sanitizeBudget(data);
   }
 
-  async updateBudgetStatus(proposalId: string, userId: string, status: 'accepted' | 'rejected') {
+  async updateBudgetStatus(
+    proposalId: string,
+    userId: string,
+    status: 'accepted' | 'rejected',
+  ): Promise<{ message: string; clientSecret?: string | null; amount?: number }> {
     const proposal = await this.repository.findByIdWithProfile(proposalId, userId);
     await this.repository.updateStatus(proposalId, status);
 
@@ -409,10 +429,9 @@ export class BudgetsService {
   async findAllPaginated(
     pagination: PaginationDto & { status?: string; search?: string },
   ): Promise<PaginatedResponse<SanitizedBudget>> {
-    // Para simplificar, movemos paginación cruda a repositorio, pero la tenemos pendiente refactorizar
-    // Como el Repositorio aún no tiene paginado complejo interno, reinyectamos supabaseService o migramos lógica a repositorio
-    // NOTA: Se delega a repositorio. Debemos añadir method en BudgetsRepository
-    const client = (this.repository as any).supabaseService.getAdminClient();
+    // NOTA: Se usa supabaseService directamente porque el repositorio aún no tiene
+    // paginado complejo interno. Pendiente: migrar esta lógica al repositorio.
+    const client = this.supabaseService.getAdminClient();
     const page = pagination.page ?? 1;
     const limit = pagination.limit ?? 20;
     const from = (page - 1) * limit;
@@ -442,8 +461,13 @@ export class BudgetsService {
 
     const { data } = await dataQuery;
     const total = count ?? 0;
+    const rows = (data ?? []) as (DbDesignProposal & {
+      profiles?:
+        | { full_name: string | null; email: string }[]
+        | { full_name: string | null; email: string };
+    })[];
     return {
-      data: sanitizeBudgets(data as any),
+      data: sanitizeBudgets(rows),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -460,7 +484,7 @@ export class BudgetsService {
     designPreference?: string,
     eventDate?: string,
   ): Promise<SanitizedBudget> {
-    const proposedDetails: any = {};
+    const proposedDetails: Record<string, unknown> = {};
     if (designPreferences) proposedDetails['designPreferences'] = designPreferences;
     if (designPreference) proposedDetails['designPreference'] = designPreference;
     if (eventDate) proposedDetails['eventDate'] = eventDate;
@@ -661,9 +685,11 @@ export class BudgetsService {
 
     await this.repository.updateBudget(proposalId, updateData);
 
-    const frontendUrl = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+    const frontendUrl = this.getFrontendUrl();
     // Fire-and-forget: el log se persiste en emailLogRepository; no bloqueamos
-    // la respuesta HTTP por el envío del email.
+    // la respuesta HTTP por el envío del email. El `.catch()` es obligatorio
+    // porque sin él una excepción asíncrona se transformaría en
+    // UnhandledPromiseRejection — invisible en producción. Ver I5.
     void this.sendBudgetFinalizedAndLog(
       proposalId,
       dto.clientEmail,
@@ -671,6 +697,12 @@ export class BudgetsService {
       proposal.title,
       `${frontendUrl}/profile`,
       new Uint8Array(pdfBuffer),
+    ).catch((error: unknown) =>
+      this.logger.error(
+        `sendBudgetFinalizedAndLog fire-and-forget failed (budget=${proposalId}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      ),
     );
 
     await this.auditService.log(
@@ -685,17 +717,21 @@ export class BudgetsService {
     return { id: proposalId, admin_pdf_url: filePath, signed_url: signedUrl };
   }
 
-  async adminUploadPdf(proposalId: string, file: Express.Multer.File, dto: AdminUploadPdfDto) {
+  async adminUploadPdf(
+    proposalId: string,
+    file: Express.Multer.File,
+    dto: AdminUploadPdfDto,
+  ): Promise<{ id: string; status: string; admin_pdf_url: string; signed_url: string }> {
     const proposal = await this.repository.findByIdWithProfile(proposalId);
 
     const finalPrice = Number(dto.finalPrice);
     if (Number.isNaN(finalPrice))
       throw new BadRequestException('finalPrice debe ser un número válido');
 
-    let parsedDetails: any;
+    let parsedDetails: Record<string, unknown> | undefined;
     if (dto.proposedDetails) {
       try {
-        parsedDetails = JSON.parse(dto.proposedDetails);
+        parsedDetails = JSON.parse(dto.proposedDetails) as Record<string, unknown>;
       } catch {
         throw new BadRequestException('proposedDetails debe ser un JSON válido');
       }
@@ -706,10 +742,10 @@ export class BudgetsService {
       file.buffer,
     );
 
-    const currentDetails = (proposal.proposed_details as any) ?? {};
+    const currentDetails = (proposal.proposed_details as Record<string, unknown> | null) ?? {};
     const mergedDetails = { ...currentDetails, ...(parsedDetails ?? {}) };
 
-    const updateData: any = {
+    const updateData: Partial<DbDesignProposal> = {
       admin_pdf_url: filePath,
       final_price: finalPrice,
       status: 'prepared',
@@ -730,9 +766,10 @@ export class BudgetsService {
       dto.clientName || proposal.profiles?.full_name || proposal.guest_name || 'Cliente';
 
     if (clientEmail) {
-      const frontendUrl = process.env['FRONTEND_URL'] ?? 'https://martasubliarte.com';
+      const frontendUrl = this.getFrontendUrl();
       // Fire-and-forget: el log se persiste en emailLogRepository; no bloqueamos
-      // la respuesta HTTP por el envío del email.
+      // la respuesta HTTP por el envío del email. El `.catch()` es obligatorio
+      // para no dejar una UnhandledPromiseRejection silenciosa. Ver I5.
       void this.sendBudgetFinalizedAndLog(
         proposalId,
         clientEmail,
@@ -740,6 +777,12 @@ export class BudgetsService {
         proposal.title,
         `${frontendUrl}/profile`,
         new Uint8Array(file.buffer),
+      ).catch((error: unknown) =>
+        this.logger.error(
+          `sendBudgetFinalizedAndLog fire-and-forget failed (budget=${proposalId}): ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ),
       );
     }
 
@@ -754,7 +797,11 @@ export class BudgetsService {
     return { id: proposalId, status: 'prepared', admin_pdf_url: filePath, signed_url: signedUrl };
   }
 
-  async requestRevision(proposalId: string, userId: string, reason?: string) {
+  async requestRevision(
+    proposalId: string,
+    userId: string,
+    reason?: string,
+  ): Promise<{ id: string; status: string }> {
     const proposal = await this.repository.findByIdWithProfile(proposalId);
     if (!proposal.user_id)
       throw new ForbiddenException('Los presupuestos de invitado no pueden solicitar revisiones');

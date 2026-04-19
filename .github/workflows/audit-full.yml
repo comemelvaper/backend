@@ -1,0 +1,45 @@
+# Gentleman Programming — audit CI workflow
+# Auto-generated 2026-04-17. Runs audit-full --mix (all 5 layers).
+# Disabled by default (workflow_dispatch only) to avoid consuming CI minutes.
+# When GH Actions plan is active, change 'workflow_dispatch' to 'push' or 'pull_request'.
+name: Audit Full (MIX)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Audit mode'
+        required: true
+        default: 'mix'
+        type: choice
+        options: [fast, deep, mix, ci]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Gentleman audit stack
+        run: |
+          brew install semgrep trivy gitleaks trufflehog checkov || true
+          npm ci || npm install
+      - name: Install audit scripts
+        run: |
+          mkdir -p $HOME/.claude/scripts
+          curl -sSL https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/audit-full.sh -o $HOME/.claude/scripts/audit-full.sh
+          curl -sSL https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/run-audit.sh -o $HOME/.claude/scripts/run-audit.sh
+          chmod +x $HOME/.claude/scripts/*.sh
+      - name: Run audit
+        run: $HOME/.claude/scripts/audit-full.sh --${{ inputs.mode }} .
+        env:
+          # Override URL via .audit-prod-url in repo; this env is fallback.
+          ZAP_TARGET_URL: ''
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report
+          path: .audit-report/

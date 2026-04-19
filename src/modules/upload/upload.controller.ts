@@ -15,7 +15,7 @@ import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { SupabaseAuthGuard } from '../auth/guards/auth.guard';
-import { UploadService } from './upload.service';
+import { UploadService, UploadResponse } from './upload.service';
 import {
   validateUploadedFile,
   validateUploadedFiles,
@@ -45,14 +45,13 @@ export class UploadController {
   @ApiOperation({ summary: 'Upload a client design file (auth required)' })
   @ApiResponse({
     status: 201,
-    description: 'File uploaded, returns storage path',
+    description: 'File uploaded, returns storage path and public URL',
   })
   async uploadClientFile(
     @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
-  ): Promise<{ path: string }> {
+  ): Promise<UploadResponse> {
     validateUploadedFile(file);
-    const path = await this.uploadService.uploadClientFile(file);
-    return { path };
+    return this.uploadService.uploadClientFile(file);
   }
 
   @Post('guest')
@@ -63,14 +62,13 @@ export class UploadController {
   @ApiOperation({ summary: 'Upload a guest design file (no auth required)' })
   @ApiResponse({
     status: 201,
-    description: 'File uploaded, returns public URL',
+    description: 'File uploaded, returns storage path and public URL',
   })
   async uploadGuestFile(
     @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
-  ): Promise<{ url: string }> {
+  ): Promise<UploadResponse> {
     validateUploadedFile(file);
-    const url = await this.uploadService.uploadGuestFile(file);
-    return { url };
+    return this.uploadService.uploadGuestFile(file);
   }
 
   @Post('note-image')
@@ -84,14 +82,13 @@ export class UploadController {
   })
   @ApiResponse({
     status: 201,
-    description: 'File uploaded, returns relative storage path',
+    description: 'File uploaded, returns relative storage path and public URL',
   })
   async uploadNoteImage(
     @UploadedFile(IMAGE_PIPE) file: Express.Multer.File,
-  ): Promise<{ path: string }> {
+  ): Promise<UploadResponse> {
     validateUploadedFile(file);
-    const path = await this.uploadService.uploadNoteImage(file);
-    return { path };
+    return this.uploadService.uploadNoteImage(file);
   }
 
   @Post('review-photos')
@@ -101,6 +98,10 @@ export class UploadController {
   @ImageBucket('review-photos')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload multiple review photos (max 3)' })
+  @ApiResponse({
+    status: 201,
+    description: 'Files uploaded, returns array of paths and public URLs',
+  })
   async uploadReviewPhotos(
     @UploadedFiles(
       new ParseFilePipe({
@@ -113,7 +114,7 @@ export class UploadController {
       }),
     )
     files: Express.Multer.File[],
-  ): Promise<string[]> {
+  ): Promise<UploadResponse[]> {
     const defaultFiles = files || [];
     if (defaultFiles.length === 0) throw new BadRequestException('Se requiere al menos una foto');
     validateUploadedFiles(defaultFiles);

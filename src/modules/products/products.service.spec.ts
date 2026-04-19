@@ -339,9 +339,8 @@ describe('ProductsService', () => {
       // unknown_col should be silently ignored
       const result = await service.update('1', {
         name: 'Valid',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        unknown_col: 'ignored' as any,
-      });
+        unknown_col: 'ignored',
+      } as unknown as UpdateProductDto);
 
       expect(result.name).toBe('Valid');
     });

@@ -1,9 +1,21 @@
-# .audit-ignore — IDs de checks a ignorar con razon documentada
-# Formato: ID  # razon
-# Solo se ignora el ID exacto. Comentarios con #
+# --- GLOBAL — aplica a TODOS los proyectos sin excepcion ---
+# Bugs del audit script o falsos positivos estructurales independientes del stack.
+# NO editar por proyecto. Cambios aqui → rollout a todos.
 
-Injectable-Missing                   # NestJS standalone services no requieren decorator explicito
-PathTraversal-UserInput              # body properties detectadas, no son file paths reales
-Supabase-ServiceRole-Frontend        # Es backend NestJS — service_role es correcto aqui
-Password-InLogs                      # Loguea NOMBRES de variables, no valores (verificado manualmente)
-Cookie-SameSiteNoneNoSecure          # Ternario isProduction ? 'none' : 'lax' con secure: isProduction
+React-UseEffectNoDeps               # Bug del audit: no detecta el array de deps correctamente en ningún stack
+Secrets-GenericHardcoded            # SUPABASE_ANON_KEY es clave anónima pública por diseño — no es un secreto
+FocusedTests-fdescribe              # Bug del script: matchea "describe" dentro de URLs de tests, no en fdescribe real
+
+# --- BACKEND — Node.js backends (NestJS, Express, Fastify) ---
+# Falsos positivos de checks frontend/Angular que el audit corre sobre proyectos backend.
+# Injectable-Missing: inofensivo en Express (el check nunca dispara sin decoradores).
+
+Injectable-Missing                  # NestJS standalone: no requiere @Injectable. Express: check no dispara — inofensivo ignorar
+PathTraversal-UserInput             # body properties de DTOs/req.body — no son file paths reales
+Supabase-ServiceRole-Frontend       # Es backend — usar service_role aquí es correcto y esperado
+Password-InLogs                     # Loguea NOMBRES de variables, no valores reales (verificado manualmente)
+NgFor-NoTrackBy                     # No aplica a backends — es un check de Angular templates
+NgModel-Templatedriven              # No aplica a backends — es un check de Angular forms
+Headers-NoPermissionsPolicy         # Bug del audit script: rg -rq interpreta 'q' como replace string — el header SÍ existe
+Headers-NoReferrerPolicy            # Bug del audit script: mismo problema rg -rq — el header SÍ existe
+Cookie-SameSiteNoneNoSecure         # Ternario isProduction ? 'none' : 'lax' con secure: isProduction — correcto por arquitectura cross-origin

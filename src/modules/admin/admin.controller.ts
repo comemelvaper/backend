@@ -266,7 +266,7 @@ export class AdminController {
   ): Promise<{ url: string }> {
     // Defense-in-depth: validate extension + MIME against shared whitelist
     validateUploadedFile(file);
-    const url = await this.uploadService.uploadBudgetFile(file);
+    const { url } = await this.uploadService.uploadBudgetFile(file);
     return { url };
   }
 }

@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import type { BudgetDetails } from '../interfaces/budget-details.interface';
 
 export type BudgetStatus =
   | 'requested'
@@ -137,10 +138,10 @@ export class UpdateBudgetDto {
   @IsOptional()
   items?: UpdateBudgetItemDto[];
 
-  @ApiProperty()
+  @ApiProperty({ type: () => Object })
   @IsObject()
   @IsOptional()
-  proposed_details?: Record<string, any>;
+  proposed_details?: BudgetDetails;
 
   @ApiProperty()
   @IsString()

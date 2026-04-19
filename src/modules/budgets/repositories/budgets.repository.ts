@@ -7,6 +7,7 @@ import {
 import { SupabaseService } from '../../../common/supabase/supabase.service';
 import { DbDesignProposal } from '../../../common/interfaces/database.interfaces';
 import { Messages } from '../../../common/constants/messages';
+import { BudgetDetails } from '../interfaces/budget-details.interface';
 
 export interface ProposalWithProfile extends DbDesignProposal {
   profiles: {
@@ -82,8 +83,8 @@ export class BudgetsRepository {
         .eq('id', id)
         .single();
 
-      const currentDetails = current?.proposed_details as any;
-      const newDetails = updateData.proposed_details as any;
+      const currentDetails = current?.proposed_details as unknown as BudgetDetails;
+      const newDetails = updateData.proposed_details as unknown as BudgetDetails;
 
       if (
         currentDetails?.items?.length > 0 &&

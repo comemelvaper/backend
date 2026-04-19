@@ -53,3 +53,4 @@ tsconfig.build.tsbuildinfo
 .lighthouseci*
 scratch/*
 .audit-report/*
+*.md

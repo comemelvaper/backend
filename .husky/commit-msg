@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Gentleman Programming — commit-msg canonical (1 gate)
+# Enforces Conventional Commits spec via commitlint.
+set -uo pipefail
+
+# Skip for merge commits, fixup, squash, revert
+case "$(cat "$1")" in
+  Merge\ *|fixup!*|squash!*|Revert\ *) exit 0 ;;
+esac
+
+# Only run if commitlint is available
+if [ -f node_modules/.bin/commitlint ]; then
+  npx --no-install commitlint --edit "$1" || {
+    echo ""
+    echo "  ✗ commit-msg FAILED — message does not follow Conventional Commits spec"
+    echo "    See: https://conventionalcommits.org"
+    echo "    Format: <type>[scope]: <description>"
+    echo "    Types: feat|fix|chore|refactor|docs|test|perf|style|ci|build|revert"
+    exit 1
+  }
+  echo "  ✓ commit-msg passed (conventional commits)"
+else
+  echo "  ⚠ commitlint not installed — install: npm i -D @commitlint/cli @commitlint/config-conventional"
+fi

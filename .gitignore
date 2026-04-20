@@ -44,6 +44,7 @@ temp/
 .planning/
 tsconfig.tsbuildinfo
 tsconfig.build.tsbuildinfo
+tsconfig.spec.tsbuildinfo
 
 # Audit production URL (per-project secret)
 .audit-prod-url

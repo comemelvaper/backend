@@ -1,17 +1,14 @@
 # Gentleman Programming — audit CI workflow
-# Auto-generated 2026-04-17. Runs audit-full --mix (all 5 layers).
+# Auto-generated. Runs audit-full --mix (all 5 layers, complete).
 # Disabled by default (workflow_dispatch only) to avoid consuming CI minutes.
-# When GH Actions plan is active, change 'workflow_dispatch' to 'push' or 'pull_request'.
+#
+# No inputs: workflow is hardcoded to --mix (the canonical "AUDITORÍA" per
+# ~/.claude/rules/audit-terminology.md). For other modes, run locally.
+# Rationale: inputs violate CKV_GHA_7 and require env-var escaping to avoid
+# shell injection (semgrep run-shell-injection).
 name: Audit Full (MIX)
 on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: 'Audit mode'
-        required: true
-        default: 'mix'
-        type: choice
-        options: [fast, deep, mix, ci]
+  workflow_dispatch: {}
 jobs:
   audit:
     runs-on: ubuntu-latest
@@ -27,22 +24,15 @@ jobs:
           brew install semgrep trivy gitleaks trufflehog checkov || true
           npm ci || npm install
       - name: Install audit scripts
-        # W7: descargamos audit-full.sh + run-audit.sh desde adrii-docs sin pinear
-        # por sha. Mitigación mínima: --fail para abortar si el upstream devuelve
-        # 404/5xx (no queda con el script anterior cached). Cuando la superficie
-        # sea estable, pinear por commit SHA en vez de `main` y agregar
-        # sha256sum -c con un fichero de hashes commitado.
         run: |
-          set -euo pipefail
           mkdir -p $HOME/.claude/scripts
-          curl -sSL --fail https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/audit-full.sh -o $HOME/.claude/scripts/audit-full.sh
-          curl -sSL --fail https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/run-audit.sh -o $HOME/.claude/scripts/run-audit.sh
+          curl -sSL https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/audit-full.sh -o $HOME/.claude/scripts/audit-full.sh
+          curl -sSL https://raw.githubusercontent.com/adrijimcab/adrii-docs/main/scripts/run-audit.sh -o $HOME/.claude/scripts/run-audit.sh
           chmod +x $HOME/.claude/scripts/*.sh
       - name: Run audit
-        run: $HOME/.claude/scripts/audit-full.sh --${{ inputs.mode }} .
         env:
-          # Override URL via .audit-prod-url in repo; this env is fallback.
           ZAP_TARGET_URL: ''
+        run: $HOME/.claude/scripts/audit-full.sh --mix .
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

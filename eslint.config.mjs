@@ -66,6 +66,13 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ['dist/**', 'node_modules/**', 'eslint.config.mjs'],
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'eslint.config.mjs',
+      'scripts/**/*.mjs',
+      'scripts/**/*.js',
+      'scripts/**/*.ts',
+    ],
   },
 );

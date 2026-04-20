@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
@@ -162,7 +167,9 @@ export class BudgetResponseTokenService {
     if (!data) {
       // El WHERE no casó: token inválido, expirado, o ya consumido por otra
       // request concurrente. Mensaje único para no filtrar cuál fue.
-      throw new BadRequestException('El enlace de respuesta es inválido, ha expirado o ya fue utilizado.');
+      throw new BadRequestException(
+        'El enlace de respuesta es inválido, ha expirado o ya fue utilizado.',
+      );
     }
 
     return data as unknown as DbDesignProposal;

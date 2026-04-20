@@ -2,9 +2,8 @@
 # Bugs del audit script o falsos positivos estructurales independientes del stack.
 # NO editar por proyecto. Cambios aqui → rollout a todos.
 
-React-UseEffectNoDeps               # Bug del audit: no detecta el array de deps correctamente en ningún stack
+React-UseEffectNoDeps               # Legítimo high-FP: rg -A 3 pipeline no puede distinguir deps-array en línea 4+ sin FN estructurales
 Secrets-GenericHardcoded            # SUPABASE_ANON_KEY es clave anónima pública por diseño — no es un secreto
-FocusedTests-fdescribe              # Bug del script: matchea "describe" dentro de URLs de tests, no en fdescribe real
 
 # --- BACKEND — Node.js backends (NestJS, Express, Fastify) ---
 # Falsos positivos de checks frontend/Angular que el audit corre sobre proyectos backend.
@@ -16,6 +15,4 @@ Supabase-ServiceRole-Frontend       # Es backend — usar service_role aquí es 
 Password-InLogs                     # Loguea NOMBRES de variables, no valores reales (verificado manualmente)
 NgFor-NoTrackBy                     # No aplica a backends — es un check de Angular templates
 NgModel-Templatedriven              # No aplica a backends — es un check de Angular forms
-Headers-NoPermissionsPolicy         # Bug del audit script: rg -rq interpreta 'q' como replace string — el header SÍ existe
-Headers-NoReferrerPolicy            # Bug del audit script: mismo problema rg -rq — el header SÍ existe
 Cookie-SameSiteNoneNoSecure         # Ternario isProduction ? 'none' : 'lax' con secure: isProduction — correcto por arquitectura cross-origin

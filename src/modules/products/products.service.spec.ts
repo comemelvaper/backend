@@ -173,10 +173,14 @@ describe('ProductsService', () => {
     });
 
     it('removes an existing product', async (): Promise<void> => {
-      // First call: existence check returns data
+      // Existence check: .select('id').eq('id').maybeSingle() → returns data
       mockAdminClient.maybeSingle.mockResolvedValueOnce({ data: { id: '1' }, error: null });
-      // delete chain
-      mockAdminClient.eq.mockResolvedValueOnce({ error: null });
+      // Delete chain: .delete().eq('id') — keep chain for existence eq, resolve on delete eq.
+      mockAdminClient.eq
+        .mockReturnValueOnce(mockAdminClient) // existence: eq('id')
+        .mockResolvedValueOnce({ error: null }); // delete: eq('id')
+      // clearProductsCache: getCacheVersion single + upsert cache version
+      mockAdminClient.single.mockResolvedValueOnce({ data: { value: 1 }, error: null });
 
       await expect(service.remove('existing-id')).resolves.toBeUndefined();
     });

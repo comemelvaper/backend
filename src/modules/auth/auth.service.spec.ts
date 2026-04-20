@@ -1,10 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { Logger, UnauthorizedException, BadRequestException, HttpException } from '@nestjs/common';
+import {
+  Logger,
+  UnauthorizedException,
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { RegisterDto } from './dto/register.dto';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SessionStoreService } from '../../common/session-store/session-store.service';
+import { AuthRateLimitService } from './services/auth-rate-limit.service';
+import { Auth2FAService } from './services/auth-2fa.service';
 
 interface MockAuthClient {
   signInWithPassword: jest.Mock;
@@ -37,6 +45,8 @@ describe('AuthService', () => {
   let mockAdminClient: MockAdminClient;
   let mockNotifications: Record<string, jest.Mock>;
   let mockSessionStore: Record<string, jest.Mock>;
+  let mockRateLimit: Record<string, jest.Mock>;
+  let mockTwoFactor: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
@@ -88,6 +98,42 @@ describe('AuthService', () => {
       delete: jest.fn(),
     };
 
+    // Stateful rate limit mock: records failures per email, throws HttpException once
+    // the threshold is reached — matches real AuthRateLimitService contract.
+    const attempts = new Map<string, number>();
+    const MAX_ATTEMPTS = 3;
+    mockRateLimit = {
+      checkLoginAttempts: jest.fn(async (email: string) => {
+        const count = attempts.get(email) ?? 0;
+        if (count >= MAX_ATTEMPTS) {
+          throw new HttpException('Cuenta bloqueada temporalmente', HttpStatus.TOO_MANY_REQUESTS);
+        }
+      }),
+      recordFailedAttempt: jest.fn(async (email: string) => {
+        attempts.set(email, (attempts.get(email) ?? 0) + 1);
+      }),
+      clearLoginAttempts: jest.fn(async (email: string) => {
+        attempts.delete(email);
+      }),
+      recordLoginAttemptToDb: jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockTwoFactor = {
+      generateSecret: jest.fn().mockResolvedValue({
+        secret: 'mock-secret',
+        qrCodeUrl: 'data:image/png;base64,mock',
+        otpauthUrl: 'otpauth://mock',
+      }),
+      enable: jest.fn().mockResolvedValue({ backupCodes: [], message: '2FA activado' }),
+      verify: jest.fn().mockResolvedValue({
+        userId: 'user-1',
+        accessToken: 'real-token',
+        profile: { id: 'user-1' },
+      }),
+      disable: jest.fn().mockResolvedValue({ message: '2FA desactivado' }),
+      createTempToken: jest.fn().mockResolvedValue('mock-temp-token'),
+    };
+
     module = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -100,6 +146,8 @@ describe('AuthService', () => {
         },
         { provide: NotificationsService, useValue: mockNotifications },
         { provide: SessionStoreService, useValue: mockSessionStore },
+        { provide: AuthRateLimitService, useValue: mockRateLimit },
+        { provide: Auth2FAService, useValue: mockTwoFactor },
       ],
     }).compile();
 
@@ -499,7 +547,9 @@ describe('AuthService', () => {
 
   describe('enable2FA()', () => {
     it('deberia lanzar BadRequestException con token TOTP invalido', async () => {
-      // Invalid secret/token combo — verifySync will return false
+      // TOTP verification is delegated to Auth2FAService; simulate invalid token.
+      mockTwoFactor.enable.mockRejectedValueOnce(new BadRequestException('Código 2FA inválido'));
+
       await expect(
         service.enable2FA('user-1', '000000', 'invalid-secret-for-test'),
       ).rejects.toThrow(BadRequestException);
@@ -511,6 +561,10 @@ describe('AuthService', () => {
   describe('verify2FA()', () => {
     it('deberia lanzar UnauthorizedException cuando el temp token no existe', async () => {
       mockSessionStore.get.mockResolvedValueOnce(null);
+      // verify() is delegated to Auth2FAService — simulate expired/unknown temp token.
+      mockTwoFactor.verify.mockRejectedValueOnce(
+        new UnauthorizedException('Token temporal inválido o expirado'),
+      );
 
       await expect(service.verify2FA('expired-temp-token', '123456')).rejects.toThrow(
         UnauthorizedException,
@@ -541,6 +595,9 @@ describe('AuthService', () => {
         }),
       });
 
+      // Auth2FAService.verify() throws on invalid TOTP — simulate that.
+      mockTwoFactor.verify.mockRejectedValueOnce(new UnauthorizedException('Código 2FA inválido'));
+
       await expect(service.verify2FA('valid-temp-token', '000000')).rejects.toThrow(
         UnauthorizedException,
       );
@@ -569,6 +626,11 @@ describe('AuthService', () => {
           }),
         }),
       });
+
+      // Auth2FAService.disable() validates 2FA is enabled; throws when it is not.
+      mockTwoFactor.disable.mockRejectedValueOnce(
+        new BadRequestException('2FA no está habilitado'),
+      );
 
       await expect(service.disable2FA('user-1', '123456')).rejects.toThrow(BadRequestException);
     });

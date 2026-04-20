@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { AuthService } from '../auth/auth.service';
@@ -43,6 +44,12 @@ describe('AdminController', () => {
           useValue: mockUploadService,
         },
         { provide: SupabaseService, useValue: { client: null, admin: null } },
+        // ImageOptimizationInterceptor (declared via @UseInterceptors on upload handlers)
+        // requires ConfigService to read IMAGE_OPTIMIZATION_ENABLED at runtime.
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn().mockReturnValue('false') },
+        },
       ],
     }).compile();
 

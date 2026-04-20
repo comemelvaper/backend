@@ -76,10 +76,10 @@ describe('ReviewsService', () => {
                 order: jest.fn().mockResolvedValue({ data: [mockReviewRow], error: null }),
               }),
             }),
-          }),
-          in: jest.fn().mockReturnValue({
-            data: [{ id: 'u1', full_name: 'Juan Pérez' }],
-            error: null,
+            // profiles lookup: select('id, full_name').in('id', userIds)
+            in: jest
+              .fn()
+              .mockResolvedValue({ data: [{ id: 'u1', full_name: 'Juan Pérez' }], error: null }),
           }),
         }),
       });
@@ -306,8 +306,9 @@ describe('ReviewsService', () => {
             eq: jest.fn().mockReturnValue({
               order: jest.fn().mockResolvedValue({ data: [mockReviewRow], error: null }),
             }),
+            // profiles lookup: select('id, full_name').in('id', userIds)
+            in: jest.fn().mockResolvedValue({ data: [], error: null }),
           }),
-          in: jest.fn().mockResolvedValue({ data: [], error: null }),
         }),
       });
 

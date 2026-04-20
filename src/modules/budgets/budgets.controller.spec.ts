@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { BudgetsController } from './budgets.controller';
 import { BudgetsService } from './budgets.service';
 import { AuthService } from '../auth/auth.service';
@@ -49,6 +50,12 @@ describe('BudgetsController', () => {
         {
           provide: SupabaseService,
           useValue: mockSupabaseService,
+        },
+        // BudgetsController constructor requires ConfigService; also covers
+        // ImageOptimizationInterceptor applied on upload handlers.
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn().mockReturnValue('false') },
         },
       ],
     }).compile();

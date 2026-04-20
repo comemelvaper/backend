@@ -119,10 +119,15 @@ describe('WishlistService', () => {
 
   describe('removeFromWishlist()', () => {
     it('should remove an item from the wishlist', async () => {
-      // First: item found
+      // Existence check: .select().eq('user_id').eq('product_id').single() → item found
       mockChain.single.mockResolvedValueOnce({ data: { id: 'w1' }, error: null });
-      // Second: delete succeeds
-      mockChain.eq.mockResolvedValueOnce({ error: null });
+      // Delete chain: .delete().eq('user_id').eq('product_id') — keep chain for first 3 eq
+      // calls (2 from existence + 1 from delete user_id), resolve on 4th (delete product_id).
+      mockChain.eq
+        .mockReturnValueOnce(mockChain) // existence: eq('user_id')
+        .mockReturnValueOnce(mockChain) // existence: eq('product_id')
+        .mockReturnValueOnce(mockChain) // delete: eq('user_id')
+        .mockResolvedValueOnce({ error: null }); // delete: eq('product_id')
 
       await expect(service.removeFromWishlist('u1', 'p1')).resolves.toBeUndefined();
     });

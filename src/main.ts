@@ -79,7 +79,6 @@ async function bootstrap(): Promise<void> {
           connectSrc: [
             "'self'",
             'https://api.stripe.com',
-            'https://*.supabase.co',
             'https://vjmkwntjiqfenexmkmnw.supabase.co',
             'https://*.railway.app',
           ],

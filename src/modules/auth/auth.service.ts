@@ -64,7 +64,7 @@ export class AuthService {
   async signUp(dto: RegisterDto): Promise<SignUpResult> {
     const adminClient = this.supabaseService.getAdminClient();
 
-    this.logger.log(`Iniciando registro para: ${dto.email}`);
+    this.logger.log(`[AUTH] Register attempt: ${dto.email}`);
 
     // 1. Crear el usuario manualmente
     const { data: userData, error: createError } = await adminClient.auth.admin.createUser({
@@ -79,7 +79,7 @@ export class AuthService {
     });
 
     if (createError) {
-      this.logger.error(`Error creando usuario en Auth: ${createError.message}`);
+      this.logger.error(`[AUTH] Register failure: ${createError.message}`);
       // Mensaje genérico para prevenir enumeración de emails (email enumeration attack).
       // No se debe revelar si el email ya existe o no — siempre respuesta idéntica.
       throw new BadRequestException(
@@ -115,7 +115,7 @@ export class AuthService {
     });
 
     if (linkError || !linkData.properties?.action_link) {
-      this.logger.error(`Error generando link de verificación: ${linkError?.message}`);
+      this.logger.error(`[AUTH] Verification link generation failure: ${linkError?.message}`);
       // Si el link falla, al menos el usuario ya existe, pero el flujo se rompe
       throw new InternalServerErrorException('Error al generar el enlace de verificación');
     }
@@ -125,7 +125,7 @@ export class AuthService {
       .sendVerificationEmail(dto.email, dto.fullName, linkData.properties.action_link)
       .catch((e) => this.logger.error(`Error al encolar email de verificación: ${e}`));
 
-    this.logger.log(`Usuario creado y email de verificación encolado para: ${dto.email}`);
+    this.logger.log(`[AUTH] Register success: ${dto.email}`);
 
     return {
       user: userData.user,
@@ -253,6 +253,7 @@ export class AuthService {
       sameSite: isProduction ? 'none' : 'lax',
       maxAge: 8 * 3600 * 1000, // 8 horas de sesión
       path: '/',
+      priority: 'high',
     });
   }
 
@@ -263,6 +264,7 @@ export class AuthService {
       secure: isProduction,
       sameSite: isProduction ? 'none' : 'lax',
       path: '/',
+      priority: 'high',
     });
   }
 

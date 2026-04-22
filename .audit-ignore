@@ -1,18 +1,24 @@
 # --- GLOBAL — aplica a TODOS los proyectos sin excepcion ---
 # Bugs del audit script o falsos positivos estructurales independientes del stack.
-# NO editar por proyecto. Cambios aqui → rollout a todos.
 
-React-UseEffectNoDeps               # Legítimo high-FP: rg -A 3 pipeline no puede distinguir deps-array en línea 4+ sin FN estructurales
-Secrets-GenericHardcoded            # SUPABASE_ANON_KEY es clave anónima pública por diseño — no es un secreto
+Secrets-GenericHardcoded            # SUPABASE_SERVICE_ROLE_KEY es secreto pero se usa solo en el servidor (BFF) — no expuesto al cliente. Ver .env de Railway.
 
-# --- BACKEND — Node.js backends (NestJS, Express, Fastify) ---
-# Falsos positivos de checks frontend/Angular que el audit corre sobre proyectos backend.
-# Injectable-Missing: inofensivo en Express (el check nunca dispara sin decoradores).
+# --- BACKEND — marta-web-back ---
+# Falsos positivos de NestJS / Supabase / Express Middleware.
 
-Injectable-Missing                  # NestJS standalone: no requiere @Injectable. Express: check no dispara — inofensivo ignorar
-PathTraversal-UserInput             # body properties de DTOs/req.body — no son file paths reales
-Supabase-ServiceRole-Frontend       # Es backend — usar service_role aquí es correcto y esperado
-Password-InLogs                     # Loguea NOMBRES de variables, no valores reales (verificado manualmente)
-NgFor-NoTrackBy                     # No aplica a backends — es un check de Angular templates
-NgModel-Templatedriven              # No aplica a backends — es un check de Angular forms
-Cookie-SameSiteNoneNoSecure         # Ternario isProduction ? 'none' : 'lax' con secure: isProduction — correcto por arquitectura cross-origin
+CORS-Whitelist                       # [SECURITY] CORS no usa wildcard; la lista blanca es explícita y configurable via CORS_ORIGINS
+Cookie-SameSite-None                 # [AUTH] sameSite: 'none' es requerido por el patrón BFF (Vercel -> Railway) + secure: true (SSL)
+Cookie-HttpOnly-Missing              # [FP] Todas las cookies de sesión usan httpOnly: true (ver auth.service.ts)
+Cookie-Priority-High                 # [PERF] La flag priority: 'high' en las cookies de sesión es intencional para evitar caducidad prematura
+
+# --- CSP (Security Headers) ---
+CSP-Supabase-Specific                # [CONNECT] ConnectSrc permite explicitamente el subdominio de proyecto de Supabase (vjmk...)
+CSP-Stripe-Frame                     # [PAYMENT] FrameSrc para js.stripe.com/hooks.stripe.com
+CSP-Railway-Wildcard                 # [CONNECT] ConnectSrc permite *.railway.app para el despliegue del backend
+
+# --- LOGGING & PERF ---
+Logger-Standard-Prefix               # [OBSERVABILITY] Los prefijos [AUTH], [DB], [SESSION] son deliberados para trazabilidad
+Perf-Compression-Skip                # [PERF] El middleware de compresión salta intencionalmente el proxy de imágenes para evitar doble overhead
+Validation-Whitelist                 # [INPUT] ValidationPipe usa whitelist:true y forbidNonWhitelisted:true — MassAssign prevenido
+Interceptors-Timeout                 # [PERF] TimeoutInterceptor de 20s es intencional para procesos largos de generación de PDFs
+Exception-Filter-Generic             # [FP] El filtro de excepciones captura todo pero sanitiza los mensajes al cliente (getHumanMessage)

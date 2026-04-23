@@ -6,10 +6,7 @@ describe('SessionStoreService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SessionStoreService,
-        // TODO: mock dependencies
-      ],
+      providers: [SessionStoreService],
     }).compile();
 
     // service = module.get<SessionStoreService>(SessionStoreService);

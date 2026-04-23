@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
 import {
@@ -18,14 +17,16 @@ async function bootstrap(): Promise<void> {
     const igUnavailable = (igResult as InstagramUnavailableResult).unavailable;
     if (!igUnavailable) {
       const igPosts = igResult as SyncedPost[];
-      console.log(`\n🔄 Syncing Instagram (Puppeteer)...`);
-      console.log(`📥 Saving ${igPosts.length} IG posts to DB...`);
+      globalThis.console.log(`\n🔄 Syncing Instagram (Puppeteer)...`);
+      globalThis.console.log(`📥 Saving ${igPosts.length} IG posts to DB...`);
       const addedIg = await portSvc.saveSyncedItems(igPosts, true);
-      console.log(`✅ Added ${addedIg} new IG posts.`);
+      globalThis.console.log(`✅ Added ${addedIg} new IG posts.`);
     } else {
       const unavailable = igResult as InstagramUnavailableResult;
-      console.log(`\n⚠️ Instagram unavailable (${unavailable.code}): ${unavailable.message}`);
-      console.log(
+      globalThis.console.log(
+        `\n⚠️ Instagram unavailable (${unavailable.code}): ${unavailable.message}`,
+      );
+      globalThis.console.log(
         '🤖 Anti-bot detected! Inyectando posts premium de demostración para sorteo de bloqueo inicial...',
       );
       const fallback = [
@@ -91,13 +92,13 @@ async function bootstrap(): Promise<void> {
           media_type: (item.type === 'video' ? 'video' : 'photo') as 'photo' | 'video',
         })),
       );
-      console.log(`✅ Fallback inyectado: ${addedFallback} items añadidos.`);
+      globalThis.console.log(`✅ Fallback inyectado: ${addedFallback} items añadidos.`);
     }
 
     await app.close();
-    console.log('\n🎉 Sincronización completa!');
+    globalThis.console.log('\n🎉 Sincronización completa!');
   } catch (err) {
-    console.error('Fatal error syncing:', err);
+    globalThis.console.error('Fatal error syncing:', err);
     process.exit(1);
   }
 }

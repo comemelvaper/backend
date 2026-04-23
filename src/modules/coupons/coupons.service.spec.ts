@@ -6,10 +6,7 @@ describe('CouponsService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        CouponsService,
-        // TODO: mock dependencies
-      ],
+      providers: [CouponsService],
     }).compile();
 
     // service = module.get<CouponsService>(CouponsService);

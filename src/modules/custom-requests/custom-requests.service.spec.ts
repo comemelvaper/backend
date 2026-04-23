@@ -6,10 +6,7 @@ describe('CustomRequestsService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        CustomRequestsService,
-        // TODO: mock dependencies
-      ],
+      providers: [CustomRequestsService],
     }).compile();
 
     // service = module.get<CustomRequestsService>(CustomRequestsService);

@@ -6,10 +6,7 @@ describe('SitemapService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SitemapService,
-        // TODO: mock dependencies
-      ],
+      providers: [SitemapService],
     }).compile();
 
     // service = module.get<SitemapService>(SitemapService);

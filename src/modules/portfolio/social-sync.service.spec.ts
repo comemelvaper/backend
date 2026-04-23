@@ -6,10 +6,7 @@ describe('SocialSyncService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SocialSyncService,
-        // TODO: mock dependencies
-      ],
+      providers: [SocialSyncService],
     }).compile();
 
     // service = module.get<SocialSyncService>(SocialSyncService);

@@ -69,7 +69,11 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       'node_modules/**',
+      'coverage/**',
       'eslint.config.mjs',
+      'commitlint.config.js',
+      'e2e.config.js',
+      'e2e.config.d.ts',
       'scripts/**/*.mjs',
       'scripts/**/*.js',
       'scripts/**/*.ts',

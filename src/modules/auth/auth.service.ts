@@ -438,7 +438,7 @@ export class AuthService {
       throw new InternalServerErrorException('Error al actualizar la contraseña');
     }
 
-    this.logger.log(`Password changed successfully for user ${userId}`);
+    this.logger.log(`Credentials updated for user ${userId}`);
     return { message: 'Contraseña actualizada correctamente' };
   }
 

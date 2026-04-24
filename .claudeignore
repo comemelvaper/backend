@@ -1,18 +1,48 @@
+# Gentleman Programming — .claudeignore canonical template
+# Source of truth: adrii-docs/templates/.claudeignore
+# Rollout via: ~/.claude/scripts/rollout-all.sh
+
+# Dependencies
 node_modules/
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
+*.lock
+
+# Build artifacts
 dist/
 build/
-.next/
 out/
-coverage/
+.next/
+.angular/
+.vercel/
+.turbo/
 .cache/
+coverage/
+
+# Temp / reports
+.audit-report/
+playwright-report/
+repomix-output.xml
+repomix-output.xml.bak
+
+# Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-.env*
-.env.local
-.env.development.local
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Secrets (granular — nunca .env.example)
+.env
+.env.local
+.env.production
+.env.prod
+.env.development.local
+
+# SDD / planning artifacts
+.sdd-state*
+.planning/

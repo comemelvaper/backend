@@ -70,11 +70,14 @@ export class PromosService {
   }
 
   async createPromo(dto: CreatePromoDto): Promise<DbPromo> {
+    // Explicit field whitelist — defense in depth on top of global ValidationPipe.
     const { data, error } = await this.supabase
       .getAdminClient()
       .from(this.TABLE)
       .insert({
-        ...dto,
+        coupon_code: dto.coupon_code,
+        text_es: dto.text_es,
+        text_en: dto.text_en,
         active: dto.active ?? true,
       })
       .select(PROMO_COLUMNS)
@@ -90,10 +93,17 @@ export class PromosService {
   }
 
   async updatePromo(id: string, dto: UpdatePromoDto): Promise<DbPromo> {
+    // Explicit field whitelist (partial update — skip undefined keys).
+    const patch: Partial<DbPromo> = {};
+    if (dto.coupon_code !== undefined) patch.coupon_code = dto.coupon_code;
+    if (dto.text_es !== undefined) patch.text_es = dto.text_es;
+    if (dto.text_en !== undefined) patch.text_en = dto.text_en;
+    if (dto.active !== undefined) patch.active = dto.active;
+
     const { data, error } = await this.supabase
       .getAdminClient()
       .from(this.TABLE)
-      .update(dto)
+      .update(patch)
       .eq('id', id)
       .select(PROMO_COLUMNS)
       .maybeSingle();

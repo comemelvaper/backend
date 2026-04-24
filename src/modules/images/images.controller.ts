@@ -48,6 +48,7 @@ export class ImagesController {
     @Headers('accept') acceptHeader?: string,
     @Headers('if-none-match') ifNoneMatch?: string,
     @Headers('range') rangeHeader?: string,
+    @Headers('origin') origin?: string,
     @Res() res?: Response,
   ): Promise<void> {
     // path-to-regexp v8 returns *path as an array of segments — join them
@@ -114,11 +115,22 @@ export class ImagesController {
       res!.set('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
     }
 
-    res!.set('Vary', 'Accept');
+    res!.set('Vary', 'Accept, Origin');
     res!.set('Accept-Ranges', 'bytes');
-    // Allow cross-origin loading — frontend (Vercel) and backend (Railway) are different origins
+    // Allow cross-origin loading — frontend (Vercel) and backend (Railway) are different origins.
+    // Echo the Origin header only when it matches an allowed CORS origin. Avoids wildcard exposure
+    // while preserving the CDN-like use case (public, no credentials).
     res!.set('Cross-Origin-Resource-Policy', 'cross-origin');
-    res!.set('Access-Control-Allow-Origin', '*');
+    const allowedOrigins: string[] = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) ?? [
+      'https://martasubliarte.com',
+      'https://www.martasubliarte.com',
+      'https://marta-presupuestos.vercel.app',
+      'http://localhost:4200',
+      'http://localhost:5173',
+    ];
+    if (origin && allowedOrigins.includes(origin)) {
+      res!.set('Access-Control-Allow-Origin', origin);
+    }
 
     if (contentType) res!.set('Content-Type', contentType);
 

@@ -108,11 +108,16 @@ export class ProfilesService {
   }
 
   async createProposal(userId: string, dto: CreateProposalDto): Promise<DbDesignProposal> {
+    // Explicit field whitelist — defense in depth on top of global ValidationPipe
+    // (whitelist:true, forbidNonWhitelisted:true). Prevents mass-assignment even if
+    // the pipe is ever loosened, and makes the DB contract auditable at call site.
     const { data, error } = await this.supabase
       .getAdminClient()
       .from('design_proposals')
       .insert({
-        ...dto,
+        title: dto.title,
+        description: dto.description,
+        proposed_details: dto.proposed_details,
         user_id: userId,
         status: 'requested',
       })

@@ -76,6 +76,7 @@ const ArgsSchema = z.object({
   limit:         z.number().int().positive().optional(),
   excludePrefix: z.string().optional(),
   confirm:       z.boolean().default(false),
+  quality:       z.number().int().min(1).max(100).optional(),
 });
 
 function parseArgs(argv) {
@@ -92,6 +93,8 @@ function parseArgs(argv) {
       raw.excludePrefix = val;
     } else if (key === 'confirm') {
       raw.confirm = true;
+    } else if (key === 'quality') {
+      raw.quality = parseInt(val, 10);
     }
   }
   // Parse + validate

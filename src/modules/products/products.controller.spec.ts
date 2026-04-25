@@ -1,197 +1,189 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
-import { AuthService } from '../auth/auth.service';
-import { SupabaseService } from '../../common/supabase/supabase.service';
-import type { DbProduct } from '../../common/interfaces/database.interfaces';
-import type { CreateProductDto } from './dto/create-product.dto';
-import type { UpdateProductDto } from './dto/update-product.dto';
+import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
+import { PublicCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
+import { ExecutionContext } from '@nestjs/common';
 
 describe('ProductsController', () => {
   let controller: ProductsController;
-  let module: TestingModule;
+  let service: ProductsService;
 
-  const mockProduct: DbProduct = {
-    id: '1',
-    name: 'Taza Personalizada',
-    slug: 'taza-personalizada',
-    description: 'Taza con diseño custom',
-    price: 15,
-    category: 'tazas',
-    images: ['https://example.com/taza.jpg'],
-    stock: 100,
+  const mockProduct = {
+    id: 'uuid-1',
+    name: 'Test Product',
+    slug: 'test-product',
+    price: 10,
+    description: 'Test Description',
+    images: [],
+    category_id: 'cat-1',
+    is_active: true,
+    is_bestseller: false,
     created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  } as DbProduct;
+  };
 
   const mockProductsService = {
     findAllPaginated: jest.fn(),
-    findAll: jest.fn(),
+    getBestsellers: jest.fn(),
     findOne: jest.fn(),
     findBySlug: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    setBestseller: jest.fn(),
     remove: jest.fn(),
   };
 
-  const mockAuthService = {
-    validateSession: jest.fn(),
+  const mockGuard = {
+    canActivate: (context: ExecutionContext) => true,
+  };
+
+  const mockInterceptor = {
+    intercept: (context: ExecutionContext, next: any) => next.handle(),
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
-
-    module = await Test.createTestingModule({
+    const module: TestingModule = await Test.createTestingModule({
       controllers: [ProductsController],
       providers: [
-        { provide: ProductsService, useValue: mockProductsService },
-        { provide: AuthService, useValue: mockAuthService },
-        { provide: SupabaseService, useValue: { client: null, admin: null } },
+        {
+          provide: ProductsService,
+          useValue: mockProductsService,
+        },
       ],
-    }).compile();
+    })
+      .overrideGuard(SupabaseAuthGuard)
+      .useValue(mockGuard)
+      .overrideGuard(AdminGuard)
+      .useValue(mockGuard)
+      .overrideInterceptor(PublicCacheControlInterceptor)
+      .useValue(mockInterceptor)
+      .compile();
 
     controller = module.get<ProductsController>(ProductsController);
+    service = module.get<ProductsService>(ProductsService);
   });
 
-  afterEach(async () => {
-    await module.close();
-  });
-
-  it('deberia estar definido', () => {
+  it('should be defined', () => {
     expect(controller).toBeDefined();
   });
 
-  // ─── findAllPaginated ────────────────────────────────────────────────────
-
-  describe('findAllPaginated()', () => {
-    it('deberia devolver productos paginados', async () => {
-      mockProductsService.findAllPaginated.mockResolvedValue({
+  describe('findAllPaginated', () => {
+    it('should return paginated products', async () => {
+      const mockResult = {
         data: [mockProduct],
-        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
-      });
-
-      const mockReq = { cookies: {}, headers: {} } as unknown;
-      const result = await controller.findAllPaginated({ page: 1, limit: 20 }, mockReq);
-
-      expect(result.data).toHaveLength(1);
-      expect(result.meta.total).toBe(1);
-      expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith(
-        { page: 1, limit: 20 },
-        { bypassCache: false },
-      );
-    });
-
-    it('deberia manejar filtros de categoria y busqueda', async () => {
-      mockProductsService.findAllPaginated.mockResolvedValue({
-        data: [],
-        meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
-      });
-
-      const mockReq = { cookies: {}, headers: {} } as unknown;
-      await controller.findAllPaginated(
-        { page: 1, limit: 10, category: 'tazas', search: 'personalizada' },
-        mockReq,
-      );
-
-      expect(mockProductsService.findAllPaginated).toHaveBeenCalledWith(
-        { page: 1, limit: 10, category: 'tazas', search: 'personalizada' },
-        { bypassCache: false },
-      );
-    });
-  });
-
-  // ─── findOne ─────────────────────────────────────────────────────────────
-
-  describe('findOne()', () => {
-    it('deberia devolver un producto por ID', async () => {
-      mockProductsService.findOne.mockResolvedValue(mockProduct);
-
-      const result = await controller.findOne('1');
-
-      expect(result).toBeDefined();
-      expect(result.id).toBe('1');
-      expect(result.name).toBe('Taza Personalizada');
-    });
-  });
-
-  // ─── findBySlug ──────────────────────────────────────────────────────────
-
-  describe('findBySlug()', () => {
-    it('deberia devolver un producto por slug', async () => {
-      mockProductsService.findBySlug.mockResolvedValue(mockProduct);
-
-      const result = await controller.findBySlug('taza-personalizada');
-
-      expect(result.slug).toBe('taza-personalizada');
-      expect(mockProductsService.findBySlug).toHaveBeenCalledWith('taza-personalizada');
-    });
-  });
-
-  // ─── create ──────────────────────────────────────────────────────────────
-
-  describe('create()', () => {
-    it('deberia crear un producto y devolver mensaje de exito', async () => {
-      const newProduct = {
-        ...mockProduct,
-        id: '2',
-        name: 'Camiseta Custom',
-        slug: 'camiseta-custom',
+        meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
       };
-      mockProductsService.create.mockResolvedValue(newProduct);
+      mockProductsService.findAllPaginated.mockResolvedValue(mockResult);
 
-      const result = await controller.create({
-        name: 'Camiseta Custom',
-        price: 25,
-      } as unknown as CreateProductDto);
+      const result = await controller.findAllPaginated({}, { cookies: {}, headers: {} } as any);
 
+      expect(service.findAllPaginated).toHaveBeenCalledWith({}, { bypassCache: false });
+      expect(result.data).toBeDefined();
+      expect(result.data[0].id).toBe(mockProduct.id);
+    });
+
+    it('should bypass cache if authenticated via session cookie', async () => {
+      mockProductsService.findAllPaginated.mockResolvedValue({ data: [], meta: {} });
+      await controller.findAllPaginated({}, {
+        cookies: { marta_session: 'token' },
+        headers: {},
+      } as any);
+      expect(service.findAllPaginated).toHaveBeenCalledWith({}, { bypassCache: true });
+    });
+
+    it('should bypass cache if authenticated via auth header', async () => {
+      mockProductsService.findAllPaginated.mockResolvedValue({ data: [], meta: {} });
+      await controller.findAllPaginated({}, {
+        cookies: {},
+        headers: { authorization: 'Bearer token' },
+      } as any);
+      expect(service.findAllPaginated).toHaveBeenCalledWith({}, { bypassCache: true });
+    });
+  });
+
+  describe('getBestsellers', () => {
+    it('should return bestsellers with default limit', async () => {
+      mockProductsService.getBestsellers.mockResolvedValue([mockProduct]);
+      const result = await controller.getBestsellers();
+      expect(service.getBestsellers).toHaveBeenCalledWith(6);
+      expect(result.length).toBe(1);
+    });
+
+    it('should return bestsellers with custom limit', async () => {
+      mockProductsService.getBestsellers.mockResolvedValue([mockProduct]);
+      await controller.getBestsellers('10');
+      expect(service.getBestsellers).toHaveBeenCalledWith(10);
+    });
+  });
+
+  describe('findOne', () => {
+    it('should return a single product', async () => {
+      mockProductsService.findOne.mockResolvedValue(mockProduct);
+      const result = await controller.findOne('uuid-1');
+      expect(service.findOne).toHaveBeenCalledWith('uuid-1');
+      expect(result.id).toBe(mockProduct.id);
+    });
+  });
+
+  describe('findBySlug', () => {
+    it('should return a product by slug', async () => {
+      mockProductsService.findBySlug.mockResolvedValue(mockProduct);
+      const result = await controller.findBySlug('test-product');
+      expect(service.findBySlug).toHaveBeenCalledWith('test-product');
+      expect(result.slug).toBe(mockProduct.slug);
+    });
+  });
+
+  describe('create', () => {
+    it('should create a product', async () => {
+      const dto = { name: 'New' } as any;
+      mockProductsService.create.mockResolvedValue({ ...mockProduct, ...dto });
+      const result = await controller.create(dto);
+      expect(service.create).toHaveBeenCalledWith(dto);
       expect(result.message).toBe('Producto creado correctamente');
-      expect(result.name).toBe('Camiseta Custom');
     });
   });
 
-  // ─── update ──────────────────────────────────────────────────────────────
-
-  describe('update()', () => {
-    it('deberia actualizar un producto via PUT', async () => {
-      const updated = { ...mockProduct, price: 20 };
-      mockProductsService.update.mockResolvedValue(updated);
-
-      const result = await controller.update('1', {
-        price: 20,
-      } as unknown as UpdateProductDto);
-
+  describe('update', () => {
+    it('should update a product (PUT)', async () => {
+      const dto = { name: 'Updated' } as any;
+      mockProductsService.update.mockResolvedValue({ ...mockProduct, ...dto });
+      const result = await controller.update('uuid-1', dto);
+      expect(service.update).toHaveBeenCalledWith('uuid-1', dto);
       expect(result.message).toBe('Producto actualizado');
-      expect(mockProductsService.update).toHaveBeenCalledWith('1', {
-        price: 20,
-      });
     });
-  });
 
-  // ─── partialUpdate ──────────────────────────────────────────────────────
-
-  describe('partialUpdate()', () => {
-    it('deberia actualizar un producto via PATCH', async () => {
-      const updated = { ...mockProduct, stock: 50 };
-      mockProductsService.update.mockResolvedValue(updated);
-
-      const result = await controller.partialUpdate('1', {
-        stock: 50,
-      } as unknown as UpdateProductDto);
-
+    it('should update a product (PATCH)', async () => {
+      const dto = { name: 'Updated Patch' } as any;
+      mockProductsService.update.mockResolvedValue({ ...mockProduct, ...dto });
+      const result = await controller.partialUpdate('uuid-1', dto);
+      expect(service.update).toHaveBeenCalledWith('uuid-1', dto);
       expect(result.message).toBe('Producto actualizado');
     });
   });
 
-  // ─── remove ──────────────────────────────────────────────────────────────
+  describe('setBestseller', () => {
+    it('should mark as bestseller', async () => {
+      mockProductsService.setBestseller.mockResolvedValue({ ...mockProduct, is_bestseller: true });
+      const result = await controller.setBestseller('uuid-1', true);
+      expect(service.setBestseller).toHaveBeenCalledWith('uuid-1', true);
+      expect(result.message).toBe('Producto marcado como bestseller');
+    });
 
-  describe('remove()', () => {
-    it('deberia eliminar un producto y devolver mensaje', async () => {
+    it('should unmark as bestseller', async () => {
+      mockProductsService.setBestseller.mockResolvedValue({ ...mockProduct, is_bestseller: false });
+      const result = await controller.setBestseller('uuid-1', false);
+      expect(service.setBestseller).toHaveBeenCalledWith('uuid-1', false);
+      expect(result.message).toBe('Producto desmarcado como bestseller');
+    });
+  });
+
+  describe('remove', () => {
+    it('should delete a product', async () => {
       mockProductsService.remove.mockResolvedValue(undefined);
-
-      const result = await controller.remove('1');
-
+      const result = await controller.remove('uuid-1');
+      expect(service.remove).toHaveBeenCalledWith('uuid-1');
       expect(result.message).toBe('Producto eliminado');
-      expect(mockProductsService.remove).toHaveBeenCalledWith('1');
     });
   });
 });

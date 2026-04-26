@@ -35,5 +35,21 @@ else
   echo "    See templates in adrii-docs/templates/lint-staged.config.js"
 fi
 
+
+# Gate 3: gga AI review (Fase 5 Claude-Infra)
+# Reference: ~/.claude/rules/guardian-angel-pre-commit.md
+# Graceful degradation: skips if gga not installed or AGENTS.md absent.
+echo "[pre-commit] Gate 3/3: gga AI review"
+if command -v gga >/dev/null 2>&1 && [ -f AGENTS.md ]; then
+  if gga run; then
+    echo "  ✓ gga review passed"
+  else
+    echo "  ✗ gga review FAILED — address findings before committing"
+    exit 1
+  fi
+else
+  echo "  ⊘ gga skipped (not installed or AGENTS.md missing — graceful degradation)"
+fi
+
 echo "[pre-commit] ALL GATES PASSED"
 exit 0

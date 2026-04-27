@@ -1,0 +1,22 @@
+# Canonical .trivyignore template
+# Source of truth: adrii-docs/templates/.trivyignore
+# Rollout via ~/.claude/scripts/rollout-all.sh --only trivyignore (futuro)
+
+# === Audit logs (false positives — secrets masked in own audit reports) ===
+.audit-report/
+
+# === Test fixtures with intentional sample secrets ===
+**/__fixtures__/**
+**/test-fixtures/**
+
+# === Build outputs ===
+dist/
+build/
+.next/
+.angular/cache/
+coverage/
+
+# === Lock files (deps managed elsewhere) ===
+package-lock.json
+pnpm-lock.yaml
+yarn.lock

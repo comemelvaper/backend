@@ -9,7 +9,8 @@
     "node": ">=24.13.1"
   },
   "scripts": {
-    "build": "nest build",
+    "build": "npm run typecheck && nest build",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "node dist/main",
     "start:dev": "nest start --watch",

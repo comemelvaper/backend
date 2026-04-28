@@ -1,6 +1,7 @@
-import { ExceptionFilter, Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { ExceptionFilter, Catch, HttpException, HttpStatus } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 interface HttpExceptionResponse {
   message?: string | string[];
@@ -15,7 +16,10 @@ interface HttpExceptionResponse {
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
-  private readonly logger = new Logger('HttpError');
+  constructor(
+    @InjectPinoLogger(AllExceptionsFilter.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -32,8 +36,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // 4xx → DEBUG (expected client errors — 401 on /auth/session is normal for anonymous users)
     if (status >= 500) {
       this.logger.error(
-        `[${request.method}] ${request.url} ${status} — ${JSON.stringify(rawResponse)}`,
-        exception instanceof Error ? exception.stack : String(exception),
+        {
+          method: request.method,
+          url: request.url,
+          status,
+          response: rawResponse,
+          stack: exception instanceof Error ? exception.stack : String(exception),
+        },
+        `[${request.method}] ${request.url} ${status}`,
       );
     } else {
       this.logger.debug(`[${request.method}] ${request.url} ${status}`);
@@ -72,7 +82,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (err.message.includes('violates foreign key constraint')) {
         if (err.message.includes('fk_products_category')) {
           if (err.message.includes('update or delete on table'))
-            return 'No se puede eliminar esta categoría porque tiene productos asociados. Reasigná o eliminá los productos primero.';
+            return 'No se puede eliminar esta categoría porque tiene productos asociados. Reasigna o elimina los productos primero.';
           return 'La categoría especificada no existe.';
         }
         if (err.message.includes('product_id')) return 'El producto referenciado no existe.';
@@ -81,7 +91,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
       if (err.message.includes('duplicate key value violates unique constraint')) {
         if (err.message.includes('slug'))
-          return 'Ya existe un producto con un nombre similar. Usá un nombre diferente.';
+          return 'Ya existe un producto con un nombre similar. Usa un nombre diferente.';
         if (err.message.includes('email')) return 'Este correo electrónico ya está registrado.';
         if (err.message.includes('code')) return 'Ya existe un cupón con ese código.';
         return 'Ya existe un registro con estos datos.';
@@ -92,11 +102,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
 
       if (err.message.includes('read-only transaction')) {
-        return 'El sistema está en modo lectura temporalmente. Intentá de nuevo en unos minutos.';
+        return 'El sistema está en modo lectura temporalmente. Inténtalo de nuevo en unos minutos.';
       }
 
       if (err.message.includes('check constraint')) {
-        return 'Los datos no cumplen las validaciones requeridas. Revisá el formulario.';
+        return 'Los datos no cumplen las validaciones requeridas. Revisa el formulario.';
       }
 
       if (
@@ -114,13 +124,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         err.message.includes('column ')
       ) {
         this.logger.error(`Suppressed raw DB error: ${err.message}`);
-        return 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.';
+        return 'Ocurrió un error inesperado. Inténtalo de nuevo o contáctanos por WhatsApp.';
       }
     }
 
     // For 500 errors, never return raw technical messages
     if (status === HttpStatus.INTERNAL_SERVER_ERROR && this.looksInternal(msg)) {
-      return 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.';
+      return 'Ocurrió un error inesperado. Inténtalo de nuevo o contáctanos por WhatsApp.';
     }
 
     return msg;
@@ -144,19 +154,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
   /** User-friendly fallback messages by HTTP status */
   private getStatusFallback(status: number): string {
     const fallbacks: Record<number, string> = {
-      400: 'Los datos enviados no son válidos. Revisá el formulario e intentá de nuevo.',
-      401: 'Tu sesión expiró. Iniciá sesión de nuevo.',
-      403: 'No tenés permiso para realizar esta acción.',
+      400: 'Los datos enviados no son válidos. Revisa el formulario e inténtalo de nuevo.',
+      401: 'Tu sesión expiró. Inicia sesión de nuevo.',
+      403: 'No tienes permiso para realizar esta acción.',
       404: 'El recurso solicitado no fue encontrado.',
       409: 'Ya existe un registro con estos datos.',
       413: 'El archivo es demasiado grande. Máximo 5MB.',
-      422: 'Los datos enviados no son válidos. Revisá el formulario e intentá de nuevo.',
-      429: 'Demasiados intentos. Esperá unos minutos antes de volver a intentar.',
-      500: 'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.',
+      422: 'Los datos enviados no son válidos. Revisa el formulario e inténtalo de nuevo.',
+      429: 'Demasiados intentos. Espera unos minutos antes de volver a intentarlo.',
+      500: 'Ocurrió un error inesperado. Inténtalo de nuevo o contáctanos por WhatsApp.',
     };
     return (
       fallbacks[status] ||
-      'Ocurrió un error inesperado. Intentá de nuevo o contactanos por WhatsApp.'
+      'Ocurrió un error inesperado. Inténtalo de nuevo o contáctanos por WhatsApp.'
     );
   }
 

@@ -3,7 +3,6 @@ import { ValidationPipe, Logger } from '@nestjs/common';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
 import { SanitizePipe } from './common/pipes/sanitize.pipe';
@@ -107,8 +106,7 @@ async function bootstrap(): Promise<void> {
       transform: true,
     }),
   );
-  // Global ErrorHandler via AllExceptionsFilter
-  app.useGlobalFilters(new AllExceptionsFilter());
+  // Global ErrorHandler via AllExceptionsFilter (registered as APP_FILTER in AppModule)
   app.useGlobalInterceptors(new TransformInterceptor(), new TimeoutInterceptor());
 
   // 5. Documentación Interactiva (Swagger)

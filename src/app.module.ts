@@ -5,7 +5,7 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CacheModule } from '@nestjs/cache-manager';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { SupabaseModule } from './common/supabase/supabase.module';
@@ -39,6 +39,7 @@ import { PagesModule } from './modules/pages/pages.module';
 import { CostProductsModule } from './modules/cost-products/cost-products.module';
 import { AdminNotesModule } from './modules/admin-notes/admin-notes.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { PerformanceInterceptor } from './common/interceptors/performance.interceptor';
 import { ImageUrlTransformInterceptor } from './common/interceptors/image-url-transform.interceptor';
 import { CacheInvalidationListener } from './common/listeners/cache-invalidation.listener';
@@ -164,6 +165,7 @@ import { LoggerModule } from 'nestjs-pino';
     AppService,
     CacheInvalidationListener,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: PerformanceInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ImageUrlTransformInterceptor },
   ],

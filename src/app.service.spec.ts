@@ -9,10 +9,10 @@ describe('AppService', () => {
       providers: [AppService],
     }).compile();
 
-    // service = module.get<AppService>(AppService);
+    service = module.get<AppService>(AppService);
   });
 
-  it.skip('should be defined', () => {
-    // expect(service).toBeDefined();
+  it('should be defined', () => {
+    expect(service).toBeDefined();
   });
 });

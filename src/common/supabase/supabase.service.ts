@@ -1,14 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 @Injectable()
 export class SupabaseService {
-  private readonly logger = new Logger(SupabaseService.name);
   private readonly clientInstance: SupabaseClient;
   private readonly adminClientInstance: SupabaseClient;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    @InjectPinoLogger(SupabaseService.name)
+    private readonly logger: PinoLogger,
+    private readonly configService: ConfigService,
+  ) {
     const url = this.configService.get<string>('SUPABASE_URL', '');
     // Prefer SUPABASE_ANON_KEY (new canonical name). Fallback to SUPABASE_KEY for
     // backward compatibility with existing Railway/Vercel env vars until migration completes.
@@ -37,7 +41,7 @@ export class SupabaseService {
     );
 
     if (url && anonKey && serviceRoleKey) {
-      this.logger.log('Supabase clients initialized (anon + service_role)');
+      this.logger.info('Supabase clients initialized (anon + service_role)');
     }
   }
 

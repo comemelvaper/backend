@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import Anthropic from '@anthropic-ai/sdk';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -17,10 +18,11 @@ const MAX_TOOL_ROUNDS = 5;
 
 @Injectable()
 export class AiAgentService {
-  private readonly logger = new Logger(AiAgentService.name);
   private anthropic: Anthropic | null = null;
 
   constructor(
+    @InjectPinoLogger(AiAgentService.name)
+    private readonly logger: PinoLogger,
     private readonly configService: ConfigService,
     private readonly supabase: SupabaseService,
     private readonly notifications: NotificationsService,
@@ -82,7 +84,7 @@ export class AiAgentService {
       const suggestions = this.promptBuilder.generateSuggestions(assistantText, query);
       return { answer: assistantText, suggestions };
     } catch (error) {
-      this.logger.error('Anthropic error:', error);
+      this.logger.error({ err: error }, 'Anthropic error');
 
       this.notifications
         .sendAdminNotification(

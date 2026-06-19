@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import Anthropic from '@anthropic-ai/sdk';
 import Decimal from 'decimal.js';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -342,9 +343,9 @@ const CHATBOT_TOOLS: Anthropic.Tool[] = [
 
 @Injectable()
 export class AiToolsService {
-  private readonly logger = new Logger(AiToolsService.name);
-
   constructor(
+    @InjectPinoLogger(AiToolsService.name)
+    private readonly logger: PinoLogger,
     private readonly supabase: SupabaseService,
     private readonly notifications: NotificationsService,
   ) {}
@@ -396,7 +397,7 @@ export class AiToolsService {
           return JSON.stringify({ error: `Herramienta desconocida: ${name}` });
       }
     } catch (error) {
-      this.logger.error(`Tool ${name} failed:`, error);
+      this.logger.error({ err: error }, `Tool ${name} failed`);
       return JSON.stringify({
         error: `Error al ejecutar ${name}: ${error instanceof Error ? error.message : 'Desconocido'}`,
       });

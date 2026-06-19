@@ -1,4 +1,5 @@
-import { Injectable, InternalServerErrorException, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, OnModuleInit } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 
@@ -11,16 +12,19 @@ const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 @Injectable()
 export class SiteConfigService implements OnModuleInit {
-  private readonly logger = new Logger(SiteConfigService.name);
   private cache = new Map<string, CacheEntry>();
   private allConfigCache: { data: DbSiteConfig[]; cachedAt: number } | null = null;
 
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(SiteConfigService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabase: SupabaseService,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     try {
       await this.getAllConfig();
-      this.logger.log('SiteConfig cache pre-warmed on startup');
+      this.logger.info('SiteConfig cache pre-warmed on startup');
     } catch {
       this.logger.warn('SiteConfig pre-warm failed — will load on demand');
     }

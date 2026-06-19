@@ -7,9 +7,9 @@ import {
   Param,
   UseGuards,
   UseInterceptors,
-  Logger,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
 import { NoCacheCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
@@ -21,9 +21,11 @@ import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 @UseGuards(SupabaseAuthGuard, AdminGuard)
 @UseInterceptors(NoCacheCacheControlInterceptor, AuditInterceptor)
 export class AdminSiteConfigController {
-  private readonly logger = new Logger(AdminSiteConfigController.name);
-
-  constructor(private readonly siteConfigService: SiteConfigService) {}
+  constructor(
+    @InjectPinoLogger(AdminSiteConfigController.name)
+    private readonly logger: PinoLogger,
+    private readonly siteConfigService: SiteConfigService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -72,7 +74,7 @@ export class AdminSiteConfigController {
     @Param('key') key: string,
     @Body('value') value: string,
   ): Promise<DbSiteConfig & { message: string }> {
-    this.logger.log(`Admin upsert site-config: key=${key}`);
+    this.logger.info(`Admin upsert site-config: key=${key}`);
     const config = await this.siteConfigService.setConfig(key, value);
     return { ...config, message: 'Configuración guardada correctamente' };
   }
@@ -81,7 +83,7 @@ export class AdminSiteConfigController {
   @ApiOperation({ summary: 'Eliminar una configuración del sitio (admin)' })
   @ApiResponse({ status: 200, description: 'Configuración eliminada' })
   async remove(@Param('key') key: string): Promise<{ message: string }> {
-    this.logger.log(`Admin delete site-config: key=${key}`);
+    this.logger.info(`Admin delete site-config: key=${key}`);
     await this.siteConfigService.deleteConfig(key);
     return { message: 'Configuración eliminada' };
   }

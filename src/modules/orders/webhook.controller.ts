@@ -1,7 +1,8 @@
-import { Controller, Post, Req, Logger } from '@nestjs/common';
+import { Controller, Post, Req } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiExcludeEndpoint } from '@nestjs/swagger';
 import type { Request } from 'express';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import Stripe from 'stripe';
 import { OrdersService } from './orders.service';
 import { SupabaseService } from '../../common/supabase/supabase.service';
@@ -14,11 +15,12 @@ interface RawBodyRequest {
 @ApiTags('Webhook')
 @Controller('webhook')
 export class WebhookController {
-  private readonly logger = new Logger(WebhookController.name);
   private stripe: Stripe | null;
   private webhookSecret: string;
 
   constructor(
+    @InjectPinoLogger(WebhookController.name)
+    private readonly logger: PinoLogger,
     private readonly configService: ConfigService,
     private readonly ordersService: OrdersService,
     private readonly supabaseService: SupabaseService,
@@ -78,7 +80,7 @@ export class WebhookController {
       .maybeSingle();
 
     if (existingEvent) {
-      this.logger.log(`Webhook ${event.id} ya procesado, ignorando`);
+      this.logger.info(`Webhook ${event.id} ya procesado, ignorando`);
       return { received: true };
     }
 
@@ -99,10 +101,10 @@ export class WebhookController {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         if (paymentIntent.metadata?.type === 'budget') {
           await this.ordersService.handleBudgetPaymentSuccess(paymentIntent.id);
-          this.logger.log(`Budget payment succeeded (PI): ${paymentIntent.id}`);
+          this.logger.info(`Budget payment succeeded (PI): ${paymentIntent.id}`);
         } else {
           await this.ordersService.handlePaymentSuccess(paymentIntent.id);
-          this.logger.log(`Order payment succeeded: ${paymentIntent.id}`);
+          this.logger.info(`Order payment succeeded: ${paymentIntent.id}`);
         }
         break;
       }
@@ -110,7 +112,7 @@ export class WebhookController {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.type === 'budget' && session.metadata.budgetId) {
           await this.ordersService.handleBudgetCheckoutSuccess(session.metadata.budgetId);
-          this.logger.log(`Budget checkout completed: ${session.metadata.budgetId}`);
+          this.logger.info(`Budget checkout completed: ${session.metadata.budgetId}`);
         }
         break;
       }
@@ -121,7 +123,7 @@ export class WebhookController {
         break;
       }
       default:
-        this.logger.log(`Unhandled event type: ${event.type}`);
+        this.logger.info(`Unhandled event type: ${event.type}`);
     }
 
     return { received: true };

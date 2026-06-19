@@ -1,14 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import Stripe from 'stripe';
 import Decimal from 'decimal.js';
 
 @Injectable()
 export class BudgetsStripeService {
-  private readonly logger = new Logger(BudgetsStripeService.name);
   public readonly stripe: Stripe | null;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    @InjectPinoLogger(BudgetsStripeService.name)
+    private readonly logger: PinoLogger,
+    private readonly configService: ConfigService,
+  ) {
     const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY');
     this.stripe = stripeKey
       ? new Stripe(stripeKey, {
@@ -52,7 +56,7 @@ export class BudgetsStripeService {
         locale: 'es',
       });
 
-      this.logger.log(`Stripe Checkout Session created for budget ${proposalId}: ${session.id}`);
+      this.logger.info(`Stripe Checkout Session created for budget ${proposalId}: ${session.id}`);
       return session.url;
     } catch (err) {
       this.logger.error(

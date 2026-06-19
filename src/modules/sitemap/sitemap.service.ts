@@ -1,4 +1,5 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 const BASE_URL = 'https://www.martasubliarte.com';
@@ -29,9 +30,11 @@ interface BlogPostRow {
 
 @Injectable()
 export class SitemapService {
-  private readonly logger = new Logger(SitemapService.name);
-
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(SitemapService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   async generate(): Promise<string> {
     const today = new Date().toISOString().split('T')[0];

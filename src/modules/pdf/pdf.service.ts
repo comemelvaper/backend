@@ -1,4 +1,5 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import PDFDocument from 'pdfkit';
 import Decimal from 'decimal.js';
 import {
@@ -77,9 +78,11 @@ const BUSINESS_PHONE = '+34 676 791 445';
 
 @Injectable()
 export class PdfService {
-  private readonly logger = new Logger(PdfService.name);
-
-  constructor(private readonly browserPool: PuppeteerBrowserPoolService) {}
+  constructor(
+    @InjectPinoLogger(PdfService.name)
+    private readonly logger: PinoLogger,
+    private readonly browserPool: PuppeteerBrowserPoolService,
+  ) {}
 
   // ────────────────────────────────────────────────────────
   //  SHARED LAYOUT HELPERS
@@ -304,7 +307,7 @@ export class PdfService {
   // ────────────────────────────────────────────────────────
 
   async generateBudgetRequestPdf(data: BudgetRequestData): Promise<Buffer> {
-    this.logger.log(`Generating budget request PDF for ref: ${data.referenceNumber}`);
+    this.logger.info(`Generating budget request PDF for ref: ${data.referenceNumber}`);
     const doc = new PDFDocument({ size: 'A4', margin: 50 });
 
     this.addHeader(doc);
@@ -375,7 +378,7 @@ export class PdfService {
   // ────────────────────────────────────────────────────────
 
   async generateBudgetResponsePdf(data: BudgetResponseData): Promise<Buffer> {
-    this.logger.log(`Generating budget response PDF for ref: ${data.referenceNumber}`);
+    this.logger.info(`Generating budget response PDF for ref: ${data.referenceNumber}`);
     const doc = new PDFDocument({ size: 'A4', margin: 50 });
 
     this.addHeader(doc);
@@ -516,7 +519,7 @@ export class PdfService {
   // ────────────────────────────────────────────────────────
 
   async generateOrderSummaryPdf(data: OrderSummaryData): Promise<Buffer> {
-    this.logger.log(`Generating order summary PDF for order: ${data.orderNumber}`);
+    this.logger.info(`Generating order summary PDF for order: ${data.orderNumber}`);
     const doc = new PDFDocument({ size: 'A4', margin: 50 });
 
     this.addHeader(doc);
@@ -668,7 +671,7 @@ export class PdfService {
    * Con `networkidle2` + 15s basta incluso si la red está lenta.
    */
   async generateBudgetPreviewPdf(data: BudgetPreviewData): Promise<Buffer> {
-    this.logger.log(`Generating budget preview PDF (${data.items.length} items)`);
+    this.logger.info(`Generating budget preview PDF (${data.items.length} items)`);
     const html = renderBudgetPreviewHtml(data);
 
     const page = await this.browserPool.acquirePage();

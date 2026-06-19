@@ -2,9 +2,9 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
-  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import * as crypto from 'crypto';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import * as QRCode from 'qrcode';
@@ -46,9 +46,9 @@ interface Verify2FASuccess {
  */
 @Injectable()
 export class Auth2FAService {
-  private readonly logger = new Logger(Auth2FAService.name);
-
   constructor(
+    @InjectPinoLogger(Auth2FAService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly sessionStore: SessionStoreService,
   ) {}
@@ -120,7 +120,7 @@ export class Auth2FAService {
       );
     }
 
-    this.logger.log(`enable2FA: previous sessions invalidated for user ${userId}`);
+    this.logger.info(`enable2FA: previous sessions invalidated for user ${userId}`);
 
     return {
       backupCodes,

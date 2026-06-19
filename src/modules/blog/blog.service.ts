@@ -3,8 +3,8 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbBlogPost } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
@@ -16,10 +16,13 @@ interface CacheEntry<T> {
 
 @Injectable()
 export class BlogService {
-  private readonly logger = new Logger(BlogService.name);
   private readonly cache = new Map<string, CacheEntry<unknown>>();
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(BlogService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   private readonly SELECT_FIELDS =
     'id, title, slug, excerpt, content, cover_image_url, author_id, published, published_at, tags, created_at, updated_at';

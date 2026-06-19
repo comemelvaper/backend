@@ -3,10 +3,10 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -38,7 +38,6 @@ interface OrderItemWithDetails {
 
 @Injectable()
 export class OrdersService {
-  private readonly logger = new Logger(OrdersService.name);
   private stripe: Stripe | null;
 
   private readonly VALID_TRANSITIONS: Record<string, string[]> = {
@@ -49,6 +48,8 @@ export class OrdersService {
   };
 
   constructor(
+    @InjectPinoLogger(OrdersService.name)
+    private readonly logger: PinoLogger,
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
     private readonly auditService: AuditService,
@@ -110,7 +111,7 @@ export class OrdersService {
 
       return paymentIntent.client_secret as string;
     } catch (error) {
-      this.logger.error('Stripe Error:', error instanceof Error ? error.message : 'Unknown');
+      this.logger.error({ err: error }, 'Stripe Error');
       throw new InternalServerErrorException('Error al procesar la pasarela de pago');
     }
   }
@@ -135,7 +136,7 @@ export class OrdersService {
       .maybeSingle();
 
     if (existingOrder) {
-      this.logger.log(
+      this.logger.info(
         `Idempotent order request: returning existing order id=${existingOrder.id} for key=${idempotencyKey}`,
       );
       return sanitizeOrder(existingOrder as DbOrder);
@@ -277,7 +278,7 @@ export class OrdersService {
       ),
     );
 
-    this.logger.log(
+    this.logger.info(
       `Order created: id=${(order as DbOrder).id}, amount=${totalAmount} EUR, items=${dto.items.length}`,
     );
 
@@ -330,7 +331,7 @@ export class OrdersService {
 
     // Idempotency: don't update if already paid or further
     if (order.status !== 'pending') {
-      this.logger.log(`Order ${order.id} already in status: ${order.status}, skipping`);
+      this.logger.info(`Order ${order.id} already in status: ${order.status}, skipping`);
       return;
     }
 
@@ -344,7 +345,7 @@ export class OrdersService {
       return;
     }
 
-    this.logger.log(`Payment succeeded: orderId=${order.id}, amount=${order.total_amount} EUR`);
+    this.logger.info(`Payment succeeded: orderId=${order.id}, amount=${order.total_amount} EUR`);
 
     // Send order confirmation email
     const { data: items } = await client
@@ -481,7 +482,7 @@ export class OrdersService {
     }
 
     if (budget.status !== 'accepted') {
-      this.logger.log(`Budget ${budget.id} already in status: ${budget.status}, skipping`);
+      this.logger.info(`Budget ${budget.id} already in status: ${budget.status}, skipping`);
       return;
     }
 
@@ -495,7 +496,7 @@ export class OrdersService {
       return;
     }
 
-    this.logger.log(`Budget payment succeeded: budgetId=${budget.id} → in_progress`);
+    this.logger.info(`Budget payment succeeded: budgetId=${budget.id} → in_progress`);
   }
 
   /**
@@ -517,13 +518,13 @@ export class OrdersService {
     }
 
     if (budget.status !== 'accepted') {
-      this.logger.log(`Budget ${budget.id} already in status: ${budget.status}, skipping`);
+      this.logger.info(`Budget ${budget.id} already in status: ${budget.status}, skipping`);
       return;
     }
 
     await client.from('design_proposals').update({ status: 'in_progress' }).eq('id', budget.id);
 
-    this.logger.log(`Budget checkout paid: budgetId=${budget.id} → in_progress`);
+    this.logger.info(`Budget checkout paid: budgetId=${budget.id} → in_progress`);
   }
 
   async findByUserIdPaginated(

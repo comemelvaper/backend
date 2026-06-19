@@ -1,9 +1,5 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
 import { DbDesignProposal } from '../../../common/interfaces/database.interfaces';
 import { Messages } from '../../../common/constants/messages';
@@ -21,9 +17,11 @@ export interface ProposalWithProfile extends DbDesignProposal {
 
 @Injectable()
 export class BudgetsRepository {
-  private readonly logger = new Logger(BudgetsRepository.name);
-
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(BudgetsRepository.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   async findByIdWithProfile(id: string, userId?: string): Promise<ProposalWithProfile> {
     const client = this.supabaseService.getAdminClient();

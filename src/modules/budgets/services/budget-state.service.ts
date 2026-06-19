@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { BudgetsRepository, ProposalWithProfile } from '../repositories/budgets.repository';
 import { BudgetEmailLogRepository } from '../repositories/budget-email-log.repository';
 import { BudgetResponseTokenService } from './budget-response-token.service';
@@ -73,9 +74,9 @@ export interface TransitionResult {
 
 @Injectable()
 export class BudgetStateService {
-  private readonly logger = new Logger(BudgetStateService.name);
-
   constructor(
+    @InjectPinoLogger(BudgetStateService.name)
+    private readonly logger: PinoLogger,
     private readonly repository: BudgetsRepository,
     private readonly emailLogRepository: BudgetEmailLogRepository,
     private readonly tokenService: BudgetResponseTokenService,
@@ -116,7 +117,7 @@ export class BudgetStateService {
     const sendEmails = options.sendEmails !== false;
 
     if (from === to) {
-      this.logger.log(`Budget ${budgetId} ya está en estado ${to}, skipping transition`);
+      this.logger.info(`Budget ${budgetId} ya está en estado ${to}, skipping transition`);
       return { budget: proposal as DbDesignProposal };
     }
 

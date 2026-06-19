@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { ChatSession, ConversationMessage } from './ai-tools.service';
@@ -9,9 +10,9 @@ const CLEANUP_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 
 @Injectable()
 export class AiSessionService {
-  private readonly logger = new Logger(AiSessionService.name);
-
   constructor(
+    @InjectPinoLogger(AiSessionService.name)
+    private readonly logger: PinoLogger,
     private readonly supabase: SupabaseService,
     private readonly notifications: NotificationsService,
   ) {
@@ -133,7 +134,7 @@ export class AiSessionService {
 
     const cleaned = (data as Array<{ id: string }>)?.length ?? 0;
     if (cleaned > 0) {
-      this.logger.log(`Cleaned up ${cleaned} expired chat sessions from DB`);
+      this.logger.info(`Cleaned up ${cleaned} expired chat sessions from DB`);
     }
   }
 

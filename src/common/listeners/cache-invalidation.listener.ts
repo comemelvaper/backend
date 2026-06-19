@@ -1,6 +1,7 @@
-import { Injectable, Inject, Logger } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Cache } from 'cache-manager';
 
 interface MutationPayload {
@@ -19,13 +20,15 @@ interface MutationPayload {
  */
 @Injectable()
 export class CacheInvalidationListener {
-  private readonly logger = new Logger(CacheInvalidationListener.name);
-
-  constructor(@Inject(CACHE_MANAGER) private readonly cacheManager: Cache) {}
+  constructor(
+    @InjectPinoLogger(CacheInvalidationListener.name)
+    private readonly logger: PinoLogger,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+  ) {}
 
   @OnEvent('products.mutated')
   async handleProductMutated(payload: MutationPayload): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `Cache invalidation triggered by products.mutated — action: ${payload.action}, id: ${payload.id}`,
     );
     await this.cacheManager.clear();
@@ -33,7 +36,7 @@ export class CacheInvalidationListener {
 
   @OnEvent('portfolio.mutated')
   async handlePortfolioMutated(payload: MutationPayload): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `Cache invalidation triggered by portfolio.mutated — action: ${payload.action}, id: ${payload.id}`,
     );
     await this.cacheManager.clear();

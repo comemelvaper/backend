@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SiteConfigService } from '../site-config/site-config.service';
 import { CategoriesService } from '../categories/categories.service';
 import { ProductsService } from '../products/products.service';
@@ -6,16 +7,16 @@ import { HomePageDto } from './dto/home-page.dto';
 
 @Injectable()
 export class PagesService {
-  private readonly logger = new Logger(PagesService.name);
-
   constructor(
+    @InjectPinoLogger(PagesService.name)
+    private readonly logger: PinoLogger,
     private readonly siteConfigService: SiteConfigService,
     private readonly categoriesService: CategoriesService,
     private readonly productsService: ProductsService,
   ) {}
 
   async getHomePageData(): Promise<HomePageDto> {
-    this.logger.log('Fetching consolidated home page data');
+    this.logger.info('Fetching consolidated home page data');
     try {
       const [configs, categories, featured, bestsellers] = await Promise.all([
         this.siteConfigService.getAllConfig(),

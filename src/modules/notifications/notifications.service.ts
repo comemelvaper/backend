@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EmailQueueService } from './email-queue.service';
 import { EmailTemplates } from './email-templates';
 // import { AiAgentService } from '../ai-agent/ai-agent.service';
@@ -8,10 +9,11 @@ import type { DbCoupon } from '../../common/interfaces/database.interfaces';
 
 @Injectable()
 export class NotificationsService {
-  private readonly logger = new Logger(NotificationsService.name);
   private readonly adminEmails: string[];
 
   constructor(
+    @InjectPinoLogger(NotificationsService.name)
+    private readonly logger: PinoLogger,
     private readonly emailQueue: EmailQueueService,
     // private readonly aiAgent: AiAgentService,
     private readonly siteConfig: SiteConfigService,
@@ -48,19 +50,19 @@ export class NotificationsService {
   }
 
   async sendWelcomeRegistration(email: string, name: string): Promise<void> {
-    this.logger.log(`Encolando email de bienvenida para: ${email}`);
+    this.logger.info(`Encolando email de bienvenida para: ${email}`);
     const { subject, html } = EmailTemplates.welcomeRegistration(name);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
   async sendVerificationEmail(email: string, name: string, link: string): Promise<void> {
-    this.logger.log(`Encolando email de verificación para: ${email}`);
+    this.logger.info(`Encolando email de verificación para: ${email}`);
     const { subject, html } = EmailTemplates.verificationEmail(name, link);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
   async sendBudgetRequested(email: string, clientName: string, budgetTitle: string): Promise<void> {
-    this.logger.log(`Encolando email de presupuesto solicitado para: ${email}`);
+    this.logger.info(`Encolando email de presupuesto solicitado para: ${email}`);
     const { subject, html } = EmailTemplates.budgetRequested(clientName, budgetTitle);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -71,7 +73,7 @@ export class NotificationsService {
     budgetTitle: string,
     pdfUrl?: string,
   ): Promise<void> {
-    this.logger.log(`Encolando email de confirmación de solicitud para: ${email}`);
+    this.logger.info(`Encolando email de confirmación de solicitud para: ${email}`);
     const { subject, html } = EmailTemplates.budgetRequestConfirmation(
       clientName,
       budgetTitle,
@@ -88,19 +90,19 @@ export class NotificationsService {
     }
     const { subject, html } = EmailTemplates.adminNewRequest(clientName, pdfUrl);
     for (const email of emails) {
-      this.logger.log(`Encolando aviso admin para nuevo presupuesto: ${email}`);
+      this.logger.info(`Encolando aviso admin para nuevo presupuesto: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
 
   async sendBudgetAccepted(email: string, name?: string, reference?: string): Promise<void> {
-    this.logger.log(`Encolando aviso de presupuesto aceptado para: ${email}`);
+    this.logger.info(`Encolando aviso de presupuesto aceptado para: ${email}`);
     const { subject, html } = EmailTemplates.budgetAccepted(name, reference);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
   async sendBudgetRejected(email: string, name?: string, reference?: string): Promise<void> {
-    this.logger.log(`Encolando aviso de presupuesto rechazado para: ${email}`);
+    this.logger.info(`Encolando aviso de presupuesto rechazado para: ${email}`);
     const { subject, html } = EmailTemplates.budgetRejected(name, reference);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -114,7 +116,7 @@ export class NotificationsService {
     budgetRef: string,
     pdfBuffer?: Uint8Array,
   ): Promise<void> {
-    this.logger.log(`Enviando email de solicitud creada al cliente: ${email}`);
+    this.logger.info(`Enviando email de solicitud creada al cliente: ${email}`);
     const { subject, html } = EmailTemplates.budgetCreatedClient(clientName, title, budgetRef);
     if (pdfBuffer) {
       const safeName = clientName.replace(/[^a-z0-9\-_\s]/gi, '').trim() || 'cliente';
@@ -146,7 +148,7 @@ export class NotificationsService {
       clientPhone,
     );
     for (const email of emails) {
-      this.logger.log(`Encolando aviso admin de nuevo presupuesto: ${email}`);
+      this.logger.info(`Encolando aviso admin de nuevo presupuesto: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
@@ -157,7 +159,7 @@ export class NotificationsService {
     title: string,
     budgetRef: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de presupuesto en revisión para: ${email}`);
+    this.logger.info(`Encolando aviso de presupuesto en revisión para: ${email}`);
     const { subject, html } = EmailTemplates.budgetReviewingClient(clientName, title, budgetRef);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -168,7 +170,7 @@ export class NotificationsService {
     title: string,
     budgetRef: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de presupuesto aceptado (nuevo flow) para: ${email}`);
+    this.logger.info(`Encolando aviso de presupuesto aceptado (nuevo flow) para: ${email}`);
     const { subject, html } = EmailTemplates.budgetAcceptedClient(clientName, title, budgetRef);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -185,7 +187,7 @@ export class NotificationsService {
     }
     const { subject, html } = EmailTemplates.budgetAcceptedAdmin(clientName, budgetRef, title);
     for (const email of emails) {
-      this.logger.log(`Encolando aviso admin de presupuesto aceptado: ${email}`);
+      this.logger.info(`Encolando aviso admin de presupuesto aceptado: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
@@ -202,7 +204,7 @@ export class NotificationsService {
     }
     const { subject, html } = EmailTemplates.budgetRejectedAdmin(clientName, budgetRef, title);
     for (const email of emails) {
-      this.logger.log(`Encolando aviso admin de presupuesto rechazado: ${email}`);
+      this.logger.info(`Encolando aviso admin de presupuesto rechazado: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
@@ -213,7 +215,7 @@ export class NotificationsService {
     title: string,
     budgetRef: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido en fabricación para: ${email}`);
+    this.logger.info(`Encolando aviso de pedido en fabricación para: ${email}`);
     const { subject, html } = EmailTemplates.budgetInProgressClient(clientName, title, budgetRef);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -224,7 +226,7 @@ export class NotificationsService {
     title: string,
     budgetRef: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido finalizado para: ${email}`);
+    this.logger.info(`Encolando aviso de pedido finalizado para: ${email}`);
     const { subject, html } = EmailTemplates.budgetCompletedClient(clientName, title, budgetRef);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -240,7 +242,7 @@ export class NotificationsService {
     respondUrl?: string,
     // phone?: string,
   ): Promise<void> {
-    this.logger.log(`Iniciando envío de presupuesto finalizado para: ${email}`);
+    this.logger.info(`Iniciando envío de presupuesto finalizado para: ${email}`);
     const { subject, html } = EmailTemplates.budgetReady(
       clientName,
       title,
@@ -251,7 +253,7 @@ export class NotificationsService {
     );
 
     if (pdfBuffer) {
-      this.logger.log(`Enviando email directo con PDF adjunto a: ${email}`);
+      this.logger.info(`Enviando email directo con PDF adjunto a: ${email}`);
       await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
         {
           filename: `Presupuesto ${clientName}.pdf`,
@@ -259,7 +261,7 @@ export class NotificationsService {
         },
       ]);
     } else {
-      this.logger.log(`Encolando email de presupuesto listo para: ${email}`);
+      this.logger.info(`Encolando email de presupuesto listo para: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
 
@@ -287,13 +289,13 @@ export class NotificationsService {
     }
     const { subject, html } = EmailTemplates.adminNewOrder(clientName, orderId, total, items);
     for (const email of emails) {
-      this.logger.log(`Encolando notificación de nuevo pedido para admin: ${email}`);
+      this.logger.info(`Encolando notificación de nuevo pedido para admin: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
 
   async sendPaymentFailed(email: string, name: string, orderId: string): Promise<void> {
-    this.logger.log(`Encolando email de pago fallido ${orderId} para: ${email}`);
+    this.logger.info(`Encolando email de pago fallido ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.paymentFailed(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -306,7 +308,7 @@ export class NotificationsService {
     items: { name: string; quantity: number; price: number }[],
     pdfBuffer: Buffer,
   ): Promise<void> {
-    this.logger.log(`Enviando confirmacion de pedido con PDF ${orderId} para: ${email}`);
+    this.logger.info(`Enviando confirmacion de pedido con PDF ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderConfirmation(name, orderId, total, items);
     const safeId = orderId.slice(0, 8).toUpperCase();
     await this.emailQueue.sendDirectWithAttachment(email, subject, html, [
@@ -322,7 +324,7 @@ export class NotificationsService {
     items: { name: string; quantity: number; price: number }[],
     // phone?: string,
   ): Promise<void> {
-    this.logger.log(`Encolando confirmación de pedido ${orderId} para: ${email}`);
+    this.logger.info(`Encolando confirmación de pedido ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderConfirmation(name, orderId, total, items);
     await this.emailQueue.enqueue(email, subject, html);
 
@@ -337,7 +339,7 @@ export class NotificationsService {
   }
 
   async sendOrderReady(email: string, name: string, orderId: string): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido listo ${orderId} para: ${email}`);
+    this.logger.info(`Encolando aviso de pedido listo ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderReady(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -348,19 +350,19 @@ export class NotificationsService {
     orderId: string,
     trackingNumber?: string,
   ): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido enviado ${orderId} para: ${email}`);
+    this.logger.info(`Encolando aviso de pedido enviado ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderShipped(name, orderId, trackingNumber);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
   async sendOrderDelivered(email: string, name: string, orderId: string): Promise<void> {
-    this.logger.log(`Encolando aviso de pedido entregado ${orderId} para: ${email}`);
+    this.logger.info(`Encolando aviso de pedido entregado ${orderId} para: ${email}`);
     const { subject, html } = EmailTemplates.orderDelivered(name, orderId);
     await this.emailQueue.enqueue(email, subject, html);
   }
 
   async sendCouponGift(email: string, name: string, coupon: DbCoupon): Promise<void> {
-    this.logger.log(`Encolando regalo de cupón para: ${email}`);
+    this.logger.info(`Encolando regalo de cupón para: ${email}`);
     const { subject, html } = EmailTemplates.couponGift(
       name,
       coupon.code,
@@ -404,7 +406,7 @@ export class NotificationsService {
     `;
 
     for (const email of emails) {
-      this.logger.log(`Encolando reclamación de pedido ${data.reference} para: ${email}`);
+      this.logger.info(`Encolando reclamación de pedido ${data.reference} para: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
@@ -417,7 +419,7 @@ export class NotificationsService {
     }
     const { subject, html } = EmailTemplates.adminNotification('Aviso del Sistema', message);
     for (const email of emails) {
-      this.logger.log(`Encolando notificación administrativa para: ${email}`);
+      this.logger.info(`Encolando notificación administrativa para: ${email}`);
       await this.emailQueue.enqueue(email, subject, html);
     }
   }
@@ -427,7 +429,7 @@ export class NotificationsService {
     clientName: string,
     messagePreview: string,
   ): Promise<void> {
-    this.logger.log(`Encolando notificación de respuesta para: ${email}`);
+    this.logger.info(`Encolando notificación de respuesta para: ${email}`);
     const { subject, html } = EmailTemplates.conversationReply(clientName, messagePreview);
     await this.emailQueue.enqueue(email, subject, html);
   }
@@ -438,7 +440,7 @@ export class NotificationsService {
     adminResponse: string,
     proposedPrice: number,
   ): Promise<void> {
-    this.logger.log(`Encolando respuesta de solicitud personalizada para: ${email}`);
+    this.logger.info(`Encolando respuesta de solicitud personalizada para: ${email}`);
     const { subject, html } = EmailTemplates.customRequestResponse(
       clientName,
       adminResponse,
@@ -453,7 +455,7 @@ export class NotificationsService {
     productName: string,
     changeType: 'price_change' | 'new_product',
   ): Promise<void> {
-    this.logger.log(`Encolando notificación de producto para: ${email}`);
+    this.logger.info(`Encolando notificación de producto para: ${email}`);
     const { subject, html } = EmailTemplates.productUpdateNotification(
       subscriberName,
       productName,

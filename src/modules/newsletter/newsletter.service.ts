@@ -3,8 +3,8 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { Messages } from '../../common/constants/messages';
 import { EmailQueueService } from '../notifications/email-queue.service';
@@ -24,9 +24,9 @@ interface CampaignStats {
 
 @Injectable()
 export class NewsletterService {
-  private readonly logger = new Logger(NewsletterService.name);
-
   constructor(
+    @InjectPinoLogger(NewsletterService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly emailQueue: EmailQueueService,
   ) {}
@@ -90,7 +90,7 @@ export class NewsletterService {
         'No se pudo completar la suscripción. Intentá de nuevo.',
       );
     }
-    this.logger.log(`New newsletter subscriber: ${normalizedEmail}`);
+    this.logger.info(`New newsletter subscriber: ${normalizedEmail}`);
 
     await this.emailQueue.enqueue(
       normalizedEmail,
@@ -143,7 +143,7 @@ export class NewsletterService {
         'No se pudo procesar la desuscripción. Intentá de nuevo.',
       );
     }
-    this.logger.log(`Newsletter unsubscribe: ${normalizedEmail}`);
+    this.logger.info(`Newsletter unsubscribe: ${normalizedEmail}`);
     return { message: 'Te desuscribiste correctamente de nuestras novedades' };
   }
 
@@ -277,7 +277,7 @@ export class NewsletterService {
       this.logger.error(`Newsletter error: ${error.message}`);
       throw new InternalServerErrorException('Error al procesar la operación. Intentá de nuevo.');
     }
-    this.logger.log(`Campaign created: ${subject}`);
+    this.logger.info(`Campaign created: ${subject}`);
     return data as DbNewsletterCampaign;
   }
 
@@ -432,7 +432,7 @@ export class NewsletterService {
       })
       .eq('id', campaignId);
 
-    this.logger.log(
+    this.logger.info(
       `Campaign ${campaignId} sent: ${totalSent} sent, ${totalFailed} failed out of ${totalRecipients}`,
     );
 

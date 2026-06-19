@@ -1,11 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../supabase/supabase.service';
 
 @Injectable()
 export class AuditService {
-  private readonly logger = new Logger(AuditService.name);
-
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(AuditService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
   async log(
     userId: string | null | undefined,
     action: string,
@@ -17,7 +20,7 @@ export class AuditService {
     // UUID v4 validation
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!userId || !uuidRegex.test(userId)) {
-      this.logger?.debug?.(`AuditService: skipping log for invalid userId: ${userId}`);
+      this.logger.debug(`AuditService: skipping log for invalid userId: ${userId}`);
       return;
     }
 

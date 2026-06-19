@@ -3,11 +3,11 @@ import {
   CallHandler,
   ExecutionContext,
   Injectable,
-  Logger,
   NestInterceptor,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Observable } from 'rxjs';
 import { IMAGE_BUCKET_KEY } from '../decorators/image-bucket.decorator';
 import {
@@ -37,9 +37,9 @@ type Bucket = OptimizableBucket;
  */
 @Injectable()
 export class ImageOptimizationInterceptor implements NestInterceptor {
-  private readonly logger = new Logger(ImageOptimizationInterceptor.name);
-
   constructor(
+    @InjectPinoLogger(ImageOptimizationInterceptor.name)
+    private readonly logger: PinoLogger,
     private readonly reflector: Reflector,
     private readonly configService: ConfigService,
   ) {}

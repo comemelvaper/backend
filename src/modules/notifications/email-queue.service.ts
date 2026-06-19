@@ -1,16 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { Resend } from 'resend';
 
 @Injectable()
 export class EmailQueueService {
-  private readonly logger = new Logger(EmailQueueService.name);
   private readonly MAX_RETRIES = 5;
   private resend: Resend | null = null;
 
   constructor(
+    @InjectPinoLogger(EmailQueueService.name)
+    private readonly logger: PinoLogger,
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
   ) {
@@ -27,7 +29,7 @@ export class EmailQueueService {
    */
   async enqueue(toEmail: string, subject: string, html: string): Promise<void> {
     const adminClient = this.supabaseService.getAdminClient();
-    this.logger.log(`Enqueuing email to ${toEmail}: ${subject}`);
+    this.logger.info(`Enqueuing email to ${toEmail}: ${subject}`);
     const { error } = await adminClient.from('email_queue').insert({
       to_email: toEmail,
       subject,
@@ -37,7 +39,7 @@ export class EmailQueueService {
     if (error) {
       this.logger.error(`Failed to enqueue email to ${toEmail}: ${error.message}`);
     } else {
-      this.logger.log(`Email successfully enqueued for ${toEmail}`);
+      this.logger.info(`Email successfully enqueued for ${toEmail}`);
     }
   }
 
@@ -59,7 +61,7 @@ export class EmailQueueService {
     const fromEmail =
       this.configService.get<string>('RESEND_FROM_EMAIL') ?? 'no-reply@martasubliarte.com';
 
-    this.logger.log(`Sending direct email to ${toEmail}: ${subject}...`);
+    this.logger.info(`Sending direct email to ${toEmail}: ${subject}...`);
     const { error: sendError } = await this.resend.emails.send({
       from: `Marta Subliarte <${fromEmail}>`,
       to: [toEmail],
@@ -73,7 +75,7 @@ export class EmailQueueService {
       throw new Error(sendError.message);
     }
 
-    this.logger.log(`Direct email sent successfully to ${toEmail}`);
+    this.logger.info(`Direct email sent successfully to ${toEmail}`);
   }
 
   /**
@@ -126,7 +128,7 @@ export class EmailQueueService {
 
     if (!emails || emails.length === 0) return;
 
-    this.logger.log(`EmailQueue: Processing ${emails.length} emails...`);
+    this.logger.info(`EmailQueue: Processing ${emails.length} emails...`);
 
     for (const email of emails) {
       try {
@@ -152,7 +154,7 @@ export class EmailQueueService {
           continue;
         }
 
-        this.logger.log(
+        this.logger.info(
           `EmailQueue: Sending email ${email.id} to ${email.to_email}: ${email.subject}`,
         );
 
@@ -182,7 +184,7 @@ export class EmailQueueService {
             `EmailQueue: Failed to mark email ${email.id} as sent: ${finalError.message}`,
           );
         } else {
-          this.logger.log(`EmailQueue: Sent successfully to ${email.to_email}: ${email.subject}`);
+          this.logger.info(`EmailQueue: Sent successfully to ${email.to_email}: ${email.subject}`);
         }
       } catch (err) {
         const retryCount = (email.retry_count ?? 0) + 1;

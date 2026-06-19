@@ -4,9 +4,9 @@ import {
   ExecutionContext,
   UnauthorizedException,
   ForbiddenException,
-  Logger,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AuthService } from '../auth.service';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
 
@@ -124,13 +124,16 @@ interface AdminCacheEntry {
  */
 @Injectable()
 export class AdminGuard implements CanActivate {
-  private readonly logger = new Logger(AdminGuard.name);
   private readonly CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
   /** In-memory cache: userId → { isDisabled, expiresAt } */
   private readonly disabledCache = new Map<string, AdminCacheEntry>();
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(AdminGuard.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();

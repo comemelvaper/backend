@@ -4,11 +4,11 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { DbProduct } from '../../common/interfaces/database.interfaces';
@@ -17,8 +17,6 @@ import { ProductFilterDto } from './dto/product-filter.dto';
 
 @Injectable()
 export class ProductsService {
-  private readonly logger = new Logger(ProductsService.name);
-
   /**
    * Local snapshot of the cache version for the current process.
    * Initialised lazily on first use. Kept in sync with Supabase app_config
@@ -27,6 +25,8 @@ export class ProductsService {
   private localCacheVersion: number | null = null;
 
   constructor(
+    @InjectPinoLogger(ProductsService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
     private readonly eventEmitter: EventEmitter2,
@@ -448,7 +448,7 @@ export class ProductsService {
         .catch((e) => this.logger.error(`Failed to notify ${subscriber.email}: ${e}`));
     }
 
-    this.logger.log(
+    this.logger.info(
       `Queued ${changeType} notifications for ${subscribers.length} subscribers (product: ${productName})`,
     );
   }

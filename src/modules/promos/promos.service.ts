@@ -1,9 +1,5 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DbPromo } from '../../common/interfaces/database.interfaces';
 import { CreatePromoDto, UpdatePromoDto } from './dto/promo.dto';
@@ -19,11 +15,14 @@ interface CacheEntry<T> {
 
 @Injectable()
 export class PromosService {
-  private readonly logger = new Logger(PromosService.name);
   private readonly TABLE = 'promos';
   private readonly cache = new Map<string, CacheEntry<unknown>>();
 
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(PromosService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabase: SupabaseService,
+  ) {}
 
   private invalidateCache(): void {
     this.cache.delete(CACHE_KEY_ACTIVE);

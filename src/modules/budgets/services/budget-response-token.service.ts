@@ -1,10 +1,6 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import * as crypto from 'crypto';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
 import { DbDesignProposal } from '../../../common/interfaces/database.interfaces';
@@ -37,10 +33,11 @@ export type TokenConsumeStatus = 'accepted' | 'rejected';
  */
 @Injectable()
 export class BudgetResponseTokenService {
-  private readonly logger = new Logger(BudgetResponseTokenService.name);
   private readonly defaultExpiryDays: number;
 
   constructor(
+    @InjectPinoLogger(BudgetResponseTokenService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly configService: ConfigService,
   ) {

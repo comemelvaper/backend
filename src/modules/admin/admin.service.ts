@@ -1,9 +1,5 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -36,9 +32,9 @@ interface CustomerHistoryResponse {
 
 @Injectable()
 export class AdminService {
-  private readonly logger = new Logger(AdminService.name);
-
   constructor(
+    @InjectPinoLogger(AdminService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly couponsService: CouponsService,
     private readonly notificationsService: NotificationsService,
@@ -57,7 +53,7 @@ export class AdminService {
       throw new InternalServerErrorException(`Error al eliminar usuario: ${error.message}`);
     }
 
-    this.logger.log(`User ${userId} deleted by admin`);
+    this.logger.info(`User ${userId} deleted by admin`);
   }
 
   /**
@@ -207,7 +203,7 @@ export class AdminService {
     const sent = results.filter((r) => r.status === 'fulfilled').length;
     const failed = results.filter((r) => r.status === 'rejected').length;
 
-    this.logger.log(`sendCouponBulk: sent=${sent}, failed=${failed}`);
+    this.logger.info(`sendCouponBulk: sent=${sent}, failed=${failed}`);
     return { sent, failed };
   }
 

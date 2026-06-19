@@ -1,13 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ISessionStoreService } from './interfaces/session-store.interfaces';
 
 @Injectable()
 export class SessionStoreService implements ISessionStoreService {
-  private readonly logger = new Logger(SessionStoreService.name);
-
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(SessionStoreService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabase: SupabaseService,
+  ) {}
 
   /**
    * Stores a value in the temp_sessions table with a TTL.
@@ -97,7 +100,7 @@ export class SessionStoreService implements ISessionStoreService {
 
     const deletedCount = count || 0;
     if (deletedCount > 0) {
-      this.logger.log(`Cleanup: Deleted ${deletedCount} expired sessions.`);
+      this.logger.info(`Cleanup: Deleted ${deletedCount} expired sessions.`);
     }
 
     return deletedCount;

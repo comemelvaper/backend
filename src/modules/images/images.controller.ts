@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Param, Res, Headers, Logger } from '@nestjs/common';
+import { Controller, Get, Query, Param, Res, Headers } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -9,8 +9,6 @@ import { ImagesService } from './images.service';
 @Controller('images')
 @SkipThrottle()
 export class ImagesController {
-  private readonly logger = new Logger(ImagesController.name);
-
   constructor(private readonly imagesService: ImagesService) {}
 
   @Get(':bucket/*path')

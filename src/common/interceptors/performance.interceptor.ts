@@ -1,4 +1,5 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Request } from 'express';
@@ -13,7 +14,10 @@ const SLOW_THRESHOLD_MS = 500;
  */
 @Injectable()
 export class PerformanceInterceptor implements NestInterceptor {
-  private readonly logger = new Logger('Performance');
+  constructor(
+    @InjectPinoLogger('Performance')
+    private readonly logger: PinoLogger,
+  ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<Request>();

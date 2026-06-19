@@ -1,10 +1,6 @@
-import {
-  Injectable,
-  Logger,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Subject } from 'rxjs';
 import Anthropic from '@anthropic-ai/sdk';
 import { Resend } from 'resend';
@@ -18,12 +14,13 @@ import { OutreachCompaniesService } from './outreach-companies.service';
 
 @Injectable()
 export class OutreachCampaignService {
-  private readonly logger = new Logger(OutreachCampaignService.name);
   private readonly anthropic: Anthropic;
   private readonly resend: Resend;
   private readonly logStreams = new Map<string, Subject<CampaignLogEvent>>();
 
   constructor(
+    @InjectPinoLogger(OutreachCampaignService.name)
+    private readonly logger: PinoLogger,
     private readonly supabase: SupabaseService,
     private readonly config: ConfigService,
     private readonly companiesService: OutreachCompaniesService,
@@ -311,7 +308,7 @@ Devuelve SOLO el HTML del email (body), sin explicaciones. Usa estilos inline si
       this.SCRAPE_QUERIES[(idx + 1) % this.SCRAPE_QUERIES.length],
     ];
 
-    this.logger.log(`Daily scrape — queries: ${todayQueries.join(' | ')}`);
+    this.logger.info(`Daily scrape — queries: ${todayQueries.join(' | ')}`);
     let totalNew = 0;
 
     for (const query of todayQueries) {
@@ -323,7 +320,7 @@ Devuelve SOLO el HTML del email (body), sin explicaciones. Usa estilos inline si
       }
     }
 
-    this.logger.log(`Daily scrape complete — ${totalNew} new companies added`);
+    this.logger.info(`Daily scrape complete — ${totalNew} new companies added`);
   }
 
   private async scrapeQuery(query: string, braveKey: string): Promise<number> {

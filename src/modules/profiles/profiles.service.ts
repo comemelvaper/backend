@@ -1,9 +1,5 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import {
   DbProfile,
@@ -25,9 +21,11 @@ const PROPOSAL_COLUMNS =
 
 @Injectable()
 export class ProfilesService {
-  private readonly logger = new Logger(ProfilesService.name);
-
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(ProfilesService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabase: SupabaseService,
+  ) {}
 
   async getProfile(userId: string): Promise<SafeProfile> {
     const { data, error } = await this.supabase

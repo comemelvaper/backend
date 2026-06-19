@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { jsPDF } from 'jspdf';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
@@ -16,9 +17,11 @@ interface InvoiceItem {
 
 @Injectable()
 export class InvoicesService {
-  private readonly logger = new Logger(InvoicesService.name);
-
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(InvoicesService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   /**
    * Genera una factura en PDF incluyendo miniaturas de productos.

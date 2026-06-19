@@ -1,4 +1,5 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
 import { PdfService } from '../../pdf/pdf.service';
 import { DbDesignProposal } from '../../../common/interfaces/database.interfaces';
@@ -41,9 +42,9 @@ export interface ProposalWithProfile extends DbDesignProposal {
 
 @Injectable()
 export class BudgetsStorageService {
-  private readonly logger = new Logger(BudgetsStorageService.name);
-
   constructor(
+    @InjectPinoLogger(BudgetsStorageService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly pdfService: PdfService,
   ) {}

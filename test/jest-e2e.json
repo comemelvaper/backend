@@ -5,5 +5,12 @@
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "setupFilesAfterEnv": ["<rootDir>/jest-setup.ts"],
+  "transformIgnorePatterns": [
+    "node_modules/(?!(@scure|otplib|@noble|@noble/hashes)/)"
+  ],
+  "moduleNameMapper": {
+    "^@scure/base$": "<rootDir>/../node_modules/@scure/base/index.js"
   }
 }

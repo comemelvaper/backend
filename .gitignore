@@ -62,3 +62,5 @@ openspec/
 test-results.txt
 lint-raw.txt
 coverage-raw.txt
+coverage_*.txt
+test_output*.txt

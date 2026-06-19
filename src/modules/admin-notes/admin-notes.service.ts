@@ -1,9 +1,5 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { CreateAdminNoteDto } from './dto/create-admin-note.dto';
 import { UpdateAdminNoteDto } from './dto/update-admin-note.dto';
@@ -29,9 +25,11 @@ const COLUMNS = 'id, title, content, created_at, updated_at';
 
 @Injectable()
 export class AdminNotesService {
-  private readonly logger = new Logger(AdminNotesService.name);
-
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(AdminNotesService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   private toResponse(row: AdminNoteRow): AdminNoteResponse {
     return {

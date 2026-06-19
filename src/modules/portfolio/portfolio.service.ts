@@ -3,9 +3,9 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { DbPortfolioItem } from '../../common/interfaces/database.interfaces';
 import type { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto';
@@ -20,10 +20,11 @@ const PORTFOLIO_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 @Injectable()
 export class PortfolioService {
-  private readonly logger = new Logger(PortfolioService.name);
   private readonly cache = new Map<string, CacheEntry<unknown>>();
 
   constructor(
+    @InjectPinoLogger(PortfolioService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly eventEmitter: EventEmitter2,
   ) {}
@@ -227,7 +228,7 @@ export class PortfolioService {
     const client = this.supabaseService.getAdminClient();
     const source = items[0]?.source ?? 'unknown';
 
-    this.logger.log(`[saveSyncedItems] Received ${items.length} items from source="${source}".`);
+    this.logger.info(`[saveSyncedItems] Received ${items.length} items from source="${source}".`);
 
     // ── CDN guard ─────────────────────────────────────────────────────────────
     const guardedItems = items.filter((item) => {
@@ -245,7 +246,7 @@ export class PortfolioService {
       return true;
     });
 
-    this.logger.log(
+    this.logger.info(
       `[saveSyncedItems] After CDN guard: ${guardedItems.length}/${items.length} items remain.`,
     );
 
@@ -266,12 +267,12 @@ export class PortfolioService {
 
     const newItems = guardedItems.filter((item) => !existingUrls.has(item.image_url));
 
-    this.logger.log(
+    this.logger.info(
       `[saveSyncedItems] Deduplication: ${existingUrls.size} already in DB, ${newItems.length} new items to insert.`,
     );
 
     if (newItems.length === 0) {
-      this.logger.log('[saveSyncedItems] All items already exist — nothing to insert.');
+      this.logger.info('[saveSyncedItems] All items already exist — nothing to insert.');
       return 0;
     }
 
@@ -298,7 +299,7 @@ export class PortfolioService {
       }
     }
 
-    this.logger.log(
+    this.logger.info(
       `[saveSyncedItems] Done. Inserted ${addedCount}/${newItems.length} new items for source="${source}".`,
     );
 

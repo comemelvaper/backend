@@ -3,8 +3,8 @@ import {
   UnauthorizedException,
   InternalServerErrorException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SessionStoreService } from '../../common/session-store/session-store.service';
 import { AuthRateLimitService } from './services/auth-rate-limit.service';
 import { Auth2FAService } from './services/auth-2fa.service';
@@ -45,9 +45,9 @@ export type Enable2FAResult = TwoFAEnableResult;
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
+    @InjectPinoLogger(AuthService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
     private readonly sessionStore: SessionStoreService,
@@ -64,7 +64,7 @@ export class AuthService {
   async signUp(dto: RegisterDto): Promise<SignUpResult> {
     const adminClient = this.supabaseService.getAdminClient();
 
-    this.logger.log(`[AUTH] Register attempt: ${dto.email}`);
+    this.logger.info(`[AUTH] Register attempt: ${dto.email}`);
 
     // 1. Crear el usuario manualmente
     const { data: userData, error: createError } = await adminClient.auth.admin.createUser({
@@ -125,7 +125,7 @@ export class AuthService {
       .sendVerificationEmail(dto.email, dto.fullName, linkData.properties.action_link)
       .catch((e) => this.logger.error(`Error al encolar email de verificación: ${e}`));
 
-    this.logger.log(`[AUTH] Register success: ${dto.email}`);
+    this.logger.info(`[AUTH] Register success: ${dto.email}`);
 
     return {
       user: userData.user,
@@ -369,7 +369,7 @@ export class AuthService {
 
     const profile = await this.getUserProfile(user.id);
 
-    this.logger.log(
+    this.logger.info(
       `Social login exitoso para: ${user.email} (${user.app_metadata?.['provider']})`,
     );
 
@@ -438,7 +438,7 @@ export class AuthService {
       throw new InternalServerErrorException('Error al actualizar la contraseña');
     }
 
-    this.logger.log(`Credentials updated for user ${userId}`);
+    this.logger.info(`Credentials updated for user ${userId}`);
     return { message: 'Contraseña actualizada correctamente' };
   }
 

@@ -5,175 +5,218 @@ import { InternalServerErrorException } from '@nestjs/common';
 
 describe('SiteConfigService', () => {
   let service: SiteConfigService;
-  let supabaseService: SupabaseService;
-
-  const mockDbConfig = {
-    key: 'site_title',
-    value: 'Marta Subliarte',
-    updated_at: new Date().toISOString(),
-  };
-
-  const mockSupabaseClient = {
-    from: jest.fn().mockReturnThis(),
-    select: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    in: jest.fn().mockReturnThis(),
-    maybeSingle: jest.fn(),
-    single: jest.fn(),
-    upsert: jest.fn().mockReturnThis(),
-    delete: jest.fn().mockReturnThis(),
-  };
-
-  const mockSupabaseService = {
-    getAdminClient: jest.fn().mockReturnValue(mockSupabaseClient),
-  };
+  let mockClient: any;
 
   beforeEach(async () => {
-    // Reset all mock builder methods to return 'this'
-    mockSupabaseClient.from.mockReturnThis();
-    mockSupabaseClient.select.mockReturnThis();
-    mockSupabaseClient.eq.mockReturnThis();
-    mockSupabaseClient.in.mockReturnThis();
-    mockSupabaseClient.upsert.mockReturnThis();
-    mockSupabaseClient.delete.mockReturnThis();
-
-    // Reset final execution methods
-    mockSupabaseClient.maybeSingle.mockReset();
-    mockSupabaseClient.single.mockReset();
+    mockClient = {
+      from: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      in: jest.fn().mockReturnThis(),
+      upsert: jest.fn().mockReturnThis(),
+      delete: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockReturnThis(),
+      single: jest.fn().mockReturnThis(),
+      then: jest.fn((resolve) => resolve({ data: [], error: null })),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SiteConfigService,
         {
           provide: SupabaseService,
-          useValue: mockSupabaseService,
+          useValue: { getAdminClient: () => mockClient },
         },
       ],
     }).compile();
 
     service = module.get<SiteConfigService>(SiteConfigService);
-    supabaseService = module.get<SupabaseService>(SupabaseService);
-
-    // Clear internal cache between tests
-    service.invalidateAllCache();
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
   });
 
   describe('getAllConfig', () => {
-    it('should fetch all config and cache it', async () => {
-      mockSupabaseClient.select.mockResolvedValue({ data: [mockDbConfig], error: null });
+    it('should fetch and cache all config', async () => {
+      const mockData = [{ key: 'k1', value: 'v1' }];
+      mockClient.then.mockImplementationOnce((resolve) => resolve({ data: mockData, error: null }));
 
-      const result = await service.getAllConfig();
+      const res = await service.getAllConfig();
+      expect(res).toEqual(mockData);
 
-      expect(supabaseService.getAdminClient).toHaveBeenCalled();
-      expect(result).toEqual([mockDbConfig]);
-
-      // Verify caching by calling again (should not call supabase)
-      jest.clearAllMocks();
-      const cachedResult = await service.getAllConfig();
-      expect(supabaseService.getAdminClient).not.toHaveBeenCalled();
-      expect(cachedResult).toEqual([mockDbConfig]);
+      // Test cache
+      const res2 = await service.getAllConfig();
+      expect(res2).toEqual(mockData);
+      expect(mockClient.from).toHaveBeenCalledTimes(1);
     });
 
-    it('should return empty array on error', async () => {
-      mockSupabaseClient.select.mockResolvedValue({ data: null, error: { message: 'DB Error' } });
-      const result = await service.getAllConfig();
-      expect(result).toEqual([]);
+    it('should handle DB error gracefully', async () => {
+      mockClient.then.mockImplementationOnce((resolve) =>
+        resolve({ data: null, error: { message: 'Fail' } }),
+      );
+      const res = await service.getAllConfig();
+      expect(res).toEqual([]);
+    });
+
+    it('should handle unexpected error', async () => {
+      mockClient.then.mockImplementationOnce((resolve, reject) => reject(new Error('Boom')));
+      const res = await service.getAllConfig();
+      expect(res).toEqual([]);
     });
   });
 
   describe('getConfig', () => {
-    it('should fetch individual key and cache it', async () => {
-      mockSupabaseClient.maybeSingle.mockResolvedValue({ data: mockDbConfig, error: null });
-
-      const result = await service.getConfig('site_title');
-
-      expect(result).toBe('Marta Subliarte');
-
-      // Verify caching
-      jest.clearAllMocks();
-      const cachedResult = await service.getConfig('site_title');
-      expect(supabaseService.getAdminClient).not.toHaveBeenCalled();
-      expect(cachedResult).toBe('Marta Subliarte');
+    it('should return cached value', async () => {
+      // Pre-warm cache
+      (service as any).cache.set('k1', { value: 'v1', cachedAt: Date.now() });
+      const res = await service.getConfig('k1');
+      expect(res).toBe('v1');
+      expect(mockClient.from).not.toHaveBeenCalled();
     });
 
-    it('should handle missing key', async () => {
-      mockSupabaseClient.maybeSingle.mockResolvedValue({ data: null, error: null });
-      const result = await service.getConfig('missing_key');
-      expect(result).toBeNull();
+    it('should fetch from DB if not cached', async () => {
+      mockClient.then.mockImplementationOnce((resolve) =>
+        resolve({ data: { value: 'v2' }, error: null }),
+      );
+      const res = await service.getConfig('k2');
+      expect(res).toBe('v2');
+      expect(mockClient.eq).toHaveBeenCalledWith('key', 'k2');
+    });
+
+    it('should return null on error', async () => {
+      mockClient.then.mockImplementationOnce((resolve) =>
+        resolve({ data: null, error: { message: 'Fail' } }),
+      );
+      const res = await service.getConfig('k3');
+      expect(res).toBeNull();
     });
   });
 
   describe('getConfigBatch', () => {
-    it('should fetch multiple keys and cache them', async () => {
-      // select() must return this so in() can be called
-      mockSupabaseClient.select.mockReturnThis();
-      mockSupabaseClient.in.mockResolvedValue({
-        data: [mockDbConfig, { key: 'theme', value: 'dark' }],
-        error: null,
-      });
+    it('should handle mixed cached and missing keys', async () => {
+      (service as any).cache.set('k1', { value: 'v1', cachedAt: Date.now() });
+      mockClient.then.mockImplementationOnce((resolve) =>
+        resolve({ data: [{ key: 'k2', value: 'v2' }], error: null }),
+      );
 
-      const result = await service.getConfigBatch(['site_title', 'theme', 'missing']);
+      const res = await service.getConfigBatch(['k1', 'k2', 'k3']);
+      expect(res).toEqual({ k1: 'v1', k2: 'v2', k3: null });
+    });
 
-      expect(result).toEqual({
-        site_title: 'Marta Subliarte',
-        theme: 'dark',
-        missing: null,
-      });
+    it('should handle DB error in batch', async () => {
+      mockClient.then.mockImplementationOnce((resolve) =>
+        resolve({ data: null, error: { message: 'DB Fail' } }),
+      );
+      const res = await service.getConfigBatch(['missing']);
+      expect(res).toEqual({ missing: null });
+    });
 
-      // Verify individual caching
-      jest.clearAllMocks();
-      expect(await service.getConfig('theme')).toBe('dark');
-      expect(supabaseService.getAdminClient).not.toHaveBeenCalled();
+    it('should handle unexpected error in batch', async () => {
+      mockClient.then.mockImplementationOnce((_, reject) => reject(new Error('Boom')));
+      const res = await service.getConfigBatch(['error']);
+      expect(res).toEqual({ error: null });
+    });
+
+    it('should handle empty keys array', async () => {
+      const res = await service.getConfigBatch([]);
+      expect(res).toEqual({});
     });
   });
 
   describe('setConfig', () => {
     it('should upsert and invalidate cache', async () => {
-      mockSupabaseClient.upsert.mockReturnThis();
-      mockSupabaseClient.select.mockReturnThis();
-      mockSupabaseClient.single.mockResolvedValue({ data: mockDbConfig, error: null });
+      const mockResult = { key: 'k1', value: 'v1' };
+      mockClient.then.mockImplementationOnce((resolve) =>
+        resolve({ data: mockResult, error: null }),
+      );
 
-      // Prime the cache
-      service['cache'].set('site_title', { value: 'Old', cachedAt: Date.now() });
-
-      const result = await service.setConfig('site_title', 'New Value');
-
-      expect(result).toEqual(mockDbConfig);
-      expect(service['cache'].has('site_title')).toBe(false); // Cache invalidated
+      const res = await service.setConfig('k1', 'v1');
+      expect(res).toEqual(mockResult);
+      expect(mockClient.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ key: 'k1', value: 'v1' }),
+        expect.anything(),
+      );
     });
 
     it('should throw InternalServerErrorException on error', async () => {
-      mockSupabaseClient.upsert.mockReturnThis();
-      mockSupabaseClient.select.mockReturnThis();
-      mockSupabaseClient.single.mockResolvedValue({
-        data: null,
-        error: { message: 'Constraint fail' },
-      });
-      await expect(service.setConfig('k', 'v')).rejects.toThrow(InternalServerErrorException);
+      mockClient.then.mockImplementationOnce((resolve) =>
+        resolve({ data: null, error: { message: 'Fail' } }),
+      );
+      await expect(service.setConfig('k1', 'v1')).rejects.toThrow(InternalServerErrorException);
+    });
+
+    it('should throw InternalServerErrorException on unexpected error', async () => {
+      mockClient.then.mockImplementationOnce((_, reject) => reject(new Error('Boom')));
+      await expect(service.setConfig('k1', 'v1')).rejects.toThrow(
+        'Error inesperado al guardar configuración',
+      );
+    });
+  });
+
+  describe('setConfigBatch', () => {
+    it('should upsert multiple rows', async () => {
+      mockClient.then.mockImplementationOnce((resolve) => resolve({ error: null }));
+      const res = await service.setConfigBatch({ k1: 'v1', k2: 'v2' });
+      expect(res).toBe(2);
+    });
+
+    it('should throw on DB error', async () => {
+      mockClient.then.mockImplementationOnce((resolve) => resolve({ error: { message: 'Fail' } }));
+      await expect(service.setConfigBatch({ k1: 'v1' })).rejects.toThrow(
+        InternalServerErrorException,
+      );
+    });
+
+    it('should throw on unexpected error', async () => {
+      mockClient.then.mockImplementationOnce((_, reject) => reject(new Error('Boom')));
+      await expect(service.setConfigBatch({ k1: 'v1' })).rejects.toThrow(
+        'Error inesperado al guardar configuraciones',
+      );
+    });
+
+    it('should return 0 for empty entries', async () => {
+      const res = await service.setConfigBatch({});
+      expect(res).toBe(0);
     });
   });
 
   describe('deleteConfig', () => {
     it('should delete and invalidate cache', async () => {
-      mockSupabaseClient.delete.mockReturnThis();
-      mockSupabaseClient.eq.mockResolvedValue({ error: null });
+      mockClient.then.mockImplementationOnce((resolve) => resolve({ error: null }));
+      await service.deleteConfig('k1');
+      expect(mockClient.delete).toHaveBeenCalled();
+    });
 
-      await service.deleteConfig('site_title');
+    it('should throw on DB error', async () => {
+      mockClient.then.mockImplementationOnce((resolve) => resolve({ error: { message: 'Fail' } }));
+      await expect(service.deleteConfig('k1')).rejects.toThrow(InternalServerErrorException);
+    });
 
-      expect(mockSupabaseClient.delete).toHaveBeenCalled();
-      expect(mockSupabaseClient.eq).toHaveBeenCalledWith('key', 'site_title');
+    it('should throw on unexpected error', async () => {
+      mockClient.then.mockImplementationOnce((_, reject) => reject(new Error('Boom')));
+      await expect(service.deleteConfig('k1')).rejects.toThrow(
+        'Error inesperado al eliminar configuración',
+      );
     });
   });
 
   describe('cache invalidation', () => {
-    it('should clear all cache', () => {
-      service['cache'].set('k', { value: 'v', cachedAt: Date.now() });
+    it('should invalidate all cache', () => {
+      (service as any).cache.set('k1', { value: 'v1', cachedAt: Date.now() });
+      (service as any).allConfigCache = { data: [], cachedAt: Date.now() };
       service.invalidateAllCache();
-      expect(service['cache'].size).toBe(0);
+      expect((service as any).cache.size).toBe(0);
+      expect((service as any).allConfigCache).toBeNull();
+    });
+  });
+
+  describe('onModuleInit', () => {
+    it('should pre-warm cache', async () => {
+      mockClient.then.mockImplementationOnce((resolve) => resolve({ data: [], error: null }));
+      await service.onModuleInit();
+      expect(mockClient.from).toHaveBeenCalledWith('site_config');
+    });
+
+    it('should handle pre-warm failure gracefully', async () => {
+      mockClient.then.mockImplementationOnce((resolve, reject) => reject(new Error('Fail')));
+      await expect(service.onModuleInit()).resolves.not.toThrow();
     });
   });
 });

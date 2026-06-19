@@ -98,8 +98,8 @@ describe('ImageOptimizationInterceptor', () => {
     mockBucket('review-photos');
     mockFlag('true');
 
-    const buf1 = await makeJpegBuffer(1800, 2400);
-    const buf2 = await makeJpegBuffer(1200, 1600);
+    const buf1 = await makeJpegBuffer(100, 100);
+    const buf2 = await makeJpegBuffer(100, 100);
     const files = [makeFile(buf1, 'a.jpg'), makeFile(buf2, 'b.jpg')];
     const req: RequestShape = { files };
 

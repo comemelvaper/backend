@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProductsService } from './products.service';
 import type { Product } from './entities/product.entity';
 
@@ -9,15 +10,17 @@ import type { Product } from './entities/product.entity';
  */
 @Injectable()
 export class ProductsFacade {
-  private readonly logger = new Logger(ProductsFacade.name);
-
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    @InjectPinoLogger(ProductsFacade.name)
+    private readonly logger: PinoLogger,
+    private readonly productsService: ProductsService,
+  ) {}
 
   /**
    * Obtiene todos los productos auditando la respuesta.
    */
   async getAllProducts(): Promise<Product[]> {
-    this.logger.log('Fetching all products via Facade');
+    this.logger.info('Fetching all products via Facade');
     return this.productsService.findAll();
   }
 
@@ -25,7 +28,7 @@ export class ProductsFacade {
    * Obtiene un producto por ID con manejo de excepciones de negocio.
    */
   async getProductById(id: string): Promise<Product> {
-    this.logger.log(`Fetching product ${id} via Facade`);
+    this.logger.info(`Fetching product ${id} via Facade`);
     return this.productsService.findOne(id);
   }
 }

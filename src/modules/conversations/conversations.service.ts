@@ -3,8 +3,8 @@ import {
   InternalServerErrorException,
   NotFoundException,
   ForbiddenException,
-  Logger,
 } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type {
@@ -15,9 +15,9 @@ import type { PaginationDto, PaginatedResponse } from '../../common/dto/paginati
 
 @Injectable()
 export class ConversationsService {
-  private readonly logger = new Logger(ConversationsService.name);
-
   constructor(
+    @InjectPinoLogger(ConversationsService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly notificationsService: NotificationsService,
   ) {}

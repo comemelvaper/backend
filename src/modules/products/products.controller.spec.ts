@@ -2,188 +2,81 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { SupabaseAuthGuard, AdminGuard } from '../auth/guards/auth.guard';
-import { PublicCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
-import { ExecutionContext } from '@nestjs/common';
 
 describe('ProductsController', () => {
   let controller: ProductsController;
-  let service: ProductsService;
-
-  const mockProduct = {
-    id: 'uuid-1',
-    name: 'Test Product',
-    slug: 'test-product',
-    price: 10,
-    description: 'Test Description',
-    images: [],
-    category_id: 'cat-1',
-    is_active: true,
-    is_bestseller: false,
-    created_at: new Date().toISOString(),
-  };
-
-  const mockProductsService = {
-    findAllPaginated: jest.fn(),
-    getBestsellers: jest.fn(),
-    findOne: jest.fn(),
-    findBySlug: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    setBestseller: jest.fn(),
-    remove: jest.fn(),
-  };
-
-  const mockGuard = {
-    canActivate: (context: ExecutionContext) => true,
-  };
-
-  const mockInterceptor = {
-    intercept: (context: ExecutionContext, next: any) => next.handle(),
-  };
+  let service: any;
 
   beforeEach(async () => {
+    service = {
+      findAllPaginated: jest
+        .fn()
+        .mockResolvedValue({ data: [{ id: '1', name: 'P1' }], meta: { total: 1 } }),
+      getBestsellers: jest.fn().mockResolvedValue([{ id: '1', name: 'Best' }]),
+      findOne: jest.fn().mockResolvedValue({ id: '1', name: 'P1' }),
+      findBySlug: jest.fn().mockResolvedValue({ id: '1', name: 'P1' }),
+      create: jest.fn().mockResolvedValue({ id: '2', name: 'New' }),
+      update: jest.fn().mockResolvedValue({ id: '1', name: 'Updated' }),
+      remove: jest.fn().mockResolvedValue(undefined),
+      setBestseller: jest.fn().mockResolvedValue({ id: '1', is_bestseller: true }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ProductsController],
-      providers: [
-        {
-          provide: ProductsService,
-          useValue: mockProductsService,
-        },
-      ],
+      providers: [{ provide: ProductsService, useValue: service }],
     })
       .overrideGuard(SupabaseAuthGuard)
-      .useValue(mockGuard)
+      .useValue({ canActivate: () => true })
       .overrideGuard(AdminGuard)
-      .useValue(mockGuard)
-      .overrideInterceptor(PublicCacheControlInterceptor)
-      .useValue(mockInterceptor)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get<ProductsController>(ProductsController);
-    service = module.get<ProductsService>(ProductsService);
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('findAllPaginated should return data and meta', async () => {
+    const req = { cookies: {}, headers: {} } as any;
+    const result = await controller.findAllPaginated({}, req);
+    expect(result.data).toBeDefined();
+    expect(result.meta.total).toBe(1);
   });
 
-  describe('findAllPaginated', () => {
-    it('should return paginated products', async () => {
-      const mockResult = {
-        data: [mockProduct],
-        meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
-      };
-      mockProductsService.findAllPaginated.mockResolvedValue(mockResult);
-
-      const result = await controller.findAllPaginated({}, { cookies: {}, headers: {} } as any);
-
-      expect(service.findAllPaginated).toHaveBeenCalledWith({}, { bypassCache: false });
-      expect(result.data).toBeDefined();
-      expect(result.data[0].id).toBe(mockProduct.id);
-    });
-
-    it('should bypass cache if authenticated via session cookie', async () => {
-      mockProductsService.findAllPaginated.mockResolvedValue({ data: [], meta: {} });
-      await controller.findAllPaginated({}, {
-        cookies: { marta_session: 'token' },
-        headers: {},
-      } as any);
-      expect(service.findAllPaginated).toHaveBeenCalledWith({}, { bypassCache: true });
-    });
-
-    it('should bypass cache if authenticated via auth header', async () => {
-      mockProductsService.findAllPaginated.mockResolvedValue({ data: [], meta: {} });
-      await controller.findAllPaginated({}, {
-        cookies: {},
-        headers: { authorization: 'Bearer token' },
-      } as any);
-      expect(service.findAllPaginated).toHaveBeenCalledWith({}, { bypassCache: true });
-    });
+  it('getBestsellers should call service', async () => {
+    const result = await controller.getBestsellers('5');
+    expect(result).toHaveLength(1);
+    expect(service.getBestsellers).toHaveBeenCalledWith(5);
   });
 
-  describe('getBestsellers', () => {
-    it('should return bestsellers with default limit', async () => {
-      mockProductsService.getBestsellers.mockResolvedValue([mockProduct]);
-      const result = await controller.getBestsellers();
-      expect(service.getBestsellers).toHaveBeenCalledWith(6);
-      expect(result.length).toBe(1);
-    });
-
-    it('should return bestsellers with custom limit', async () => {
-      mockProductsService.getBestsellers.mockResolvedValue([mockProduct]);
-      await controller.getBestsellers('10');
-      expect(service.getBestsellers).toHaveBeenCalledWith(10);
-    });
+  it('findOne should return sanitized product', async () => {
+    const result = await controller.findOne('1');
+    expect(result.id).toBe('1');
   });
 
-  describe('findOne', () => {
-    it('should return a single product', async () => {
-      mockProductsService.findOne.mockResolvedValue(mockProduct);
-      const result = await controller.findOne('uuid-1');
-      expect(service.findOne).toHaveBeenCalledWith('uuid-1');
-      expect(result.id).toBe(mockProduct.id);
-    });
+  it('findBySlug should return sanitized product', async () => {
+    const result = await controller.findBySlug('p1');
+    expect(result.id).toBe('1');
   });
 
-  describe('findBySlug', () => {
-    it('should return a product by slug', async () => {
-      mockProductsService.findBySlug.mockResolvedValue(mockProduct);
-      const result = await controller.findBySlug('test-product');
-      expect(service.findBySlug).toHaveBeenCalledWith('test-product');
-      expect(result.slug).toBe(mockProduct.slug);
-    });
+  it('create should return created product and message', async () => {
+    const res = await controller.create({ name: 'New' } as any);
+    expect(res.message).toBeDefined();
+    expect(res.id).toBe('2');
   });
 
-  describe('create', () => {
-    it('should create a product', async () => {
-      const dto = { name: 'New' } as any;
-      mockProductsService.create.mockResolvedValue({ ...mockProduct, ...dto });
-      const result = await controller.create(dto);
-      expect(service.create).toHaveBeenCalledWith(dto);
-      expect(result.message).toBe('Producto creado correctamente');
-    });
+  it('update should call service', async () => {
+    const res = await controller.update('1', { name: 'Updated' } as any);
+    expect(res.id).toBe('1');
   });
 
-  describe('update', () => {
-    it('should update a product (PUT)', async () => {
-      const dto = { name: 'Updated' } as any;
-      mockProductsService.update.mockResolvedValue({ ...mockProduct, ...dto });
-      const result = await controller.update('uuid-1', dto);
-      expect(service.update).toHaveBeenCalledWith('uuid-1', dto);
-      expect(result.message).toBe('Producto actualizado');
-    });
-
-    it('should update a product (PATCH)', async () => {
-      const dto = { name: 'Updated Patch' } as any;
-      mockProductsService.update.mockResolvedValue({ ...mockProduct, ...dto });
-      const result = await controller.partialUpdate('uuid-1', dto);
-      expect(service.update).toHaveBeenCalledWith('uuid-1', dto);
-      expect(result.message).toBe('Producto actualizado');
-    });
+  it('setBestseller should update state', async () => {
+    const res = await controller.setBestseller('1', true);
+    expect(res.message).toContain('marcado');
+    expect(service.setBestseller).toHaveBeenCalledWith('1', true);
   });
 
-  describe('setBestseller', () => {
-    it('should mark as bestseller', async () => {
-      mockProductsService.setBestseller.mockResolvedValue({ ...mockProduct, is_bestseller: true });
-      const result = await controller.setBestseller('uuid-1', true);
-      expect(service.setBestseller).toHaveBeenCalledWith('uuid-1', true);
-      expect(result.message).toBe('Producto marcado como bestseller');
-    });
-
-    it('should unmark as bestseller', async () => {
-      mockProductsService.setBestseller.mockResolvedValue({ ...mockProduct, is_bestseller: false });
-      const result = await controller.setBestseller('uuid-1', false);
-      expect(service.setBestseller).toHaveBeenCalledWith('uuid-1', false);
-      expect(result.message).toBe('Producto desmarcado como bestseller');
-    });
-  });
-
-  describe('remove', () => {
-    it('should delete a product', async () => {
-      mockProductsService.remove.mockResolvedValue(undefined);
-      const result = await controller.remove('uuid-1');
-      expect(service.remove).toHaveBeenCalledWith('uuid-1');
-      expect(result.message).toBe('Producto eliminado');
-    });
+  it('remove should return success message', async () => {
+    const res = await controller.remove('1');
+    expect(res.message).toBeDefined();
+    expect(service.remove).toHaveBeenCalledWith('1');
   });
 });

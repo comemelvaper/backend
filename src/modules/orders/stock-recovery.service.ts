@@ -1,14 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AuditService } from '../../common/services/audit.service';
 
 @Injectable()
 export class StockRecoveryService {
-  private readonly logger = new Logger(StockRecoveryService.name);
   private readonly ABANDONED_THRESHOLD_HOURS = 2;
 
   constructor(
+    @InjectPinoLogger(StockRecoveryService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly auditService: AuditService,
   ) {}
@@ -23,7 +25,7 @@ export class StockRecoveryService {
     const thresholdDate = new Date();
     thresholdDate.setHours(thresholdDate.getHours() - this.ABANDONED_THRESHOLD_HOURS);
 
-    this.logger.log(
+    this.logger.info(
       `Iniciando recuperación de stock para pedidos abandonados antes de: ${thresholdDate.toISOString()}`,
     );
 
@@ -40,11 +42,11 @@ export class StockRecoveryService {
     }
 
     if (!abandonedOrders || abandonedOrders.length === 0) {
-      this.logger.log('No se encontraron pedidos abandonados para recuperar.');
+      this.logger.info('No se encontraron pedidos abandonados para recuperar.');
       return;
     }
 
-    this.logger.log(`Procesando ${abandonedOrders.length} pedidos abandonados...`);
+    this.logger.info(`Procesando ${abandonedOrders.length} pedidos abandonados...`);
 
     for (const order of abandonedOrders) {
       try {
@@ -56,7 +58,7 @@ export class StockRecoveryService {
       }
     }
 
-    this.logger.log('Proceso de recuperación de stock finalizado.');
+    this.logger.info('Proceso de recuperación de stock finalizado.');
   }
 
   private async recoverStockForOrder(orderId: string): Promise<void> {
@@ -103,6 +105,6 @@ export class StockRecoveryService {
       { status: 'cancelled', recovered_items: items.length },
     );
 
-    this.logger.log(`Stock recuperado y pedido ${orderId} cancelado por inactividad.`);
+    this.logger.info(`Stock recuperado y pedido ${orderId} cancelado por inactividad.`);
   }
 }

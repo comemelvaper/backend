@@ -1,5 +1,6 @@
-import { Controller, Get, Param, Query, Logger, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseInterceptors } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SiteConfigService } from './site-config.service';
 import { ShortCacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
@@ -8,9 +9,11 @@ import { DbSiteConfig } from '../../common/interfaces/database.interfaces';
 @Controller('site-config')
 @UseInterceptors(ShortCacheControlInterceptor)
 export class SiteConfigController {
-  private readonly logger = new Logger(SiteConfigController.name);
-
-  constructor(private readonly siteConfigService: SiteConfigService) {}
+  constructor(
+    @InjectPinoLogger(SiteConfigController.name)
+    private readonly logger: PinoLogger,
+    private readonly siteConfigService: SiteConfigService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Obtener todas las configuraciones' })

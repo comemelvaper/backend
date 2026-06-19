@@ -1,4 +1,5 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Mutex } from 'async-mutex';
 import puppeteer, { type Browser, type Page } from 'puppeteer';
 
@@ -25,16 +26,20 @@ import puppeteer, { type Browser, type Page } from 'puppeteer';
  */
 @Injectable()
 export class PuppeteerBrowserPoolService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(PuppeteerBrowserPoolService.name);
   private readonly launchMutex = new Mutex();
   private browser: Browser | undefined;
+
+  constructor(
+    @InjectPinoLogger(PuppeteerBrowserPoolService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     // Pre-warm: lanzamos Chromium en boot para que la primera request al PDF
     // tenga latencia mínima. Si falla, se reintenta on-demand en `acquirePage`.
     try {
       await this.ensureBrowser();
-      this.logger.log('Puppeteer browser pre-warmed successfully.');
+      this.logger.info('Puppeteer browser pre-warmed successfully.');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Puppeteer pre-warm failed (will retry on demand): ${message}`);
@@ -45,7 +50,7 @@ export class PuppeteerBrowserPoolService implements OnModuleInit, OnModuleDestro
     if (!this.browser) return;
     try {
       await this.browser.close();
-      this.logger.log('Puppeteer browser closed on module destroy.');
+      this.logger.info('Puppeteer browser closed on module destroy.');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Puppeteer browser close warning: ${message}`);
@@ -79,7 +84,7 @@ export class PuppeteerBrowserPoolService implements OnModuleInit, OnModuleDestro
         return this.browser;
       }
 
-      this.logger.log('Launching Puppeteer browser singleton...');
+      this.logger.info('Launching Puppeteer browser singleton...');
       const browser = await puppeteer.launch({
         headless: true,
         args: [

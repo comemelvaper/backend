@@ -1,5 +1,6 @@
-import { Injectable, Logger, ConflictException } from '@nestjs/common';
+import { Injectable, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 export interface InstagramUnavailableResult {
@@ -66,27 +67,28 @@ interface ApifyTikTokItem {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const STORAGE_BUCKET = 'product-images';
-const STORAGE_PREFIX = 'portfolio';
+export const STORAGE_BUCKET = 'product-images';
+export const STORAGE_PREFIX = 'portfolio';
 
-const IG_USERNAME = 'martasubliarte';
-const TT_USERNAME = 'martasubliarte';
+export const IG_USERNAME = 'martasubliarte';
+export const TT_USERNAME = 'martasubliarte';
 
-const BROWSER_UA =
+export const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
-const APIFY_BASE = 'https://api.apify.com/v2';
+export const APIFY_BASE = 'https://api.apify.com/v2';
 /** Poll interval in ms */
-const APIFY_POLL_INTERVAL_MS = 5_000;
+export const APIFY_POLL_INTERVAL_MS = 5_000;
 /** Max total wait for an Apify run: 3 minutes */
-const APIFY_TIMEOUT_MS = 3 * 60 * 1_000;
+export const APIFY_TIMEOUT_MS = 3 * 60 * 1_000;
 
 @Injectable()
 export class SocialSyncService {
-  private readonly logger = new Logger(SocialSyncService.name);
   private syncLock = false;
 
   constructor(
+    @InjectPinoLogger(SocialSyncService.name)
+    private readonly logger: PinoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly config: ConfigService,
   ) {}
@@ -133,6 +135,9 @@ export class SocialSyncService {
           ? 'webp'
           : 'jpg';
       // Sanitize the stable key so it is safe as a filename
+      // Sanitización de filename: solo alfanuméricos + `_` y `-` permitidos en path Supabase Storage.
+      // Cualquier otro carácter (espacios, slashes, unicode) se reemplaza por `_` para evitar
+      // path traversal y caracteres ilegales en URL pública del bucket.
       const safeKey = stableKey.replace(/[^a-zA-Z0-9_-]/g, '_');
       const fileName = `${source}_${safeKey}.${ext}`;
       const storagePath = `${STORAGE_PREFIX}/${fileName}`;
@@ -156,7 +161,7 @@ export class SocialSyncService {
         data: { publicUrl },
       } = client.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath);
 
-      this.logger.log(`Uploaded ${source}[${safeKey}] → ${publicUrl}`);
+      this.logger.info(`Uploaded ${source}[${safeKey}] → ${publicUrl}`);
       return publicUrl;
     } catch (err: unknown) {
       this.logger.warn(`Image upload error: ${(err as Error).message} — using CDN fallback`);
@@ -186,7 +191,7 @@ export class SocialSyncService {
       const body = (await resp.json()) as ApifyRunStatusResponse;
       const { status, defaultDatasetId } = body.data;
 
-      this.logger.log(`[Apify] Run ${runId} status: ${status}`);
+      this.logger.info(`[Apify] Run ${runId} status: ${status}`);
 
       if (status === 'SUCCEEDED') {
         return defaultDatasetId;
@@ -232,7 +237,7 @@ export class SocialSyncService {
     }
 
     this.syncLock = true;
-    this.logger.log(`[Instagram Sync] Starting via Apify actor for @${IG_USERNAME}...`);
+    this.logger.info(`[Instagram Sync] Starting via Apify actor for @${IG_USERNAME}...`);
 
     try {
       // ── Step 1: Trigger the Apify actor run ────────────────────────────────
@@ -262,15 +267,15 @@ export class SocialSyncService {
 
       const startBody = (await startResp.json()) as ApifyRunResponse;
       const runId = startBody.data.id;
-      this.logger.log(`[Instagram Sync] Apify run started: ${runId}. Polling...`);
+      this.logger.info(`[Instagram Sync] Apify run started: ${runId}. Polling...`);
 
       // ── Step 2: Poll until finished ────────────────────────────────────────
       const datasetId = await this.pollApifyRun(runId, token);
-      this.logger.log(`[Instagram Sync] Run succeeded. Dataset: ${datasetId}`);
+      this.logger.info(`[Instagram Sync] Run succeeded. Dataset: ${datasetId}`);
 
       // ── Step 3: Fetch results ──────────────────────────────────────────────
       const items = await this.fetchApifyDataset<ApifyInstagramItem>(datasetId, token);
-      this.logger.log(`[Instagram Sync] ${items.length} raw items fetched from dataset.`);
+      this.logger.info(`[Instagram Sync] ${items.length} raw items fetched from dataset.`);
 
       // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
       const posts: SyncedPost[] = [];
@@ -297,7 +302,7 @@ export class SocialSyncService {
         });
       }
 
-      this.logger.log(`[Instagram Sync] ${posts.length} posts ready to save.`);
+      this.logger.info(`[Instagram Sync] ${posts.length} posts ready to save.`);
       return posts;
     } catch (error: unknown) {
       this.logger.warn(`[Instagram Sync] Failed: ${(error as Error).message}`);
@@ -331,7 +336,7 @@ export class SocialSyncService {
       return [];
     }
 
-    this.logger.log(`[TikTok Sync] Starting via Apify actor for @${TT_USERNAME}...`);
+    this.logger.info(`[TikTok Sync] Starting via Apify actor for @${TT_USERNAME}...`);
 
     try {
       // ── Step 1: Trigger the Apify actor run ────────────────────────────────
@@ -357,15 +362,15 @@ export class SocialSyncService {
 
       const startBody = (await startResp.json()) as ApifyRunResponse;
       const runId = startBody.data.id;
-      this.logger.log(`[TikTok Sync] Apify run started: ${runId}. Polling...`);
+      this.logger.info(`[TikTok Sync] Apify run started: ${runId}. Polling...`);
 
       // ── Step 2: Poll until finished ────────────────────────────────────────
       const datasetId = await this.pollApifyRun(runId, token);
-      this.logger.log(`[TikTok Sync] Run succeeded. Dataset: ${datasetId}`);
+      this.logger.info(`[TikTok Sync] Run succeeded. Dataset: ${datasetId}`);
 
       // ── Step 3: Fetch results ──────────────────────────────────────────────
       const items = await this.fetchApifyDataset<ApifyTikTokItem>(datasetId, token);
-      this.logger.log(`[TikTok Sync] ${items.length} raw items fetched from dataset.`);
+      this.logger.info(`[TikTok Sync] ${items.length} raw items fetched from dataset.`);
 
       // ── Step 4: Map to SyncedPost ──────────────────────────────────────────
       const posts: SyncedPost[] = [];
@@ -380,16 +385,6 @@ export class SocialSyncService {
         const imageUrl = await this.uploadImageToStorage(coverCdnUrl, 'tiktok', stableKey);
 
         const caption = item.text ?? '';
-        const permalink =
-          item.webVideoUrl ?? `https://www.tiktok.com/@${TT_USERNAME}/video/${item.id}`;
-
-        // createTime is a unix timestamp in seconds
-        const postedAt = item.createTime
-          ? new Date(item.createTime * 1000).toISOString()
-          : new Date().toISOString();
-
-        void permalink; // stored for potential future use
-        void postedAt; // stored for potential future use
 
         posts.push({
           title: caption.slice(0, 80).trim() || 'Video en TikTok',
@@ -400,7 +395,7 @@ export class SocialSyncService {
         });
       }
 
-      this.logger.log(`[TikTok Sync] ${posts.length} posts ready to save.`);
+      this.logger.info(`[TikTok Sync] ${posts.length} posts ready to save.`);
       return posts;
     } catch (error: unknown) {
       this.logger.warn(

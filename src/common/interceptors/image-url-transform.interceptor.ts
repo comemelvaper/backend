@@ -1,4 +1,4 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -26,7 +26,6 @@ const MAX_DEPTH = 10;
  */
 @Injectable()
 export class ImageUrlTransformInterceptor implements NestInterceptor {
-  private readonly logger = new Logger(ImageUrlTransformInterceptor.name);
   private readonly supabaseObjectPrefix: string;
   private readonly supabaseRenderPrefix: string;
 

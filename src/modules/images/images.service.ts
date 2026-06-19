@@ -1,6 +1,5 @@
 import {
   Injectable,
-  Logger,
   BadRequestException,
   NotFoundException,
   BadGatewayException,
@@ -9,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 
 export const ALLOWED_BUCKETS = [
@@ -52,12 +52,12 @@ export interface MediaProxyResult {
 
 @Injectable()
 export class ImagesService {
-  private readonly logger = new Logger(ImagesService.name);
-
   /** Singleflight map: coalesces concurrent image requests for the same cache key */
   private readonly inflightRequests = new Map<string, Promise<MediaProxyResult>>();
 
   constructor(
+    @InjectPinoLogger(ImagesService.name)
+    private readonly logger: PinoLogger,
     private readonly configService: ConfigService,
     private readonly supabaseService: SupabaseService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,

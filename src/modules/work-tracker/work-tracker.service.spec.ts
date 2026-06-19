@@ -537,17 +537,66 @@ describe('WorkTrackerService', () => {
       await expect(service.removeItem('item-1')).resolves.toBeUndefined();
     });
 
-    it('deberia lanzar InternalServerErrorException cuando falla el delete', async () => {
-      const client = {
-        from: jest.fn().mockReturnValue({
-          delete: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({ error: { message: 'Delete failed' } }),
-          }),
-        }),
-      };
-      mockSupabaseService.getAdminClient.mockReturnValue(client);
-
+    it('should throw InternalServerErrorException when fails to remove item', async () => {
+      const chain = buildMockChain();
+      chain.eq.mockResolvedValue({ error: { message: 'Delete failed' } });
+      mockSupabaseService.getAdminClient.mockReturnValue(chain);
       await expect(service.removeItem('item-1')).rejects.toThrow(InternalServerErrorException);
+    });
+
+    it('should log error if items insertion fails during create', async () => {
+      const loggerSpy = jest.spyOn(service['logger'], 'error');
+      const chain = buildMockChain();
+
+      // Mock for entry creation
+      const insertMock = jest
+        .fn()
+        .mockReturnValueOnce({
+          // for work_entries
+          select: jest.fn().mockReturnValue({
+            single: jest.fn().mockResolvedValue({ data: { id: 'entry-1' }, error: null }),
+          }),
+        })
+        .mockResolvedValueOnce({ error: { message: 'Items fail' } }); // for work_entry_items
+
+      chain.insert = insertMock;
+      mockSupabaseService.getAdminClient.mockReturnValue(chain);
+      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'entry-1' } as any);
+
+      await service.create({
+        client_name: 'Test',
+        items: [{ product_name: 'P1', quantity_ordered: 1 }],
+      } as any);
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Error creating work entry items'),
+      );
+    });
+
+    it('should update registered_user_id and materials_arrived', async () => {
+      const chain = buildMockChain();
+      mockSupabaseService.getAdminClient.mockReturnValue(chain);
+      jest.spyOn(service, 'findOne').mockResolvedValue({ id: '1' } as any);
+
+      await service.update('1', { registered_user_id: 'user-123', materials_arrived: true });
+      expect(chain.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          registered_user_id: 'user-123',
+          materials_arrived: true,
+        }),
+      );
+    });
+
+    it('should throw InternalServerErrorException when addItem fails', async () => {
+      jest.spyOn(service, 'findOne').mockResolvedValue({ id: '1' } as any);
+      mockSupabaseService.getAdminClient.mockReturnValue(
+        buildMockChain({
+          data: null,
+          error: { message: 'Fail' },
+        }),
+      );
+      await expect(
+        service.addItem('1', { product_name: 'P1', quantity_ordered: 1 } as any),
+      ).rejects.toThrow(InternalServerErrorException);
     });
   });
 });

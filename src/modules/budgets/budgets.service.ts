@@ -3,9 +3,9 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
-  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { BudgetsRepository } from './repositories/budgets.repository';
 import {
@@ -35,9 +35,9 @@ import {
 
 @Injectable()
 export class BudgetsService {
-  private readonly logger = new Logger(BudgetsService.name);
-
   constructor(
+    @InjectPinoLogger(BudgetsService.name)
+    private readonly logger: PinoLogger,
     private readonly repository: BudgetsRepository,
     private readonly emailLogRepository: BudgetEmailLogRepository,
     private readonly tokenService: BudgetsTokenService,
@@ -225,7 +225,7 @@ export class BudgetsService {
     const proposal = await this.repository.findByIdWithProfile(proposalId);
 
     if (proposal.status === newStatus) {
-      this.logger.log(`Budget ${proposalId} already in status ${newStatus}, skipping`);
+      this.logger.info(`Budget ${proposalId} already in status ${newStatus}, skipping`);
       return null;
     }
 

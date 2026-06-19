@@ -1,4 +1,5 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SessionStoreService } from '../../../common/session-store/session-store.service';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
 
@@ -11,11 +12,12 @@ import { SupabaseService } from '../../../common/supabase/supabase.service';
  */
 @Injectable()
 export class AuthRateLimitService {
-  private readonly logger = new Logger(AuthRateLimitService.name);
   private readonly MAX_LOGIN_ATTEMPTS = 5;
   private readonly LOCKOUT_MINUTES = 15;
 
   constructor(
+    @InjectPinoLogger(AuthRateLimitService.name)
+    private readonly logger: PinoLogger,
     private readonly sessionStore: SessionStoreService,
     private readonly supabaseService: SupabaseService,
   ) {}

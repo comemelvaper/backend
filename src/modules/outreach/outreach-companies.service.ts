@@ -1,4 +1,5 @@
-import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import type { PaginatedResponse } from '../../common/dto/pagination.dto';
 import { ImportCompaniesDto } from './dto/outreach.dto';
@@ -7,9 +8,11 @@ import type { OutreachCompany } from './outreach.service';
 
 @Injectable()
 export class OutreachCompaniesService {
-  private readonly logger = new Logger(OutreachCompaniesService.name);
-
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(OutreachCompaniesService.name)
+    private readonly logger: PinoLogger,
+    private readonly supabase: SupabaseService,
+  ) {}
 
   async getCompanies(filter: OutreachFilterDto = {}): Promise<PaginatedResponse<OutreachCompany>> {
     const page = filter.page ?? 1;
@@ -101,6 +104,6 @@ export class OutreachCompaniesService {
       .from('outreach_companies')
       .insert({ ...company, status: 'pending' });
 
-    this.logger.log(`Scraped new company: ${company.name} (${company.email ?? 'no email'})`);
+    this.logger.info(`Scraped new company: ${company.name} (${company.email ?? 'no email'})`);
   }
 }

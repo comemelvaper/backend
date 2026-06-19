@@ -1,4 +1,5 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
 
 export type BudgetEmailLogStatus = 'sent' | 'failed';
@@ -24,9 +25,11 @@ export interface CreateBudgetEmailLogInput {
 
 @Injectable()
 export class BudgetEmailLogRepository {
-  private readonly logger = new Logger(BudgetEmailLogRepository.name);
-
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    @InjectPinoLogger(BudgetEmailLogRepository.name)
+    private readonly logger: PinoLogger,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   async create(input: CreateBudgetEmailLogInput): Promise<void> {
     const client = this.supabaseService.getAdminClient();
